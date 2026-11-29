@@ -1,0 +1,17 @@
+{
+  "name": "stylelift-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "StyleLift for AI assistants (MCP): capture websites as editable HTML / React / Next.js / Elementor / Figma projects and read their design system.",
+  "type": "module",
+  "bin": {
+    "stylelift-mcp": "./server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "3.25.76"
+  }
+}

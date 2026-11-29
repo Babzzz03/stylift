@@ -287,6 +287,15 @@ async function openReport(): Promise<void> {
 }
 
 // ── active tab text (drives Copy) ─────────────────────────────────────────────
+// For automation — StyleLift's MCP server and the tests: the text of a page tab (DESIGN.md, Tailwind, CSS variables,
+// design tokens) once the page has been read with "Extract from page". The extension's own page only: sites can't
+// reach it.
+(window as unknown as { __stylelift?: { text: (tab?: PageTab) => string } }).__stylelift = {
+  text: (tab?: PageTab) => {
+    if (tab && PAGE_TABS.some((t) => t.id === tab)) state.pageTab = tab;
+    return activeText();
+  },
+};
 function activeText(): string {
   if (state.mode === "component" && state.component) {
     return componentTabText(state.component, state.explanation, state.componentTab);
