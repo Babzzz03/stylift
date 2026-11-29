@@ -246,6 +246,13 @@ writeFileSync(join(outdir, "pintimed.html"), `<!doctype html><html><head><style>
 writeFileSync(join(outdir, "litwords.html"), `<!doctype html><html><head><style>body{margin:0;font:40px sans-serif;background:#000;color:#fff} .tall{height:1200px} #lw span.w{display:block;height:120px}</style></head><body>
 <div class="tall"></div><p id="lw">${"We are a brand and editorial studio for companies that would".split(" ").map((w, i) => `<span class="w" id="lw${i}" style="color: rgba(255, 255, 255, 0.4); transition: color 0.3s ease;">${w}</span>`).join("")}</p><div class="tall"></div><div class="tall"></div>
 <script>{ const ws = [...document.querySelectorAll("#lw .w")]; const f = () => { for (const w of ws) w.style.color = w.getBoundingClientRect().top < innerHeight * 0.6 ? "rgb(255, 255, 255)" : "rgba(255, 255, 255, 0.4)"; }; addEventListener("scroll", f); f(); }</script></body></html>`);
+// a Framer nav fixed to the screen that switches to its "scrolled" variant as soon as the page moves, and back only a
+// while after it returns to the top (verris.framer.website): the pass's first look may still see it scrolled
+writeFileSync(join(outdir, "framernav.html"), `<!doctype html><html><head><style>body{margin:0;font:20px sans-serif} .tall{height:1500px} .hold{position:fixed;left:0;right:0;top:0;z-index:7} .framer-nv.framer-v-top{height:120px;background:#eee} .framer-nv.framer-v-scr{height:46px;background:#222;color:#fff}</style></head><body>
+<div class="hold"><nav class="framer-nv framer-v-top" id="nv" data-framer-name="Desktop">Nav</nav></div>
+<div class="tall"></div><div class="tall"></div><div class="tall"></div>
+<script>{ const nv = document.getElementById("nv"); let t = null; const set = (k) => { nv.classList.toggle("framer-v-top", k === "top"); nv.classList.toggle("framer-v-scr", k === "scr"); };
+addEventListener("scroll", () => { if (scrollY > 40) { clearTimeout(t); t = null; set("scr"); } else if (!t) t = setTimeout(() => { t = null; if (scrollY <= 40) set("top"); }, 2500); }); }</script></body></html>`);
 // a Framer component in a layer fixed to the screen that switches variant once a marker scrolls by
 // (arpeggio.framer.website: the big wordmark becomes the bar's small logo) — the variant is a class on its root
 writeFileSync(join(outdir, "framervariant.html"), `<!doctype html><html><head><style>body{margin:0;font:20px sans-serif} .tall{height:1400px} .bar{position:fixed;left:0;right:0;bottom:0;z-index:7} .framer-lg.framer-v-big .word{font-size:160px} .framer-lg.framer-v-small .word{font-size:18px}</style></head><body>
@@ -834,6 +841,13 @@ for (const variant of ["", "#bundled"]) {
   const moving = ws.filter((w) => w.hasAttribute("data-sl-scroll") || w.hasAttribute("data-sl-reveal"));
   const css = (pc.html || "").match(/@keyframes sl-scroll-s\d+ \{[^@]*?opacity: 0[^@]*?opacity: 1/g) || [];
   ok(ws.length === 11 && moving.length >= 9 && css.length >= 9, `words a script splits a pinned text into as it comes in, then lights up as you scroll through it, are each scrubbed on the scroll in the copy (${moving.length}/${ws.length} words moving, ${css.length} fade-in timelines, ${pc.stats?.lateBorn || 0} late-made elements)`);
+}
+{ const nc = await capture(synthUrl.replace("page.html", "framernav.html"), {}, 3000).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(nc.html || "<html></html>").window.document;
+  const nv = d.querySelector("#nv");
+  let rules = []; try { rules = JSON.parse(nv?.getAttribute("data-sl-scroll-classes") || "[]"); } catch {}
+  const top = rules.find((r) => r.t === "framer-v-top"), scr = rules.find((r) => r.t === "framer-v-scr");
+  ok(nv?.classList.contains("framer-v-top") && top && top.a === 0 && top.b > 0 && top.b < 450 && scr && Math.abs(scr.a - top.b) < 5 && scr.b === null, `a Framer nav fixed to the screen, switched to its scrolled variant as soon as the page moves (and back only a while after the top), switches near the top in the copy (${JSON.stringify(rules)})`);
 }
 { const vc = await capture(synthUrl.replace("page.html", "framervariant.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
   const d = new JSDOM(vc.html || "<html></html>").window.document;

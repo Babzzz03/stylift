@@ -3635,8 +3635,29 @@ ${out.join("\n")}
   // the scroll pass, written as data-sl-scroll-classes='[{"t":token,"a":from,"b":to}]' for the trigger
   // script. Only what follows the position: a class still there back at the top (a "loaded" flag set while
   // we scrolled) isn't one, nor a bar hiding while scrolling down (that follows the direction).
-  const scrollCls: { y: number; c: Map<Element, Set<string>> }[] = [];
+  const scrollCls: { y: number; c: Map<Element | string, Set<string>> }[] = [];
   let clsTargets: Element[] | null = null;
+  // Framer components are followed by WHERE they sit, not by element: Framer may render a component afresh as it
+  // switches variant (verris.framer.website's nav — the element watched at the start was gone by the end)
+  let compPaths: string[] = [];
+  const pathOf = (el: Element): string => {
+    const p: string[] = [];
+    for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
+      const par: Element | null = e.parentElement;
+      if (!par) break;
+      p.unshift(`${e.localName}:${Array.prototype.indexOf.call(par.children, e)}`);
+    }
+    return p.join(">");
+  };
+  const byPath = (path: string): Element | null => {
+    let e: Element | null = document.body;
+    for (const seg of path.split(">")) {
+      const [tag, i] = seg.split(":");
+      e = e ? e.children[Number(i)] || null : null;
+      if (!e || e.localName !== tag) return null;
+    }
+    return e;
+  };
   function sampleScrollClasses(y: number): void {
     try {
       if (!clsTargets) {
@@ -3683,13 +3704,17 @@ ${out.join("\n")}
             if (pos === "fixed" || pos === "sticky") { held = true; break; }
           }
           if (!held) continue;
-          clsTargets.push(el);
+          compPaths.push(pathOf(el));
           comps++;
         }
       }
       if (scrollCls.length > 400) return;
-      const c = new Map<Element, Set<string>>();
+      const c = new Map<Element | string, Set<string>>();
       for (const t of clsTargets) c.set(t, new Set(Array.from(t.classList)));
+      for (const p of compPaths) {
+        const e = byPath(p);
+        if (e) c.set(p, new Set(Array.from(e.classList)));
+      }
       scrollCls.push({ y, c });
     } catch {
       /* never in the way */
@@ -3700,24 +3725,34 @@ ${out.join("\n")}
     const DIRECTION = /pin|unpin|hidden|hide|hiding|scroll(ing)?[-_]?(up|down)|direction|(^|[-_])(up|down)($|[-_])|headroom|invisible|out$/i;
     const STATE = /open|menu|modal|dialog|loading|loaded|ready|init|lock|fonts?-|wf-|js$|touch|hover|focus|lenis|smooth/i;
     let n = 0;
-    for (const el of clsTargets) {
-      if (!el.isConnected) continue;
+    if (DBG) for (const el of Array.from(document.querySelectorAll(DBG)).slice(0, 3)) { const k: Element | string = clsTargets.includes(el) ? el : pathOf(el); dbg(el, `scroll classes: watched ${clsTargets.includes(el) || compPaths.includes(pathOf(el))} (${clsTargets.length} + ${compPaths.length} watched); looks ${scrollCls.map((s0) => `${s0.y}:${Array.from(s0.c.get(k) || []).filter((t) => /framer-v-/.test(t)).join("+") || "-"}`).slice(0, 8).join(" ")}; now ${Array.from(el.classList).join(" ")}`); }
+    for (const key of [...clsTargets, ...compPaths]) {
+      const el = typeof key === "string" ? byPath(key) : key;
+      if (!el || !el.isConnected) continue;
       const all = new Set<string>();
-      for (const s0 of scrollCls) for (const t of s0.c.get(el) || []) all.add(t);
+      for (const s0 of scrollCls) for (const t of s0.c.get(key) || []) all.add(t);
       const rules: { t: string; a: number; b: number | null }[] = [];
-      const top = scrollCls[0].c.get(el) || new Set<string>();
+      const top = scrollCls[0].c.get(key) || new Set<string>();
       // feature flags, Modernizr-style ("x" / "no-x": apple.com drops "enhanced-rt" for "no-enhanced-rt" when frames
       // run slow — the capture's doing, not the scroll's)
       const flag = (t: string) => /^no-/.test(t) || all.has("no-" + t);
       for (const t of all) {
         if (DIRECTION.test(t) || STATE.test(t) || flag(t)) continue;
-        // back at the top now (the copy is taken here): as it was at the top before the pass
-        if (el.classList.contains(t) !== top.has(t)) continue;
-        const on = scrollCls.map((s0) => !!s0.c.get(el)?.has(t));
+        const on = scrollCls.map((s0) => !!s0.c.get(key)?.has(t));
         const flips: number[] = [];
         for (let i = 1; i < on.length; i++) if (on[i] !== on[i - 1]) flips.push(i);
-        if (!flips.length || flips.length > 2) continue;
         const at = (i: number) => Math.round((scrollCls[i - 1].y + scrollCls[i].y) / 2);
+        // back at the top now (the copy is taken here): as it was at the top before the pass
+        if (el.classList.contains(t) !== top.has(t)) {
+          // …unless the pass's first look came before the page had settled at the top (a component still in its
+          // scrolled variant from the scrolling before the pass — verris.framer.website's nav): every look of the
+          // pass agrees, the top now differs → it switches between the top and the first stop
+          if (!flips.length && on.length >= 3 && scrollCls[0].y <= 10 && scrollCls[1].y > scrollCls[0].y) {
+            rules.push(el.classList.contains(t) ? { t, a: 0, b: at(1) } : { t, a: at(1), b: null });
+          }
+          continue;
+        }
+        if (!flips.length || flips.length > 2) continue;
         if (!on[0] && flips.length === 1) rules.push({ t, a: at(flips[0]), b: null });
         else if (on[0] && flips.length === 1) rules.push({ t, a: 0, b: at(flips[0]) });
         else if (!on[0] && flips.length === 2) rules.push({ t, a: at(flips[0]), b: at(flips[1]) });
