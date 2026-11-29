@@ -161,6 +161,8 @@ export interface CaptureStats {
   framerCursors?: number;
   /** words lit up one after another as you scroll, their colour following the scroll in the copy */
   colourScrubs?: number;
+  /** parts with their own entrance inside a section that comes in itself, replayed with their own timing */
+  nestedEntrances?: number;
   /** count-up numbers written into the copy at the value they reached */
   countersSet?: number;
   /** Rive / Lottie animations wired to play their real file in the copy */
@@ -2402,6 +2404,19 @@ ${out.join("\n")}
                 seq++;
               }
             }
+          } else if (el instanceof HTMLElement && o.scrollReveals && !el.hasAttribute("data-sl-gsap") && cs.animationName === "none" && !el.hasAttribute("data-framer-appear-id") && !!el.closest(`[${REVEAL_ATTR}]`) && !inSticky(el) && el.getBoundingClientRect().top + scrollY > innerHeight * 0.6) {
+            // inside a section that comes in itself, with its own way in as well (wedge.framer.website: a card
+            // fading in, its parts rising one after another): its own timed entrance, played as it comes into view —
+            // not a second scroll-driven reveal; without it only the section moved
+            const spec = timedSpec(el, s0);
+            if (spec) {
+              el.setAttribute("data-sl-gsap", JSON.stringify(spec));
+              timedList.push({ el, spec, stop: tweenBest.get(el)?.stop ?? -1 });
+              stats.timedReveals = (stats.timedReveals || 0) + 1;
+              stats.nestedEntrances = (stats.nestedEntrances || 0) + 1;
+              dbg(el, "  inside another reveal: its own timed entrance");
+              seq++;
+            } else dbg(el, "  inside another reveal: no frames of its own to replay");
           }
           continue;
         }

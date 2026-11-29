@@ -246,6 +246,13 @@ writeFileSync(join(outdir, "pintimed.html"), `<!doctype html><html><head><style>
 writeFileSync(join(outdir, "litwords.html"), `<!doctype html><html><head><style>body{margin:0;font:40px sans-serif;background:#000;color:#fff} .tall{height:1200px} #lw span.w{display:block;height:120px}</style></head><body>
 <div class="tall"></div><p id="lw">${"We are a brand and editorial studio for companies that would".split(" ").map((w, i) => `<span class="w" id="lw${i}" style="color: rgba(255, 255, 255, 0.4); transition: color 0.3s ease;">${w}</span>`).join("")}</p><div class="tall"></div><div class="tall"></div>
 <script>{ const ws = [...document.querySelectorAll("#lw .w")]; const f = () => { for (const w of ws) w.style.color = w.getBoundingClientRect().top < innerHeight * 0.6 ? "rgb(255, 255, 255)" : "rgba(255, 255, 255, 0.4)"; }; addEventListener("scroll", f); f(); }</script></body></html>`);
+// a section that fades in as it comes into view, its parts rising in one after another by a script inside it
+// (wedge.framer.website — Framer's "in view" effects, played by Motion frame by frame): each part keeps its own way in
+writeFileSync(join(outdir, "nestedin.html"), `<!doctype html><html><head><style>body{margin:0;font:24px sans-serif} .tall{height:1600px} #nsec{opacity:0;transition:opacity .6s ease;padding:40px} #nsec.in{opacity:1} .np{height:120px;margin:10px 0;background:#ddd;opacity:0;transform:translateY(30px)}</style></head><body>
+<div class="tall"></div><section id="nsec">${[0, 1, 2, 3].map((i) => `<div class="np" id="np${i}">Part ${i}</div>`).join("")}</section><div class="tall"></div><div class="tall"></div>
+<script>{ const sec = document.getElementById("nsec"), ps = [...document.querySelectorAll(".np")]; let done = false;
+const run = () => { const t0 = performance.now(); const f = (t) => { let more = false; ps.forEach((p, i) => { const k = Math.max(0, Math.min(1, (t - t0 - i * 120) / 700)); const e = 1 - Math.pow(1 - k, 3); p.style.opacity = String(e); p.style.transform = "translateY(" + (30 * (1 - e)) + "px)"; if (k < 1) more = true; }); if (more) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+new IntersectionObserver((es) => { if (!done && es[0].isIntersecting) { done = true; sec.classList.add("in"); run(); } }, { threshold: 0.2 }).observe(sec); }</script></body></html>`);
 // a Framer nav fixed to the screen that switches to its "scrolled" variant as soon as the page moves, and back only a
 // while after it returns to the top (verris.framer.website): the pass's first look may still see it scrolled
 writeFileSync(join(outdir, "framernav.html"), `<!doctype html><html><head><style>body{margin:0;font:20px sans-serif} .tall{height:1500px} .hold{position:fixed;left:0;right:0;top:0;z-index:7} .framer-nv.framer-v-top{height:120px;background:#eee} .framer-nv.framer-v-scr{height:46px;background:#222;color:#fff}</style></head><body>
@@ -841,6 +848,13 @@ for (const variant of ["", "#bundled"]) {
   const moving = ws.filter((w) => w.hasAttribute("data-sl-scroll") || w.hasAttribute("data-sl-reveal"));
   const css = (pc.html || "").match(/@keyframes sl-scroll-s\d+ \{[^@]*?opacity: 0[^@]*?opacity: 1/g) || [];
   ok(ws.length === 11 && moving.length >= 9 && css.length >= 9, `words a script splits a pinned text into as it comes in, then lights up as you scroll through it, are each scrubbed on the scroll in the copy (${moving.length}/${ws.length} words moving, ${css.length} fade-in timelines, ${pc.stats?.lateBorn || 0} late-made elements)`);
+}
+{ const nc = await capture(synthUrl.replace("page.html", "nestedin.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(nc.html || "<html></html>").window.document;
+  const ps = [0, 1, 2, 3].map((i) => d.querySelector(`#np${i}`));
+  const dl = ps.map((p) => Number((/--sl-in-dl: ?(\d+)ms/.exec(p?.getAttribute("style") || "") || [])[1] ?? -1));
+  const own = ps.filter((p) => p?.hasAttribute("data-sl-in") && p.getAttribute("data-sl-in-on") === "enter").length;
+  ok(own === 4 && dl.every((v, i) => i === 0 || v > dl[i - 1]) && dl[3] - dl[0] >= 200, `parts rising in one after another inside a section that fades in itself keep their own entrance, staggered (${own}/4, delays ${dl.join("/")} ms)`);
 }
 { const nc = await capture(synthUrl.replace("page.html", "framernav.html"), {}, 3000).catch((e) => ({ html: "", error: String(e) }));
   const d = new JSDOM(nc.html || "<html></html>").window.document;
