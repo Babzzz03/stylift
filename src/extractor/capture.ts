@@ -3301,7 +3301,24 @@ ${out.join("\n")}
                 const blank = document.createElement("canvas");
                 blank.width = c.width;
                 blank.height = c.height;
-                if (data === blank.toDataURL("image/png")) {
+                // (or read back as one flat colour: a WebGL buffer cleared to opaque black once shown — the scene of
+                // carterogunsola.com came back solid black, kept as a black picture. A real scene is never one colour.)
+                const flat = r.width >= 120 && r.height >= 80 && (() => {
+                  try {
+                    const t = document.createElement("canvas");
+                    t.width = 24;
+                    t.height = 16;
+                    const x = t.getContext("2d");
+                    if (!x) return false;
+                    x.drawImage(c, 0, 0, 24, 16);
+                    const px = x.getImageData(0, 0, 24, 16).data;
+                    for (let i = 4; i < px.length; i += 4) for (let k = 0; k < 4; k++) if (Math.abs(px[i + k] - px[k]) > 3) return false;
+                    return true;
+                  } catch {
+                    return false;
+                  }
+                })();
+                if (data === blank.toDataURL("image/png") || flat) {
                   const id = `c${needsShot.length + 1}`;
                   img.setAttribute(SHOOT_ATTR, id);
                   c.setAttribute(SHOOT_ATTR, id);
