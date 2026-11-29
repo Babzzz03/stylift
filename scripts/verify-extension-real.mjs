@@ -20,7 +20,7 @@ const PAGES = Number(flag("--pages") || 6);
 // --only html,next,live,site — run just these buttons (a heavy site on a small machine); "figma" adds This page → Figma
 const ONLY = (flag("--only") || "html,next,studio,live,site").split(",").map((x) => x.trim());
 const OUT = flag("--out") || mkdtempSync(join(tmpdir(), "sl-ext-real-"));
-const urls = args.filter((a, i) => !a.startsWith("--") && !["--pages", "--out", "--only", "--studio-eval"].includes(args[i - 1]));
+const urls = args.filter((a, i) => !a.startsWith("--") && !["--pages", "--out", "--only", "--studio-eval", "--studio-ys"].includes(args[i - 1]));
 if (!urls.length) urls.push("https://saul-rhand-main.webflow.io/", "https://www.kivoagentic.ai/", "https://coutumes.com/");
 mkdirSync(OUT, { recursive: true });
 
@@ -52,7 +52,8 @@ const profile = mkdtempSync(join(tmpdir(), "sl-ext-prof-"));
 const DL = join(OUT, "downloads"); mkdirSync(DL, { recursive: true });
 mkdirSync(join(profile, "Default"), { recursive: true });
 writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ download: { default_directory: DL, prompt_for_download: false, directory_upgrade: true } }));
-kids.push(spawn(CFT, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--no-first-run", "--no-default-browser-check", "--window-size=1440,960"]));
+kids.push(spawn(CFT, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--no-first-run", "--no-default-browser-check", `--window-size=${Number(process.env.SL_WINDOW_W || 1440)},960`]));
+// (SL_VIEWPORT=window SL_WINDOW_W=1100: the page as wide as a laptop's tab with the side panel open)
 process.on("exit", () => { try { rmSync(profile, { recursive: true, force: true }); } catch {} });
 if (!(await waitChrome(port))) { console.error("Chrome never came up"); process.exit(1); }
 let extId = "", sw = null;
@@ -306,7 +307,8 @@ for (const url of urls) {
           }
           // the page Studio holds, and the same stretches of the live page and of the artboard, side by side
           writeFileSync(join(OUT, host, "studio.html"), (await sv(`window.__studio.S.html`)) || "");
-          for (const y of [1400, 2400, 3600, 5000]) {
+          // --studio-ys "y1,y2,…": the stretches of the page pictured (default 1400, 2400, 3600, 5000)
+          for (const y of (flag("--studio-ys") || "1400,2400,3600,5000").split(",").map(Number)) {
             await fetch(`http://127.0.0.1:${port}/json/activate/${siteTarget.id}`); await sleep(500);
             await lv(`(scrollTo(0, ${y}), new Promise((r) => setTimeout(r, 1500)))`);
             const ls = await live.send("Page.captureScreenshot", { format: "jpeg", quality: 60 }).catch(() => null);

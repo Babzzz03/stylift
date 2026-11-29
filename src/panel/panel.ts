@@ -1077,9 +1077,54 @@ async function replayIntro(tabId: number): Promise<void> {
     if (attached) await chrome.debugger.detach({ tabId }).catch(() => undefined);
   }
 }
+// The page as captured in the person's own tab is only as wide as the tab: with StyleLift's side panel open on a
+// laptop that is ~1,050–1,150 px — a site's TABLET layout (Framer shows its desktop one from 1,200 px). The desktop
+// copy then had the desktop-only sections never seen, so never revealed: blank on Studio's Desktop artboard
+// (framer.com, aldena.framer.media) while Tablet and Phone looked right. Narrower than a desktop layout: the desktop
+// capture is laid out at 1,440 px wide (Studio's Desktop artboard), as the tablet / phone captures are at theirs.
+const DESKTOP_MIN = 1280;
+async function desktopWidth(tabId: number): Promise<(() => Promise<void>) | null> {
+  if (state.device !== "desktop") return null; // the person chose another size to see: theirs
+  let view: { w: number; h: number } | null = null;
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => ({ w: innerWidth, h: innerHeight }) });
+    view = result as { w: number; h: number };
+  } catch {
+    return null;
+  }
+  if (!view || view.w >= DESKTOP_MIN) return null;
+  let attached = false;
+  try {
+    try {
+      await chrome.debugger.attach({ tabId }, "1.3");
+      attached = true;
+    } catch {
+      /* already attached */
+    }
+    await chrome.debugger.sendCommand({ tabId }, "Emulation.setDeviceMetricsOverride", { width: 1440, height: Math.max(800, Math.min(1000, view.h)), deviceScaleFactor: 0, mobile: false });
+    // (the site builds its desktop layout for the new width)
+    await new Promise((res) => setTimeout(res, 2500));
+    srcLog(`  + laid out at 1440 px wide for the desktop version (the tab is ${view.w} px wide with the panel open — a tablet layout)`);
+  } catch {
+    if (attached) await chrome.debugger.detach({ tabId }).catch(() => undefined);
+    return null;
+  }
+  return async () => {
+    await chrome.debugger.sendCommand({ tabId }, "Emulation.clearDeviceMetricsOverride").catch(() => undefined);
+    if (attached) await chrome.debugger.detach({ tabId }).catch(() => undefined);
+  };
+}
 async function captureCurrent(): Promise<CaptureResult> {
   const tabId = editTabId || (await activeTab()).id;
   introPage = null;
+  const restoreWidth = await desktopWidth(tabId);
+  try {
+    return await captureCurrentAt(tabId);
+  } finally {
+    if (restoreWidth) await restoreWidth();
+  }
+}
+async function captureCurrentAt(tabId: number): Promise<CaptureResult> {
   if ((state.source.intro || state.source.live3d) && state.source.deferred) await replayIntro(tabId);
   setStatus("Capturing — loading lazy content and animations…", "busy");
   let r = await captureTab(tabId, captureOptions());
