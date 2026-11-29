@@ -83,6 +83,7 @@ function availableGB() {
 // (capped: background work on the computer can hold the load up for hours — the benchmark that runs this has waited
 // already, and gives each export 25 minutes in all)
 async function waitForCalm(maxMin = 6) {
+  if (process.env.SL_NO_CALM) return; // (asked to start at once)
   const t0 = Date.now(); let said = 0;
   for (;;) {
     const load = loadavg()[0], free = availableGB();

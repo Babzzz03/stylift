@@ -36,6 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // (at most 10 minutes: background work on the computer — macOS indexing, the person's own apps — can keep the load up
 // for hours; both pages are then measured under the same load, which is said in the log)
 const calm = async (lim = 8) => {
+  if (process.env.SL_NO_CALM) return; // (asked to start at once: measured under whatever load there is)
   const t0 = Date.now();
   while (loadavg()[1] >= lim) {
     if (Date.now() - t0 > 10 * 60000) { console.log(`  … the machine stayed busy (load ${loadavg()[1].toFixed(1)}): measuring anyway`); return; }
