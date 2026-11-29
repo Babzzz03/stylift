@@ -1029,6 +1029,13 @@ for (const variant of ["", "#bundled"]) {
   const lr = (await c.send("Runtime.evaluate", { expression: `(() => { const r = document.getElementById("flink").getBoundingClientRect(), p = document.getElementById("fpage").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), py: Math.round(Math.max(p.top, 0) + 500) }; })()`, returnByValue: true })).result.value;
   // (a point on the page part away from the link: the link's margin pushes the page part 300 px down)
   const onLink = await at(lr.x, lr.y), onPage = await at(200, lr.py), offAll = await at(200, 40);
+  // the page scrolled under a pointer at rest: the part now under it brings its cursor
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: lr.x, y: lr.y - 200 });
+  await sleep(150);
+  await c.send("Runtime.evaluate", { expression: `scrollBy(0, 200)` });
+  await sleep(300);
+  const scrolled = (await c.send("Runtime.evaluate", { expression: `[...document.querySelectorAll("[data-sl-fcur]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.getAttribute("data-sl-fcur")).join(",")`, returnByValue: true })).result.value;
+  ok(scrolled === "ring", `…and when the page scrolls the link under a pointer at rest, the link's cursor shows (${scrolled || "none"})`);
   ok(onLink.on === "ring" && Math.abs(onLink.cx - lr.x) <= 2 && Math.abs(onLink.cy - lr.y) <= 2 && onLink.hidden && onPage.on === "dot" && Math.abs(onPage.cx - 200) <= 2 && Math.abs(onPage.cy - lr.py) <= 2 && offAll.on === "" && !offAll.hidden, `…in the copy, over the link its cursor shows centred at the pointer, over the page the other, the system pointer hidden only then — and outside them none, the usual pointer (${JSON.stringify(onLink)} / ${JSON.stringify(onPage)} / ${JSON.stringify(offAll)})`);
   c.close(); await getJSON(`/json/close/${t.id}`).catch(() => {});
 }

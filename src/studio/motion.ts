@@ -487,11 +487,20 @@ export function motionRuntime(doc: Document, win: Window, split: (doc: Document,
       }
       el.style.translate = (x - fcBase[k].x).toFixed(1) + "px " + (y - fcBase[k].y).toFixed(1) + "px";
     };
+    var fcX = -1, fcY = -1;
+    var fcAt = function (t: Element | null, x: number, y: number) {
+      var part = t && t.closest ? t.closest("[data-framer-cursor]") : null;
+      fcShow(part ? fcById[part.getAttribute("data-framer-cursor") || ""] || null : null, x, y);
+    };
     win.addEventListener("pointermove", function (ev: Event) {
       var e = ev as PointerEvent;
-      var t = e.target as Element | null;
-      var part = t && t.closest ? t.closest("[data-framer-cursor]") : null;
-      fcShow(part ? fcById[part.getAttribute("data-framer-cursor") || ""] || null : null, e.clientX, e.clientY);
+      fcX = e.clientX;
+      fcY = e.clientY;
+      fcAt(e.target as Element | null, fcX, fcY);
+    }, { passive: true });
+    // the page scrolling under a pointer at rest brings another part under it (a project card with its own cursor)
+    win.addEventListener("scroll", function () {
+      if (fcX >= 0) fcAt(doc.elementFromPoint(fcX, fcY), fcX, fcY);
     }, { passive: true });
     doc.documentElement.addEventListener("mouseleave", function () {
       fcShow(null, 0, 0);

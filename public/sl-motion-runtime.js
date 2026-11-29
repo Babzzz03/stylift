@@ -131,11 +131,19 @@
       }
       el2.style.translate = (x - fcBase[k5].x).toFixed(1) + "px " + (y - fcBase[k5].y).toFixed(1) + "px";
     };
+    var fcX = -1, fcY = -1;
+    var fcAt = function(t, x, y) {
+      var part = t && t.closest ? t.closest("[data-framer-cursor]") : null;
+      fcShow(part ? fcById[part.getAttribute("data-framer-cursor") || ""] || null : null, x, y);
+    };
     win.addEventListener("pointermove", function(ev) {
       var e = ev;
-      var t = e.target;
-      var part = t && t.closest ? t.closest("[data-framer-cursor]") : null;
-      fcShow(part ? fcById[part.getAttribute("data-framer-cursor") || ""] || null : null, e.clientX, e.clientY);
+      fcX = e.clientX;
+      fcY = e.clientY;
+      fcAt(e.target, fcX, fcY);
+    }, { passive: true });
+    win.addEventListener("scroll", function() {
+      if (fcX >= 0) fcAt(doc.elementFromPoint(fcX, fcY), fcX, fcY);
     }, { passive: true });
     doc.documentElement.addEventListener("mouseleave", function() {
       fcShow(null, 0, 0);
