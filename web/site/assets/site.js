@@ -67,7 +67,14 @@ document.documentElement.classList.add("js");
     for (const list of $$("[role=tablist]")) {
       const tabs = $$("[role=tab]", list);
       const pick = (tab, focus) => {
-        for (const t of tabs) { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; const p = document.getElementById(t.getAttribute("aria-controls")); if (p) p.hidden = !on; }
+        for (const t of tabs) {
+          const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+          const p = document.getElementById(t.getAttribute("aria-controls"));
+          if (!p) continue;
+          p.hidden = !on;
+          // a tab's recording plays from the start when it's shown (unless the visitor asked for less motion)
+          for (const v of $$("video", p)) { if (on && !calm) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); if (calm) v.controls = true; }
+        }
         if (focus) tab.focus();
       };
       tabs.forEach((t, i) => {

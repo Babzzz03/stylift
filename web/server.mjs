@@ -127,7 +127,7 @@ const server = createServer(async (req, res) => {
   try {
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
-    const am = /^\/assets\/((?:(?:fonts|img|brands|icons)\/)?[\w-][\w.-]*)$/.exec(path);
+    const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product)\/)?[\w-][\w.-]*)$/.exec(path);
     if (req.method === "GET" && am) {
       const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
       const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2" };

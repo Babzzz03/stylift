@@ -196,6 +196,56 @@ p { margin: 0; }
 .works-row span:hover { color: var(--ink); }
 .works-row .i { width: 22px; height: 22px; }
 
+/* ---------- product tour: real screens on gradient stages ---------- */
+.tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin: 40px auto 0; padding: 6px; border-radius: 999px; background: var(--night); box-shadow: 0 14px 34px -14px rgba(12, 13, 30, .55), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.tour-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, .66); font-weight: 500; font-size: 14.5px; cursor: pointer; transition: color .2s, background .2s, box-shadow .2s; }
+.tour-tabs button .i { width: 16px; height: 16px; }
+.tour-tabs button:hover { color: #fff; }
+.tour-tabs button[aria-selected="true"] { color: var(--ink); background: linear-gradient(180deg, #fff, #eef0f6); box-shadow: inset 0 1px 0 #fff, 0 4px 12px -4px rgba(0, 0, 0, .5); }
+.tour-tabs button[aria-selected="true"] .i { color: var(--accent); }
+.tour-panels { margin-top: 22px; }
+.tour-panel { display: grid; gap: 22px; }
+.stage { position: relative; overflow: hidden; border-radius: 30px; padding: clamp(22px, 4.5vw, 56px) clamp(16px, 5vw, 64px) 0; isolation: isolate; background: radial-gradient(55% 75% at 12% 8%, rgba(163, 180, 255, .95), transparent 62%), radial-gradient(45% 65% at 88% 14%, rgba(205, 180, 255, .75), transparent 60%), radial-gradient(70% 70% at 55% 105%, rgba(110, 139, 255, .9), transparent 65%), linear-gradient(180deg, #e4e9ff, #cdd6ff); box-shadow: var(--shadow-lg); }
+.stage.night-stage { background: radial-gradient(55% 75% at 15% 10%, rgba(110, 139, 255, .55), transparent 62%), radial-gradient(45% 60% at 85% 20%, rgba(170, 140, 255, .4), transparent 60%), radial-gradient(70% 70% at 55% 110%, rgba(110, 139, 255, .6), transparent 65%), linear-gradient(180deg, #151a33, #0b0d18); }
+.stage::after { content: ""; position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(rgba(255, 255, 255, .45) 1px, transparent 1px); background-size: 22px 22px; -webkit-mask-image: linear-gradient(180deg, #000, transparent 65%); mask-image: linear-gradient(180deg, #000, transparent 65%); opacity: .5; }
+.shot { position: relative; margin: 0 auto; max-width: 1080px; border-radius: 16px 16px 0 0; overflow: hidden; background: #111; border: 1px solid rgba(255, 255, 255, .5); border-bottom: 0; box-shadow: 0 -2px 0 rgba(255, 255, 255, .25), 0 40px 80px -30px rgba(20, 30, 90, .6); }
+.shot img, .shot video { display: block; width: 100%; height: auto; }
+.shot .bar { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; background: #fff; border-bottom: 1px solid var(--line); font: 500 12px/1 var(--font); color: var(--muted); }
+.shot .bar b { width: 10px; height: 10px; border-radius: 50%; }
+.shot .bar b:nth-child(1) { background: #ff6b5f; } .shot .bar b:nth-child(2) { background: #ffbd2e; } .shot .bar b:nth-child(3) { background: #28c940; }
+.shot .bar span { margin: 0 auto; padding: 4px 40px; border-radius: 7px; background: var(--soft); color: var(--ink-2); }
+.shot-with-panel { position: relative; max-width: 1080px; margin: 0 auto; }
+.shot-with-panel .shot { margin: 0; max-width: none; width: 74%; }
+.side-shot { position: absolute; right: 0; top: 24px; width: 30%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .5); box-shadow: 0 40px 80px -24px rgba(20, 30, 90, .65), 0 0 0 6px rgba(255, 255, 255, .18); background: #131316; }
+.side-shot img { display: block; width: 100%; height: auto; }
+.tour-caption { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; padding: 4px 6px; }
+.tour-caption h3 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -.03em; line-height: 1.15; }
+.tour-caption p { color: var(--muted); font-size: 16px; }
+.tour-caption ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.tour-caption li { display: flex; gap: 10px; font-size: 15px; color: var(--ink-2); }
+.tour-caption li .i { width: 17px; height: 17px; color: var(--accent); margin-top: 3px; stroke-width: 2.6; }
+.real-tag { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(22, 162, 107, .1); color: var(--ok); font-size: 12px; font-weight: 600; }
+.real-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+/* real screens inside cards and steps */
+.art-shot { position: absolute; inset: 0; overflow: hidden; }
+.art-shot img { position: absolute; max-width: none; border-radius: 10px; box-shadow: 0 20px 40px -18px rgba(20, 30, 90, .5); border: 1px solid rgba(16, 24, 60, .12); }
+.step .ui.real { padding: 0; overflow: hidden; position: relative; min-height: 190px; background: #131316; }
+.step .ui.real img { position: absolute; max-width: none; }
+@media (max-width: 760px) {
+  .tour-tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; border-radius: 22px; scrollbar-width: none; }
+  .tour-tabs::-webkit-scrollbar { display: none; }
+  .tour-tabs button { flex: none; padding: 9px 13px; font-size: 14px; }
+  .stage { border-radius: 22px; padding: 18px 12px 0; }
+  .shot { border-radius: 10px 10px 0 0; }
+  .shot .bar { height: 24px; gap: 5px; padding: 0 9px; font-size: 9.5px; }
+  .shot .bar b { width: 7px; height: 7px; }
+  .shot .bar span { padding: 2px 14px; }
+  .shot-with-panel .shot { width: 78%; }
+  .side-shot { width: 36%; top: 12px; border-radius: 10px; }
+  .tour-caption { grid-template-columns: 1fr; gap: 12px; }
+}
+
 /* ---------- try it panel ---------- */
 .try-panel { position: relative; display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; padding: clamp(26px, 4vw, 44px); border-radius: 28px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-lg); overflow: hidden; }
 .try-panel::before { content: ""; position: absolute; right: -120px; top: -160px; width: 520px; height: 420px; background: radial-gradient(closest-side, rgba(110, 139, 255, .18), transparent 70%); pointer-events: none; }

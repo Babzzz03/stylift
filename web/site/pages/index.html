@@ -43,6 +43,89 @@
   </div>
 </section>
 
+<section class="section" id="tour">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:monitor-smartphone}}Product tour</span>
+      <h2 class="h2">See StyleLift at work</h2>
+      <p class="lead">Real screens, not mockups. This is StyleLift capturing this very website, then editing and exporting it.</p>
+    </div>
+    <div class="tour-tabs" role="tablist" aria-label="Product tour" data-reveal>
+      <button role="tab" aria-selected="true" aria-controls="tour-capture" id="tt-capture">{{icon:zap}}Capture</button>
+      <button role="tab" aria-selected="false" aria-controls="tour-studio" id="tt-studio" tabindex="-1">{{icon:layers}}Artboards</button>
+      <button role="tab" aria-selected="false" aria-controls="tour-edit" id="tt-edit" tabindex="-1">{{icon:pen-tool}}Edit</button>
+      <button role="tab" aria-selected="false" aria-controls="tour-animate" id="tt-animate" tabindex="-1">{{icon:sparkles}}Animate</button>
+      <button role="tab" aria-selected="false" aria-controls="tour-inspect" id="tt-inspect" tabindex="-1">{{icon:code-xml}}Inspect</button>
+      <button role="tab" aria-selected="false" aria-controls="tour-export" id="tt-export" tabindex="-1">{{icon:download}}Export</button>
+    </div>
+    <div class="tour-panels" data-reveal="scale">
+      <div class="tour-panel" role="tabpanel" id="tour-capture" aria-labelledby="tt-capture">
+        <div class="stage">
+          <div class="shot-with-panel">
+            <div class="shot"><div class="bar"><b></b><b></b><b></b><span>stylelift.test</span></div><video src="/assets/product/clip-capture.mp4" poster="/assets/product/clip-capture.jpg" autoplay muted loop playsinline preload="metadata" aria-label="StyleLift scrolling through a page while it captures it"></video></div>
+            <div class="side-shot"><img src="/assets/product/panel-capturing.webp" alt="StyleLift's side panel while it captures the page, with the export options below" loading="lazy" width="800" height="1600"></div>
+          </div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Recorded from the extension</span><h3>Click Capture. StyleLift watches the page run.</h3></div>
+          <div><p>It replays the intro, scrolls the page at a steady pace and measures everything that moves, at desktop, tablet and phone sizes.</p>
+          <ul><li>{{icon:check}}Lazy content and pictures loaded</li><li>{{icon:check}}Cookie banners removed</li><li>{{icon:check}}3D scenes kept live</li></ul></div>
+        </div>
+      </div>
+      <div class="tour-panel" role="tabpanel" id="tour-studio" aria-labelledby="tt-studio" hidden>
+        <div class="stage night-stage">
+          <div class="shot"><video src="/assets/product/clip-artboards.mp4" poster="/assets/product/clip-artboards.jpg" muted loop playsinline preload="none" aria-label="StyleLift Studio showing the desktop, tablet and phone artboards of a captured page"></video></div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Recorded from Studio</span><h3>Three artboards. One page.</h3></div>
+          <div><p>Every capture opens in Studio with its desktop, tablet and phone layouts side by side, and every element in the layers panel.</p>
+          <ul><li>{{icon:check}}1,351 layers from this one page</li><li>{{icon:check}}Edit one size, or all of them at once</li><li>{{icon:check}}Zoom, pan, undo, redo</li></ul></div>
+        </div>
+      </div>
+      <div class="tour-panel" role="tabpanel" id="tour-edit" aria-labelledby="tt-edit" hidden>
+        <div class="stage">
+          <div class="shot"><video src="/assets/product/clip-edit.mp4" poster="/assets/product/clip-edit.jpg" muted loop playsinline preload="none" aria-label="Double clicking a headline in Studio and typing a new one"></video></div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Recorded from Studio</span><h3>Double click. Type. Done.</h3></div>
+          <div><p>Change words right on the page. The headline updates on desktop, tablet and phone together, and the change goes into every export.</p>
+          <ul><li>{{icon:check}}Text, colors, spacing and pictures</li><li>{{icon:check}}Move, duplicate, hide or delete</li><li>{{icon:check}}Per size overrides when you need them</li></ul></div>
+        </div>
+      </div>
+      <div class="tour-panel" role="tabpanel" id="tour-animate" aria-labelledby="tt-animate" hidden>
+        <div class="stage night-stage">
+          <div class="shot"><img src="/assets/product/studio-animate.webp" alt="Studio's Animate panel showing the entrance recorded from the site, with its duration, delay and a Play button" loading="lazy" width="2000" height="1250"></div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Screenshot from Studio</span><h3>The animations come with it</h3></div>
+          <div><p>Each element shows the motion recorded from the live site, with its duration and delay. Play it, keep it, or swap in a fade, slide, zoom or loop.</p>
+          <ul><li>{{icon:check}}Entrances, scroll effects and hovers</li><li>{{icon:check}}Play any animation on the artboard</li><li>{{icon:check}}Exports carry every animation</li></ul></div>
+        </div>
+      </div>
+      <div class="tour-panel" role="tabpanel" id="tour-inspect" aria-labelledby="tt-inspect" hidden>
+        <div class="stage">
+          <div class="shot"><img src="/assets/product/studio-inspect.webp" alt="Studio's Inspect panel showing the HTML, CSS and React code of the selected headline" loading="lazy" width="2000" height="1250"></div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Screenshot from Studio</span><h3>The code behind any layer</h3></div>
+          <div><p>Select anything and Inspect shows its HTML, the CSS measured from the artboard and a React component, each ready to copy.</p>
+          <ul><li>{{icon:check}}Your own changes listed as CSS</li><li>{{icon:check}}Measured styles at every size</li><li>{{icon:check}}One click to copy</li></ul></div>
+        </div>
+      </div>
+      <div class="tour-panel" role="tabpanel" id="tour-export" aria-labelledby="tt-export" hidden>
+        <div class="stage night-stage">
+          <div class="shot"><video src="/assets/product/clip-export.mp4" poster="/assets/product/clip-export.jpg" muted loop playsinline preload="none" aria-label="Exporting the project from Studio as a Next.js app"></video></div>
+        </div>
+        <div class="tour-caption">
+          <div><span class="real-tag"><i></i>Recorded from Studio</span><h3>Export the way you build</h3></div>
+          <div><p>Next.js, React, HTML, a single file, an Elementor template or Figma layers. This page exported as a Next.js app of 30 files.</p>
+          <ul><li>{{icon:check}}One component per section</li><li>{{icon:check}}Pictures and fonts included</li><li>{{icon:check}}Or publish to Netlify, Vercel, GitHub</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section tight" id="try-it">
   <div class="wrap">
     <div class="try-panel" data-reveal>
@@ -106,11 +189,7 @@
 
       <article class="card" data-reveal>
         <div class="art">
-          <div class="art-devices">
-            <div class="dev d"><span class="lbl">1440</span><i class="a"></i><i style="width:70%"></i><div class="g"><i></i><i></i><i></i></div></div>
-            <div class="dev t"><span class="lbl">834</span><i class="a"></i><i style="width:60%"></i><div class="g"><i></i><i></i></div></div>
-            <div class="dev m"><span class="lbl">390</span><i class="a"></i><div class="g"><i></i><i></i></div></div>
-          </div>
+          <div class="art-shot"><img src="/assets/product/studio-artboards.webp" alt="The desktop, tablet and phone artboards of a captured page in StyleLift Studio" loading="lazy" style="width:175%;left:-32%;top:-9%"></div>
         </div>
         <div class="copy">
           <span class="k">{{icon:monitor-smartphone}}Responsive</span>
@@ -121,10 +200,7 @@
 
       <article class="card" data-reveal>
         <div class="art">
-          <div class="art-studio">
-            <div class="board"><div class="hl"><em>h1 · 72px</em>Brave work for<br>brave brands<span></span><span></span><span></span><span></span></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div></div>
-            <div class="props"><div>Font <b>Geist</b></div><div>Size <b>72</b></div><div>Weight <b>600</b></div><div>Color <span class="sw"></span></div><div>Entrance <b>rise</b></div></div>
-          </div>
+          <div class="art-shot"><img src="/assets/product/studio-select.webp" alt="A headline selected in StyleLift Studio, with its properties on the right" loading="lazy" style="width:300%;left:-62%;top:-12%"></div>
         </div>
         <div class="copy">
           <span class="k">{{icon:pen-tool}}Studio</span>
@@ -159,10 +235,7 @@
 
       <article class="card" data-reveal>
         <div class="art">
-          <div class="art-tokens">
-            <div class="swatches"><i style="background:#0f1115" data-v="ink"></i><i style="background:#6e8bff" data-v="accent"></i><i class="lt" style="background:#f4f1ea" data-v="paper"></i><i style="background:#16a26b" data-v="ok"></i><i style="background:#f5a524" data-v="warn"></i><i style="background:#2a2f3d" data-v="line"></i></div>
-            <div class="typescale"><div><b style="font-size:24px;letter-spacing:-.04em">Aa</b><span>display 72</span></div><div><b style="font-size:17px">Aa</b><span>h2 40</span></div><div><b style="font-size:13px;font-weight:500">Aa</b><span>body 16</span></div><div><b style="font-size:11px;font-weight:500">Aa</b><span>small 13</span></div></div>
-          </div>
+          <div class="art-shot"><img src="/assets/product/panel-design.webp" alt="The DESIGN.md StyleLift measured from a page: colors with their tokens and roles" loading="lazy" style="width:92%;left:4%;top:-118%"></div>
         </div>
         <div class="copy">
           <span class="k">{{icon:palette}}Design system</span>
@@ -194,30 +267,19 @@
         <span class="num"><i>1</i>CAPTURE</span>
         <h3>Open the page, click Capture</h3>
         <p>StyleLift scrolls it, measures it and records how it moves, right on your computer. It even works behind your own login.</p>
-        <div class="ui">
-          <div class="row"><b>Capturing yoursite.com</b><small>72%</small></div>
-          <div class="prog"><i></i></div>
-          <div class="ticks"><span>{{icon:check}}Layout and styles</span><span>{{icon:check}}Fonts and pictures</span><span>{{icon:check}}34 animations recorded</span></div>
-        </div>
+        <div class="ui real"><img src="/assets/product/panel-capturing.webp" alt="StyleLift's side panel while it captures a page" loading="lazy" style="width:100%;left:0;top:-178%"></div>
       </div>
       <div class="step" data-reveal>
         <span class="num"><i>2</i>EDIT</span>
         <h3>Make it yours in Studio</h3>
         <p>Change words, colors and images, tune entrances and scroll effects, and check every screen size at once.</p>
-        <div class="ui">
-          <div class="row"><b>Studio</b><small>Desktop · Tablet · Phone</small></div>
-          <div class="boards"><i></i><i></i><i></i></div>
-        </div>
+        <div class="ui real"><img src="/assets/product/studio-artboards.webp" alt="StyleLift Studio with the page's three artboards" loading="lazy" style="width:150%;left:-25%;top:-6%"></div>
       </div>
       <div class="step" data-reveal>
         <span class="num"><i>3</i>EXPORT</span>
         <h3>Download or publish</h3>
         <p>Clean code with its pictures and fonts, or published straight to Netlify, Vercel or GitHub.</p>
-        <div class="ui">
-          <div class="fmts"><span>{{brand:html5}}HTML</span><span class="on">{{brand:react}}React</span><span>{{brand:nextdotjs}}Next.js</span><span>{{brand:elementor}}Elementor</span><span>{{brand:figma-color}}Figma</span></div>
-          <div class="ticks"><span>{{icon:check}}Vite project with 9 components</span></div>
-          <div class="pubs"><span>{{brand:netlify}}</span><span>{{brand:vercel}}</span><span>{{brand:github}}</span><em>Publish in one click</em></div>
-        </div>
+        <div class="ui real"><img src="/assets/product/studio-export.webp" alt="Studio's Export menu: Next.js, React, HTML, single file, Elementor and Figma" loading="lazy" style="width:240%;left:-138%;top:0"></div>
       </div>
     </div>
   </div>
