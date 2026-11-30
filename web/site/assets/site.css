@@ -140,6 +140,26 @@ p { margin: 0; }
 .sec-head .lead { max-width: 600px; }
 .sec-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
 
+/* the frame: hairlines down both sides of the content and across each section's top edge, with a small square where
+   they cross, like guides on a design canvas. Drawn under everything in main, so cards and bands sit on top. */
+main { position: relative; isolation: isolate; --frame: min(calc(var(--wrap) + 40px), calc(100% - 24px)); --rule: #dde1e9; --rule-dot: #c4cbd8; }
+@media (min-width: 900px) {
+  main::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: var(--frame); transform: translateX(-50%); border-inline: 1px solid var(--rule); z-index: -1; pointer-events: none; }
+  main > .section::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; z-index: -1; pointer-events: none; background: linear-gradient(90deg, transparent, var(--rule) 14%, var(--rule) 86%, transparent); }
+  main > .section::after { content: ""; position: absolute; top: -4px; left: 50%; width: calc(var(--frame) + 9px); height: 9px; transform: translateX(-50%); z-index: -1; pointer-events: none;
+    background: linear-gradient(#fff, #fff) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) 0 0 / 9px 9px no-repeat,
+      linear-gradient(#fff, #fff) right 1px top 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) right 0 top 0 / 9px 9px no-repeat; }
+}
+
+/* soft vertical bands of colour behind a heading (pricing): a pastel spectrum seen through uneven stripes of the page
+   colour, blurred into streaks of light and faded out downwards and to the sides */
+.streaks { position: absolute; left: 50%; top: 0; width: min(1280px, 100%); height: 520px; transform: translateX(-50%); z-index: -2; pointer-events: none; filter: blur(16px); opacity: .8;
+  background:
+    repeating-linear-gradient(90deg, var(--bg) 0 18px, transparent 34px 50px, rgba(245, 246, 248, .65) 62px 70px, transparent 84px 104px, var(--bg) 118px 126px, transparent 142px 170px),
+    linear-gradient(90deg, #c7d2fe, #a5b4fc 16%, #c4b5fd 30%, #f5d0fe 44%, #fecdd3 56%, #fed7aa 68%, #fde68a 78%, #bbf7d0 88%, #bfdbfe);
+  -webkit-mask-image: radial-gradient(58% 100% at 50% 0%, #000 25%, transparent 80%); mask-image: radial-gradient(58% 100% at 50% 0%, #000 25%, transparent 80%); }
+@media (max-width: 899px) { .streaks { height: 440px; filter: blur(12px); -webkit-mask-image: linear-gradient(180deg, transparent, #000 110px, #000 40%, transparent); mask-image: linear-gradient(180deg, transparent, #000 110px, #000 40%, transparent); } }
+
 /* ---------- hero ---------- */
 .hero { position: relative; padding: 150px 0 30px; overflow: hidden; isolation: isolate; }
 .hero-bg { position: absolute; inset: 0 0 auto; height: 1000px; z-index: -1; pointer-events: none; }
