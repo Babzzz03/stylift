@@ -7,14 +7,18 @@ send the files over and they'll be converted to WebP and sized.
 All brand logos (React, Next.js, Figma…) are real logos already in the site, and the icons are Lucide. Don't generate
 logos.
 
-## The icon set (10 files, used on the home, contact and get started pages)
+## The icon set (10 files, used on the home and contact pages)
 
-Paste this style first, then one subject per image, so the set matches:
+In the site now (as WebP, 256 px). To make a new one in the same style, paste this, then one subject per image:
 
-> A single 3D icon, soft glossy clay and frosted glass material, rounded friendly shapes, periwinkle blue (#6E8BFF) to
-> deep blue (#4F6AE6) gradient with white highlights, subtle inner glow, soft studio lighting from the top left, a gentle
-> soft shadow beneath, centered, three quarter view, minimal, premium SaaS product style. No text, no letters, no logos.
-> Transparent background. Square, 1024 × 1024.
+> Create a single 3D icon of [SUBJECT]. Style: soft glossy clay and frosted glass, rounded friendly shapes, a periwinkle
+> blue (#6E8BFF) to deep blue (#4F6AE6) gradient with white highlights, a subtle inner glow, soft studio light from the
+> top left, three quarter view, centered with even padding on all sides, premium SaaS look. No text, no letters, no
+> logos. Background: fully transparent. Export as a PNG with a real alpha channel. Do not draw a checkerboard, a white or
+> grey backdrop, a floor, or a shadow on the ground. The icon floats on nothing. Size: 1024 × 1024.
+
+If the checkerboard still shows: "The checkerboard is painted into the image. Make the background truly transparent with
+an alpha channel and send the PNG again." The site draws the soft shadow under each icon itself.
 
 | File | Subject |
 |---|---|
