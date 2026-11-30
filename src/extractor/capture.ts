@@ -163,6 +163,8 @@ export interface CaptureStats {
   colourScrubs?: number;
   /** parts with their own entrance inside a section that comes in itself, replayed with their own timing */
   nestedEntrances?: number;
+  /** canvases that couldn't be read at all (drawn from a worker / another site), pictured from the screen instead */
+  canvasesUnreadable?: number;
   /** count-up numbers written into the copy at the value they reached */
   countersSet?: number;
   /** Rive / Lottie animations wired to play their real file in the copy */
@@ -3361,7 +3363,28 @@ ${out.join("\n")}
             stats.canvases++;
           }
         } catch {
-          canvasErrors++;
+          // a canvas that can't be read at all — drawn from a worker (transferControlToOffscreen: velorn.framer.website's
+          // 3D hero) or from another site: no picture to keep, and an empty <canvas> stayed blank in the copy, in Studio
+          // and in Figma. Pictured from the screen by the panel instead, as a blank one is.
+          const c = src as HTMLCanvasElement;
+          const r = c.getBoundingClientRect();
+          const cs = getComputedStyle(c);
+          if (needsShot.length < 12 && r.width >= 60 && r.height >= 40 && cs.visibility !== "hidden" && cs.display !== "none" && parseFloat(cs.opacity) > 0.05) {
+            const img = document.createElement("img");
+            for (const a of Array.from(node.attributes)) if (a.name !== "width" && a.name !== "height") img.setAttribute(a.name, a.value);
+            // (its size as shown: the drawing buffer's own size isn't known from here)
+            if (!c.style.width) img.style.width = `${Math.round(r.width)}px`;
+            if (!c.style.height) img.style.height = `${Math.round(r.height)}px`;
+            img.setAttribute("src", "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+            img.setAttribute("data-sl-canvas", "");
+            img.setAttribute("alt", "");
+            const id = `c${needsShot.length + 1}`;
+            img.setAttribute(SHOOT_ATTR, id);
+            c.setAttribute(SHOOT_ATTR, id);
+            needsShot.push(id);
+            node.replaceWith(img);
+            stats.canvasesUnreadable = (stats.canvasesUnreadable || 0) + 1;
+          } else canvasErrors++;
         }
       } else if (tag === "IMG") {
         const img = src as HTMLImageElement;

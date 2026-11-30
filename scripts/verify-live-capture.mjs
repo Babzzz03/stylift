@@ -246,6 +246,13 @@ writeFileSync(join(outdir, "pintimed.html"), `<!doctype html><html><head><style>
 writeFileSync(join(outdir, "litwords.html"), `<!doctype html><html><head><style>body{margin:0;font:40px sans-serif;background:#000;color:#fff} .tall{height:1200px} #lw span.w{display:block;height:120px}</style></head><body>
 <div class="tall"></div><p id="lw">${"We are a brand and editorial studio for companies that would".split(" ").map((w, i) => `<span class="w" id="lw${i}" style="color: rgba(255, 255, 255, 0.4); transition: color 0.3s ease;">${w}</span>`).join("")}</p><div class="tall"></div><div class="tall"></div>
 <script>{ const ws = [...document.querySelectorAll("#lw .w")]; const f = () => { for (const w of ws) w.style.color = w.getBoundingClientRect().top < innerHeight * 0.6 ? "rgb(255, 255, 255)" : "rgba(255, 255, 255, 0.4)"; }; addEventListener("scroll", f); f(); }</script></body></html>`);
+// a canvas that has drawn a picture from another site (tainted): the page can't read it back at all — the copy must ask
+// for its picture from the screen, not keep an empty canvas. (The picture comes from "localhost", the page from
+// 127.0.0.1: two origins, no CORS.)
+writeFileSync(join(outdir, "offcanvas.html"), `<!doctype html><html><head><style>body{margin:0;background:#111} #oc{display:block;width:720px;height:360px;margin:30px}</style></head><body>
+<canvas id="oc" width="720" height="360"></canvas><div style="height:1400px"></div>
+<script>{ const c = document.getElementById("oc"), g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(0, 0, 720, 360);
+const im = new Image(); im.onload = () => g.drawImage(im, 200, 80, 320, 200); im.src = location.href.replace("127.0.0.1", "localhost").replace(/[^/]*$/, "icon1x.png"); }</script></body></html>`);
 // a WebGL scene drawn once into an opaque canvas that doesn't keep its picture (carterogunsola.com): read back
 // afterwards it is solid black — the copy must take its picture from the screen, not keep a black one
 writeFileSync(join(outdir, "glblack.html"), `<!doctype html><html><head><style>body{margin:0;background:#222} #glb{display:block;width:640px;height:320px;margin:40px}</style></head><body>
@@ -854,6 +861,11 @@ for (const variant of ["", "#bundled"]) {
   const moving = ws.filter((w) => w.hasAttribute("data-sl-scroll") || w.hasAttribute("data-sl-reveal"));
   const css = (pc.html || "").match(/@keyframes sl-scroll-s\d+ \{[^@]*?opacity: 0[^@]*?opacity: 1/g) || [];
   ok(ws.length === 11 && moving.length >= 9 && css.length >= 9, `words a script splits a pinned text into as it comes in, then lights up as you scroll through it, are each scrubbed on the scroll in the copy (${moving.length}/${ws.length} words moving, ${css.length} fade-in timelines, ${pc.stats?.lateBorn || 0} late-made elements)`);
+}
+{ const oc = await capture(synthUrl.replace("page.html", "offcanvas.html"), {}, 800).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(oc.html || "<html></html>").window.document;
+  const im = d.querySelector("img[data-sl-shoot]#oc"), left = d.querySelector("canvas#oc");
+  ok(!!im && !left && /^c\d+$/.test(im.getAttribute("data-sl-shoot") || "") && (oc.stats?.canvasesUnreadable || 0) >= 1, `a canvas that can't be read back (it drew a picture from another site) is pictured from the screen, not kept empty (${im ? "picture asked for" : left ? "kept as an empty canvas" : "gone"}, ${oc.stats?.canvasesUnreadable || 0} unreadable)`);
 }
 { const gc = await capture(synthUrl.replace("page.html", "glblack.html"), {}, 800).catch((e) => ({ html: "", error: String(e) }));
   const d = new JSDOM(gc.html || "<html></html>").window.document;
