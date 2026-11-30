@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { captureExpression, figmaExpression } from "./engine.mjs";
+import { captureExpression, figmaExpression, renderDesign, tokensExpression } from "./engine.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +45,12 @@ async function connect({ token, region, sessionMs }) {
   return { send, on: (l) => listeners.push(l), close: () => { try { ws.close(); } catch {} }, closed };
 }
 
+/** A page's design system, read in a hosted browser and written as `as` (design-md, tailwind, css-variables, design-tokens). */
+export async function designRemote(url, as = "design-md", opts = {}) {
+  const r = await captureRemote(url, { ...opts, kind: "design", sessionMs: 60000 });
+  return renderDesign(r.tokens, as);
+}
+
 /**
  * Opens `url` in a hosted browser at 1440 × 900 and runs StyleLift on it.
  * kind "html": the capture (the page as StyleLift copies it — styles, motion, pictures linked from the site);
@@ -67,11 +73,27 @@ export async function captureRemote(url, { kind = "html", sessionMs = 120000, sa
     await s("Page.navigate", { url });
     await loaded;
     await sleep(kind === "figma" ? 4000 : 5000); // fonts, the site's own entrance
-    say(kind === "figma" ? "Measuring the page as Figma layers…" : "Capturing the page…");
-    const expression = kind === "figma" ? await figmaExpression() : await captureExpression({});
+    say(kind === "figma" ? "Measuring the page as Figma layers…" : kind === "design" ? "Reading its design system…" : "Capturing the page…");
+    const expression = kind === "figma" ? await figmaExpression() : kind === "design" ? await tokensExpression() : await captureExpression({});
     const r = await s("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, timeout: sessionMs - 15000 }, sessionMs);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split("\n")[0] || "the capture failed in the page");
     const out = JSON.parse(r.result.value);
+    // canvases the walker couldn't read (drawn from a worker): pictured from the screen, the rest of the page hidden
+    if (kind === "figma") for (const sh of out.shots || []) {
+      try {
+        await s("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+        await s("Runtime.evaluate", { expression: `(() => { const st = document.createElement("style"); st.id = "__sl_fig_shot"; st.textContent = 'html, body { background: transparent !important; } body * { visibility: hidden !important; } [data-sl-fig-shot="${sh.id}"] { visibility: visible !important; }'; document.documentElement.appendChild(st); return 1; })()` });
+        await sleep(300);
+        const d = (await s("Page.captureScreenshot", { format: "png", clip: { x: sh.x, y: sh.y, width: sh.w, height: sh.h, scale: 1 }, captureBeyondViewport: true }))?.data;
+        await s("Runtime.evaluate", { expression: `(document.getElementById("__sl_fig_shot")?.remove(), 1)` });
+        await s("Emulation.setDefaultBackgroundColorOverride", {});
+        const im = out.images.find((i) => i.id === sh.id);
+        if (im && d) im.url = "data:image/png;base64," + d;
+      } catch {
+        /* left as an empty picture */
+      }
+    }
+    if (kind === "design") return { kind, seconds: Math.round((Date.now() - t0) / 1000), tokens: out };
     return { kind, seconds: Math.round((Date.now() - t0) / 1000), ...(kind === "figma" ? { snapshot: out } : out) };
   } finally {
     b.close();

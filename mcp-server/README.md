@@ -62,6 +62,17 @@ claude mcp add stylelift -- /usr/local/bin/node /path/to/style-lift/mcp-server/s
 Then ask, for example: *"Use StyleLift to export https://example.com as a Next.js project"*, or *"Get the DESIGN.md of
 https://example.com and build a pricing page in that style."*
 
+## Two ways to run
+
+| Backend | Needs | Can do |
+| --- | --- | --- |
+| `extension` (default when found) | Chrome for Testing + the built extension on this computer | Every format, whole sites, the full project zips |
+| `browserless` | A [Browserless](https://www.browserless.io) token (`BROWSERLESS_TOKEN`, or `.env.local` in the StyleLift folder) | Design systems, a page as one HTML file, Figma layers (`figma.json`) — nothing to install, and the way to host the server for ChatGPT later |
+
+Choose with `STYLELIFT_BACKEND=extension|browserless`; without it, the extension is used when it can run here, else
+Browserless when a token is set. A hosted browser can't reach pages on your own computer or network, nor pages
+behind your logins — use the extension for those. Test: `node verify-hosted.mjs` (uses 3 Browserless sessions).
+
 ## Settings (environment variables)
 
 | Variable | Default |
@@ -69,6 +80,8 @@ https://example.com and build a pricing page in that style."*
 | `STYLELIFT_OUT` | `~/StyleLift/exports` |
 | `STYLELIFT_DIST` | the `dist/` folder next to `mcp-server/` |
 | `STYLELIFT_CHROME` | the newest Chrome for Testing in `~/.cache/puppeteer` |
+| `STYLELIFT_BACKEND` | `extension` when it can run here, else `browserless` when a token is set |
+| `BROWSERLESS_TOKEN`, `BROWSERLESS_REGION` | read from `.env.local` too; region `production-sfo` |
 
 ## How it works
 

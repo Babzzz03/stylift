@@ -32,19 +32,19 @@ try {
   ok(["stylelift_design_system", "stylelift_export_page", "stylelift_export_site", "stylelift_setup_check"].every((t) => tools.includes(t)), `the server lists its tools (${tools.join(", ")})`);
   const setup = (await client.callTool({ name: "stylelift_setup_check", arguments: {} })).content[0].text;
   ok(!/NOT FOUND/.test(setup), `setup check: Chrome for Testing and the extension are found`);
-  const bad = await client.callTool({ name: "stylelift_export_page", arguments: { url: "javascript:alert(1)", format: "html" } }).catch((e) => ({ isError: true, content: [{ text: String(e) }] }));
+  const bad = await client.callTool({ name: "stylelift_export_page", arguments: { url: "javascript:alert(1)", format: "html" } }, undefined, { timeout: 600000 }).catch((e) => ({ isError: true, content: [{ text: String(e) }] }));
   ok(!!bad.isError, "an address that isn't http(s) is refused");
-  const md = await client.callTool({ name: "stylelift_design_system", arguments: { url, as: "design-md" } });
+  const md = await client.callTool({ name: "stylelift_design_system", arguments: { url, as: "design-md" } }, undefined, { timeout: 600000 });
   const mdText = md.content?.[0]?.text || "";
   ok(!md.isError && /#d9480f/i.test(mdText) && /Georgia/i.test(mdText), `design_system returns the page's DESIGN.md — its brand colour and font (${mdText.length} chars)`);
-  const tw = await client.callTool({ name: "stylelift_design_system", arguments: { url, as: "tailwind" } });
+  const tw = await client.callTool({ name: "stylelift_design_system", arguments: { url, as: "tailwind" } }, undefined, { timeout: 600000 });
   ok(!tw.isError && /@theme|--color/i.test(tw.content?.[0]?.text || ""), "…and as a Tailwind v4 theme");
-  const ex = await client.callTool({ name: "stylelift_export_page", arguments: { url, format: "html" } });
+  const ex = await client.callTool({ name: "stylelift_export_page", arguments: { url, format: "html" } }, undefined, { timeout: 600000 });
   const exText = ex.content?.[0]?.text || "";
   const folder = (/Unpacked to: (.+)/.exec(exText) || [])[1];
   const index = folder && existsSync(join(folder, "index.html")) ? readFileSync(join(folder, "index.html"), "utf8") : "";
   ok(!ex.isError && /Hello from the MCP check/.test(index), `export_page html: a project with the page in index.html (${folder || exText.slice(0, 160)})`);
-  const fg = await client.callTool({ name: "stylelift_export_page", arguments: { url, format: "figma" } });
+  const fg = await client.callTool({ name: "stylelift_export_page", arguments: { url, format: "figma" } }, undefined, { timeout: 600000 });
   const fgFolder = (/Unpacked to: (.+)/.exec(fg.content?.[0]?.text || "") || [])[1];
   let snap = null; try { snap = JSON.parse(readFileSync(join(fgFolder, "figma.json"), "utf8")); } catch {}
   ok(!fg.isError && snap?.stats?.texts >= 2 && existsSync(join(fgFolder, "figma-plugin", "manifest.json")), `export_page figma: figma.json with the page as layers (${snap?.stats?.nodes || 0} layers, ${snap?.stats?.texts || 0} texts) and the plugin`);

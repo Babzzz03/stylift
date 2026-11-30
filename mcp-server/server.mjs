@@ -7,9 +7,25 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { StyleLift, PAGE_FORMATS, SITE_FORMATS, findChrome, findDist } from "./driver.mjs";
+import { captureRemote, designRemote, settings as hosted } from "../web/browserless.mjs";
 
 const sl = new StyleLift();
+// Where the work runs: "extension" — StyleLift itself in Chrome for Testing on this computer (every format); or
+// "browserless" — StyleLift's engine in a hosted browser (no Chrome for Testing needed: design systems, a page as one
+// HTML file, Figma layers as figma.json). STYLELIFT_BACKEND chooses; otherwise the extension when it can run here.
+const BACKEND = process.env.STYLELIFT_BACKEND || (findChrome() && findDist() ? "extension" : hosted().token ? "browserless" : "extension");
+const HOSTED_FORMATS = ["html", "figma"];
+const saveHosted = (u, kind, name, body) => {
+  const host = new URL(u).hostname.replace(/^www\./, "");
+  const dir = join(sl.outRoot, host, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${kind}`);
+  mkdirSync(dir, { recursive: true });
+  const f = join(dir, name);
+  writeFileSync(f, body);
+  return f;
+};
 const server = new McpServer({ name: "stylelift", version: "0.1.0" });
 
 const url = z.string().url().refine((u) => /^https?:\/\//i.test(u), "an http(s) address").describe("The page's address (http or https). Only a site you own or have permission to copy.");
@@ -42,6 +58,13 @@ server.registerTool(
   },
   async ({ url: u, format }) => {
     try {
+      if (BACKEND === "browserless") {
+        if (!HOSTED_FORMATS.includes(format)) return fail(`With the hosted backend only ${HOSTED_FORMATS.join(" and ")} are available — ${format} needs StyleLift's extension on this computer (Chrome for Testing; see the README).`);
+        const r = await captureRemote(u, { kind: format === "figma" ? "figma" : "html" });
+        const f = format === "figma" ? saveHosted(u, "figma", "figma.json", JSON.stringify(r.snapshot)) : saveHosted(u, "html", "index.html", r.html);
+        const st = format === "figma" ? r.snapshot.stats : r.stats;
+        return text([`✓ ${format} of ${u} (hosted browser) in ${r.seconds} s.`, `File: ${f}`, format === "figma" ? `${st.nodes} layers (${st.texts} texts, ${st.images} pictures, ${st.svgs} vectors, ${st.autoLayout} Auto Layout) — open it with StyleLift's Figma plugin.` : `One HTML page: its styles and motion inline, pictures linked from the site (${st.images}).`].join("\n"));
+      }
       const r = await sl.exportPage(u, format);
       return { ...text(summary(r, `${format} export of ${u}`)), isError: !r.ok };
     } catch (e) {
@@ -65,6 +88,7 @@ server.registerTool(
   },
   async ({ url: u, format, pages }) => {
     try {
+      if (BACKEND === "browserless") return fail("Whole-site exports need StyleLift's extension on this computer (Chrome for Testing; see the README).");
       const r = await sl.exportSite(u, format, pages);
       return { ...text(summary(r, `${format} export of ${u} (${pages} pages at most)`)), isError: !r.ok };
     } catch (e) {
@@ -85,7 +109,7 @@ server.registerTool(
   },
   async ({ url: u, as }) => {
     try {
-      const t = await sl.designText(u, TABS[as]);
+      const t = BACKEND === "browserless" ? await designRemote(u, as) : await sl.designText(u, TABS[as]);
       return t ? text(t) : fail("StyleLift read the page but produced no text.");
     } catch (e) {
       return fail(e);
@@ -107,6 +131,7 @@ server.registerTool(
         `Chrome for Testing: ${chrome || "NOT FOUND — install it: npx @puppeteer/browsers install chrome@stable --path ~/.cache/puppeteer (or set STYLELIFT_CHROME)"}`,
         `StyleLift extension: ${dist || "NOT FOUND — run `npm run build` in the StyleLift folder (or set STYLELIFT_DIST)"}`,
         `Exports are saved under: ${sl.outRoot}`,
+        `Backend: ${BACKEND}${BACKEND === "browserless" ? " (StyleLift's engine in a hosted browser: design systems, html, figma)" : " (StyleLift's extension on this computer: every format)"} · hosted browser token ${hosted().token ? "set" : "not set"}`,
       ].join("\n"),
     );
   },

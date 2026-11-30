@@ -15,13 +15,15 @@ export async function engine() {
   const out = mkdtempSync(join(tmpdir(), "sl-engine-"));
   try {
     await build({
-      entryPoints: { cap: join(root, "src/extractor/capture.ts"), settle: join(root, "src/extractor/settle.ts"), fig: join(root, "src/extractor/figma-snapshot.ts") },
+      entryPoints: { cap: join(root, "src/extractor/capture.ts"), settle: join(root, "src/extractor/settle.ts"), fig: join(root, "src/extractor/figma-snapshot.ts"), ext: join(root, "src/extractor/extract.ts"), render: join(root, "src/panel/render.ts") },
       outdir: out, bundle: true, format: "esm", platform: "neutral", target: "es2021", logLevel: "silent",
     });
     const { capturePage } = await import(pathToFileURL(join(out, "cap.js")));
     const { settleAnimations } = await import(pathToFileURL(join(out, "settle.js")));
     const { figmaSnapshot, figmaCanvasFrames } = await import(pathToFileURL(join(out, "fig.js")));
-    cached = { capture: capturePage, settle: settleAnimations, figma: figmaSnapshot, frames: figmaCanvasFrames };
+    const { extractDesignTokens } = await import(pathToFileURL(join(out, "ext.js")));
+    const render = await import(pathToFileURL(join(out, "render.js")));
+    cached = { capture: capturePage, settle: settleAnimations, figma: figmaSnapshot, frames: figmaCanvasFrames, tokens: extractDesignTokens, render };
     return cached;
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -32,6 +34,21 @@ export async function engine() {
 export async function captureExpression(opts = {}) {
   const e = await engine();
   return `(async function(){ (${e.settle.toString()})(); const r = await (${e.capture.toString()})(${JSON.stringify(opts)}); return JSON.stringify({ html: r.html, url: r.url, title: r.title, stats: r.stats, warnings: r.warnings }); })()`;
+}
+
+/** The page expression that measures its design system (the panel's "Extract from page"): design tokens as JSON. */
+export async function tokensExpression() {
+  const e = await engine();
+  return `JSON.stringify((${e.tokens.toString()})())`;
+}
+
+/** The design tokens written as the panel writes them: design-md, tailwind, css-variables or design-tokens. */
+export async function renderDesign(tokens, as = "design-md") {
+  const { render } = await engine();
+  if (as === "tailwind") return render.renderTailwind(tokens, "extended");
+  if (as === "css-variables") return render.renderCssVariables(tokens, "extended");
+  if (as === "design-tokens") return render.renderDesignTokensJson(tokens, "extended");
+  return render.renderDesignMd(tokens, null, "extended");
 }
 
 /** The page expression that measures it as Figma layers (motion off, every picture loaded, walked once). */
