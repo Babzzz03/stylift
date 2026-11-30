@@ -19,6 +19,14 @@ try {
   ok(/Try it free/.test(home) && /only pages you own or have permission/i.test(home), "the landing page is served, with the demo and the responsible-use note");
   const token = settings().token;
   ok(!token || !home.includes(token), "the Browserless token is not in the page");
+  // the page's own files: the film (with ranges, for Safari and phones), its poster, the mark; nothing outside the folder
+  const film = await fetch(base + "/assets/demo.mp4"), part = await fetch(base + "/assets/demo.mp4", { headers: { range: "bytes=0-1023" } });
+  const partLen = (await part.arrayBuffer()).byteLength, filmLen = (await film.arrayBuffer()).byteLength;
+  ok(film.status === 200 && film.headers.get("content-type") === "video/mp4" && filmLen > 100000 && part.status === 206 && partLen === 1024 && /^bytes 0-1023\/\d+$/.test(part.headers.get("content-range") || ""), `the demo film is served, in parts too (${film.status}, ${part.status} ${part.headers.get("content-range")})`);
+  const poster = await fetch(base + "/assets/demo-poster.jpg"), mark = await fetch(base + "/assets/mark.svg");
+  const escape = await fetch(base + "/assets/..%2Fserver.mjs"), env = await fetch(base + "/assets/.env.local"), bad = await fetch(base + "/assets/demo.mp4", { headers: { range: "bytes=99999999-" } });
+  ok(poster.status === 200 && mark.status === 200 && /svg/.test(mark.headers.get("content-type") || "") && escape.status === 404 && env.status === 404 && bad.status === 416, `poster and mark served; other files and bad ranges refused (${escape.status}, ${env.status}, ${bad.status})`);
+  ok(/src="\/assets\/demo\.mp4"/.test(home) && /\bmuted\b/.test(home) && /playsinline/.test(home), "the hero plays the film, muted and inline");
   const post = (url) => fetch(base + "/api/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
   const local = await post("http://localhost:3000/admin"), priv = await post("http://192.168.1.1/"), js = await post("javascript:alert(1)"), loop = await post("http://127.0.0.1:" + port + "/");
   ok([local, priv, js, loop].every((r) => r.status === 400), `local, private and non-web addresses are refused (${[local, priv, js, loop].map((r) => r.status).join(", ")})`);

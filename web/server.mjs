@@ -5,10 +5,10 @@
 //   node web/server.mjs [--port 8787]
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
@@ -68,6 +68,21 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
     if (req.method === "GET" && (path === "/" || path === "/index.html")) return send(res, 200, readFileSync(join(here, "site", "index.html")), "text/html; charset=utf-8");
+    // the page's own files (the demo film, its poster, the mark): one folder, no sub-paths; ranges for video (Safari)
+    const am = /^\/assets\/([\w.-]+)$/.exec(path);
+    if (req.method === "GET" && am) {
+      const f = join(here, "site", "assets", basename(am[1]));
+      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
+      if (!existsSync(f) || !TYPES[extname(f)]) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
+      const size = statSync(f).size, data = readFileSync(f), cache = { "cache-control": "public, max-age=86400", "accept-ranges": "bytes" };
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+      if (rg) {
+        const a = rg[1] ? Number(rg[1]) : Math.max(0, size - Number(rg[2])), b = rg[1] && rg[2] ? Math.min(Number(rg[2]), size - 1) : size - 1;
+        if (a > b || a >= size) return send(res, 416, "", "text/plain", { "content-range": `bytes */${size}` });
+        return send(res, 206, data.subarray(a, b + 1), TYPES[extname(f)], { ...cache, "content-range": `bytes ${a}-${b}/${size}` });
+      }
+      return send(res, 200, data, TYPES[extname(f)], cache);
+    }
     if (req.method === "POST" && path === "/api/capture") {
       if (!settings().token) return send(res, 503, { error: "The live demo isn't set up on this server." });
       let body = {};
