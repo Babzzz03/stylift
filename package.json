@@ -39,7 +39,8 @@
     "test:studio-3d-real": "node scripts/verify-studio-3d-real.mjs",
     "test:3d-compare": "node scripts/verify-3d-compare.mjs",
     "test:figma": "node scripts/verify-figma.mjs",
-    "test:mcp": "cd mcp-server && STYLELIFT_DIST=../dist-test node verify.mjs"
+    "test:mcp": "cd mcp-server && STYLELIFT_DIST=../dist-test node verify.mjs",
+    "test:web": "node web/verify.mjs --no-live"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.143.0",

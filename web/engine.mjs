@@ -1,0 +1,50 @@
+// StyleLift's capture engine as source text to run inside any page — a local Chrome, or a hosted one (Browserless):
+// the same code the extension injects (src/extractor), bundled once per process.
+import { build } from "esbuild";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+let cached = null;
+
+/** { capture, settle, figma }: functions whose .toString() is injected into the page. */
+export async function engine() {
+  if (cached) return cached;
+  const out = mkdtempSync(join(tmpdir(), "sl-engine-"));
+  try {
+    await build({
+      entryPoints: { cap: join(root, "src/extractor/capture.ts"), settle: join(root, "src/extractor/settle.ts"), fig: join(root, "src/extractor/figma-snapshot.ts") },
+      outdir: out, bundle: true, format: "esm", platform: "neutral", target: "es2021", logLevel: "silent",
+    });
+    const { capturePage } = await import(pathToFileURL(join(out, "cap.js")));
+    const { settleAnimations } = await import(pathToFileURL(join(out, "settle.js")));
+    const { figmaSnapshot, figmaCanvasFrames } = await import(pathToFileURL(join(out, "fig.js")));
+    cached = { capture: capturePage, settle: settleAnimations, figma: figmaSnapshot, frames: figmaCanvasFrames };
+    return cached;
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
+/** The page expression that captures it (as the extension's "This page" does, without the panel's extras). */
+export async function captureExpression(opts = {}) {
+  const e = await engine();
+  return `(async function(){ (${e.settle.toString()})(); const r = await (${e.capture.toString()})(${JSON.stringify(opts)}); return JSON.stringify({ html: r.html, url: r.url, title: r.title, stats: r.stats, warnings: r.warnings }); })()`;
+}
+
+/** The page expression that measures it as Figma layers (motion off, every picture loaded, walked once). */
+export async function figmaExpression() {
+  const e = await engine();
+  return `(async function(){
+    document.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = "eager"; });
+    const H = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    for (let y = 0; y < H() && y < 30000; y += Math.round(innerHeight * 0.8)) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 140)); }
+    scrollTo(0, 0); await new Promise((r) => setTimeout(r, 900));
+    await Promise.race([Promise.all(Array.from(document.images).filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; }))), new Promise((r) => setTimeout(r, 6000))]);
+    await document.fonts.ready;
+    await (${e.frames.toString()})();
+    return JSON.stringify((${e.figma.toString()})());
+  })()`;
+}
