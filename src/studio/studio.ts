@@ -4140,9 +4140,11 @@ function highlight(code: string, lang: "html" | "css" | "jsx"): string {
       })
       .join("\n");
   }
-  return esc(code)
-    .replace(/(&lt;\/?)([\w.-]+)/g, `$1<span class="hl-t">$2</span>`)
-    .replace(/([\w:-]+)=(&quot;|")([^"]*?)(")/g, `<span class="hl-p">$1</span>=<span class="hl-v">"$3"</span>`);
+  // tags and attributes in ONE pass: a second pass over the result would find the class="hl-t" of the spans just
+  // added and break them (the Inspect panel showed `<class="hl-t">h1`)
+  return esc(code).replace(/(&lt;\/?)([\w.-]+)|([\w:-]+)="([^"]*)"/g, (_m, lt: string | undefined, tag: string, name: string, value: string) =>
+    lt !== undefined ? `${lt}<span class="hl-t">${tag}</span>` : `<span class="hl-p">${name}</span>=<span class="hl-v">"${value}"</span>`,
+  );
 }
 function prettyHtml(html: string): string {
   // one element per line, indented — readable, not a full formatter
