@@ -91,6 +91,47 @@ export type FigmaSnapshot = {
 };
 
 /** The page as Figma layers. Self-contained: injected into the page by itself. */
+/**
+ * Each canvas read as it is drawn (run before figmaSnapshot, as its own injected function): a WebGL scene keeps no
+ * picture once shown, so reading it later gives an empty or one-colour image (gobo.framer.media's whole curved
+ * carousel). Read in the frames right after the page draws, kept on window.__slFigFrames for the walk.
+ */
+export async function figmaCanvasFrames(): Promise<number> {
+  const store = ((window as unknown as { __slFigFrames?: Map<HTMLCanvasElement, string> }).__slFigFrames = new Map());
+  const canvases = Array.from(document.querySelectorAll("canvas")).filter((c) => c.width > 0 && c.height > 0 && c.getBoundingClientRect().width > 0);
+  if (!canvases.length) return 0;
+  const flat = (c: HTMLCanvasElement): boolean => {
+    try {
+      const t = document.createElement("canvas");
+      t.width = 24;
+      t.height = 16;
+      const x = t.getContext("2d");
+      if (!x) return false;
+      x.drawImage(c, 0, 0, 24, 16);
+      const px = x.getImageData(0, 0, 24, 16).data;
+      for (let i = 4; i < px.length; i += 4) for (let k = 0; k < 4; k++) if (Math.abs(px[i + k] - px[k]) > 3) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const grab = () => {
+    for (const c of canvases) {
+      if (store.has(c)) continue;
+      try {
+        if (!flat(c)) store.set(c, c.toDataURL("image/png"));
+      } catch {
+        /* drawn from another site */
+      }
+    }
+  };
+  grab();
+  for (let i = 0; i < 12 && store.size < canvases.length; i++) {
+    await Promise.race([new Promise<void>((r) => requestAnimationFrame(() => { grab(); r(); })), new Promise((r) => setTimeout(r, 300))]);
+  }
+  return store.size;
+}
+
 export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): FigmaSnapshot {
   const MAX = (opts && opts.maxNodes) || 12000;
   const startEl = (opts && opts.root && document.querySelector(opts.root)) || document.body;
@@ -507,7 +548,8 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
   };
 
   // ── vectors ────────────────────────────────────────────────────────────────
-  const svgText = (svg: SVGSVGElement): string => {
+  // (shapesOnly: without the HTML it holds in <foreignObject> — "" when nothing else is drawn)
+  const svgText = (svg: SVGSVGElement, shapesOnly = false): string => {
     const clone = svg.cloneNode(true) as SVGSVGElement;
     const src = [svg, ...Array.from(svg.querySelectorAll("*"))];
     const dst = [clone, ...Array.from(clone.querySelectorAll("*"))];
@@ -525,6 +567,10 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
     clone.setAttribute("width", String(Math.round(r.width)));
     clone.setAttribute("height", String(Math.round(r.height)));
     if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    if (shapesOnly) {
+      clone.querySelectorAll("foreignObject").forEach((f) => f.remove());
+      if (!clone.querySelector("path, rect, circle, ellipse, line, polyline, polygon, text, image, use")) return "";
+    }
     return clone.outerHTML;
   };
 
@@ -698,13 +744,31 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
       return node;
     }
     if (tag === "svg" || el instanceof SVGSVGElement) {
+      // HTML held inside the SVG (<foreignObject>: Framer sets some text this way — spector.framer.website's 107 px hero
+      // headline): Figma can't draw HTML inside a vector, so the text was lost. Walked as the page's own boxes instead,
+      // above the SVG's own shapes (kept as a vector)
+      const fos = Array.from(el.querySelectorAll("foreignObject")).filter((f) => (f.textContent || "").trim() || f.querySelector("img, svg"));
+      if (fos.length) {
+        const kids: FNode[] = [];
+        const shapes = svgText(el as SVGSVGElement, true);
+        if (shapes) {
+          stats.svgs++;
+          kids.push({ t: "svg", n: "vector", x: 0, y: 0, w: base.w, h: base.h, svg: shapes });
+        }
+        for (const fo of fos) for (const c of Array.from(fo.children)) {
+          const k = visit(c, X, Y);
+          if (k) kids.push(k);
+        }
+        return kids.length ? { ...base, kids } : null;
+      }
       stats.svgs++;
       return { ...base, t: "svg", svg: svgText(el as SVGSVGElement) };
     }
     if (tag === "CANVAS" || tag === "VIDEO") {
       let data = "";
       try {
-        if (tag === "CANVAS") data = (el as HTMLCanvasElement).toDataURL("image/png");
+        // (read as it was drawn when figmaCanvasFrames ran first — a WebGL scene keeps no picture)
+        if (tag === "CANVAS") data = (window as unknown as { __slFigFrames?: Map<Element, string> }).__slFigFrames?.get(el) || (el as HTMLCanvasElement).toDataURL("image/png");
         else {
           const v = el as HTMLVideoElement;
           if (v.videoWidth) {

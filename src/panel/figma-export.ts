@@ -2,7 +2,7 @@
 // page was captured at with motion off (every reveal at its final look), measured as Figma layers by the walker
 // (extractor/figma-snapshot.ts), and packed with its pictures and the StyleLift plugin for Figma into one .zip.
 // In Figma the plugin builds the layers from it (figma-plugin/).
-import { figmaSnapshot, type FNode, type FigmaSnapshot } from "../extractor/figma-snapshot";
+import { figmaCanvasFrames, figmaSnapshot, type FNode, type FigmaSnapshot } from "../extractor/figma-snapshot";
 import { makePreviewResolver, startPreview, typeOfPath, type PreviewFiles } from "./preview";
 import { strToU8, type ZipEntry } from "./zip";
 
@@ -55,7 +55,7 @@ export async function buildFigmaBundle(
     })()`, 90000);
     say("Measuring every layer for Figma…");
     // (the walker is self-contained: its source runs in the page)
-    snap = await evaluate<FigmaSnapshot>(`(${figmaSnapshot.toString()})()`, 120000);
+    snap = await evaluate<FigmaSnapshot>(`(async () => { await (${figmaCanvasFrames.toString()})(); return (${figmaSnapshot.toString()})(); })()`, 120000);
     if (!snap?.root) throw new Error("The copy couldn't be measured.");
     snap.url = sourceUrl;
   } finally {

@@ -24,7 +24,7 @@ const ok = (c, m) => { if (c) { passed++; console.log("  ✓ " + m); } else { fa
 // the shipped code, bundled
 const bdir = mkdtempSync(join(tmpdir(), "sl-figma-b-"));
 await build({ entryPoints: { snap: "src/extractor/figma-snapshot.ts", render: "src/shared/figma-render.ts" }, outdir: bdir, bundle: true, format: "esm", platform: "neutral", target: "es2021", logLevel: "silent" });
-const { figmaSnapshot } = await import(pathToFileURL(join(bdir, "snap.js")));
+const { figmaSnapshot, figmaCanvasFrames } = await import(pathToFileURL(join(bdir, "snap.js")));
 const { renderFigmaHtml } = await import(pathToFileURL(join(bdir, "render.js")));
 // …and the plugin for Figma, as shipped, run against a stand-in for Figma's API (scripts/figma-emulator.js)
 const plugin = await build({ entryPoints: ["figma-plugin/src/code.ts"], bundle: true, format: "iife", target: "es2017", write: false, logLevel: "silent" });
@@ -106,7 +106,7 @@ files.set("/deco.html", `<!doctype html><html><head><style>${css}
 <div class="icons"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z" fill="currentColor"/></svg><svg width="32" height="32" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>
 <input class="field" placeholder="Your email address">
 <img class="anchored" src="photo.png" alt=""><img class="stretched" src="photo.png" alt=""><div class="topbg"></div><img class="logo" src="logo.svg" alt=""><p class="quote">Quoted, <span>underlined</span></p><div class="shade">Under a shade</div>
-</div></body></html>`);
+</div><svg width="520" height="70" viewBox="0 0 520 70" style="display:block;margin:20px 0"><rect x="0" y="0" width="12" height="70" fill="#2f6fd6"/><foreignObject x="24" y="0" width="490" height="70"><p xmlns="http://www.w3.org/1999/xhtml" style="margin:0;font:700 40px/70px sans-serif;color:#2f6fd6">Inside an SVG</p></foreignObject></svg></body></html>`);
 files.set("/plugin/code.js", plugin.outputFiles[0].text);
 files.set("/prepare.js", prep.outputFiles[0].text);
 files.set("/figma-emulator.js", readFileSync("scripts/figma-emulator.js", "utf8"));
@@ -175,7 +175,7 @@ async function diff(a, b) {
   return r;
 }
 
-const SNAP = `(${figmaSnapshot.toString()})()`;
+const SNAP = `(async () => { await (${figmaCanvasFrames.toString()})(); return (${figmaSnapshot.toString()})(); })()`;
 // the page's @font-face rules with their files served from here (no cross-origin font rules to trip over)
 let fontN = 0;
 async function localFonts(faces) {
@@ -309,6 +309,9 @@ if (!urls.length) {
   const quote = all(deco.root, (n) => n.t === "text" && /Quoted/.test(n.chars || ""))[0];
   ok(!!quote && quote.chars.startsWith("\u201C") && quote.runs.some((r) => r.size === 44), `a ::before showing a character is text in its place, in its own size (${quote ? JSON.stringify(quote.chars) : "none"})`);
   ok(all(deco.root, (n) => /::after/.test(n.n) && (n.fills || []).some((f) => f.k === "solid")).length === 1 && all(deco.root, (n) => /::before/.test(n.n) && (n.fills || []).some((f) => f.k === "linear")).length === 1, "an ::after underline bar and a ::before shade are layers of their own");
+  const inSvg = all(deco.root, (n) => n.t === "text" && /Inside an SVG/.test(n.chars || ""))[0];
+  const holder = all(deco.root, (n) => (n.kids || []).includes(inSvg))[0];
+  ok(!!inSvg && inSvg.runs.some((r) => r.size === 40 && r.weight === 700) && !!holder && (holder.kids || []).some((k) => k.t === "svg" && /<rect/.test(k.svg) && !/foreignObject/.test(k.svg)), `text an SVG holds as HTML (<foreignObject>, as Framer sets some headlines) is a text layer, above the SVG's own shapes (${inSvg ? JSON.stringify(inSvg.chars) : "lost"})`);
   const crops = all(deco.root, (n) => (n.fit === "crop" && n.xf) || (n.fills || []).some((f) => f.fit === "crop"));
   ok(crops.length === 3, `pictures Figma can't fit by its own modes are cropped exactly: a cover anchored to a corner, a stretched picture, an anchored background (${crops.length})`);
 } else {
