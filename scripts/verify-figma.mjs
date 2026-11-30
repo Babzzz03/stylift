@@ -106,7 +106,7 @@ files.set("/deco.html", `<!doctype html><html><head><style>${css}
 <div class="icons"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z" fill="currentColor"/></svg><svg width="32" height="32" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>
 <input class="field" placeholder="Your email address">
 <img class="anchored" src="photo.png" alt=""><img class="stretched" src="photo.png" alt=""><div class="topbg"></div><img class="logo" src="logo.svg" alt=""><p class="quote">Quoted, <span>underlined</span></p><div class="shade">Under a shade</div>
-</div><svg width="520" height="70" viewBox="0 0 520 70" style="display:block;margin:20px 0"><rect x="0" y="0" width="12" height="70" fill="#2f6fd6"/><foreignObject x="24" y="0" width="490" height="70"><p xmlns="http://www.w3.org/1999/xhtml" style="margin:0;font:700 40px/70px sans-serif;color:#2f6fd6">Inside an SVG</p></foreignObject></svg></body></html>`);
+</div><svg width="520" height="70" viewBox="0 0 520 70" style="display:block;margin:20px 0"><rect x="0" y="0" width="12" height="70" fill="#2f6fd6"/><foreignObject x="24" y="0" width="490" height="70"><p xmlns="http://www.w3.org/1999/xhtml" style="margin:0;font:700 40px/70px sans-serif;color:#2f6fd6">Inside an SVG</p></foreignObject></svg><div id="glow" style="width:600px;height:300px;margin:20px 0;background:#000 radial-gradient(65% 70% at 100% 100%, rgb(252, 32, 31) 0%, color-mix(in srgb, rgb(252, 32, 31) 44%, transparent) 38%, transparent 78%)"></div></body></html>`);
 files.set("/plugin/code.js", plugin.outputFiles[0].text);
 files.set("/prepare.js", prep.outputFiles[0].text);
 files.set("/figma-emulator.js", readFileSync("scripts/figma-emulator.js", "utf8"));
@@ -144,7 +144,17 @@ async function openTab(url, wait = 1500, height = 900, media = null) {
   await sleep(wait);
   const ev = async (expression) => { const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
   const shot = async (h) => (await send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1440, height: h, scale: 1 }, captureBeyondViewport: true })).result.data;
-  return { ev, shot, close: async () => { ws.close(); await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {}); } };
+  // one box of the page, everything else hidden and the page see-through (a canvas the walker couldn't read)
+  const boxShot = async (b, keep) => {
+    await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+    await ev(`(() => { let st = document.getElementById("__sl_fig_shot"); if (!st) { st = document.createElement("style"); st.id = "__sl_fig_shot"; document.documentElement.appendChild(st); } st.textContent = 'html, body { background: transparent !important; } body * { visibility: hidden !important; } ${keep} { visibility: visible !important; }'; return 1; })()`);
+    await sleep(300);
+    const d = (await send("Page.captureScreenshot", { format: "png", clip: { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 }, captureBeyondViewport: true })).result?.data;
+    await ev(`(document.getElementById("__sl_fig_shot")?.remove(), 1)`);
+    await send("Emulation.setDefaultBackgroundColorOverride", {});
+    return d;
+  };
+  return { ev, shot, boxShot, close: async () => { ws.close(); await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {}); } };
 }
 async function diff(a, b) {
   files.set("/diff.html", `<!doctype html><canvas id=x></canvas><script>
@@ -222,6 +232,12 @@ async function measure(url, name, expect) {
   const H = Math.min(4000, await page.ev("Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)"));
   const live = await page.shot(H);
   const snap = await page.ev(SNAP);
+  // canvases the walker couldn't read (drawn from a worker): pictured from the screen, as the panel does
+  for (const s of snap.shots || []) {
+    const d = await page.boxShot(s, `[data-sl-fig-shot="${s.id}"]`).catch(() => null);
+    const im = snap.images.find((i) => i.id === s.id);
+    if (im && d) im.url = "data:image/png;base64," + d;
+  }
   // (the test draws the layers with the page's own web fonts — in Figma they're the designer's installed fonts — so
   // what's compared is where things are, not which fonts this computer has)
   const faces = await page.ev(`(() => { const out = []; for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch { if (sh.href) out.push({ href: sh.href }); continue; } const base = sh.href || location.href; for (const r of rules) { if (r instanceof CSSFontFaceRule) out.push({ css: r.cssText, base }); else if (r instanceof CSSImportRule) out.push({ href: new URL(r.href, base).href }); } } return out; })()`).catch(() => []);
@@ -309,6 +325,9 @@ if (!urls.length) {
   const quote = all(deco.root, (n) => n.t === "text" && /Quoted/.test(n.chars || ""))[0];
   ok(!!quote && quote.chars.startsWith("\u201C") && quote.runs.some((r) => r.size === 44), `a ::before showing a character is text in its place, in its own size (${quote ? JSON.stringify(quote.chars) : "none"})`);
   ok(all(deco.root, (n) => /::after/.test(n.n) && (n.fills || []).some((f) => f.k === "solid")).length === 1 && all(deco.root, (n) => /::before/.test(n.n) && (n.fills || []).some((f) => f.k === "linear")).length === 1, "an ::after underline bar and a ::before shade are layers of their own");
+  const glow = all(deco.root, (n) => (n.fills || []).some((f) => f.k === "radial" && f.at))[0];
+  const gf = glow && glow.fills.find((f) => f.k === "radial");
+  ok(!!gf && gf.at.cx === 1 && gf.at.cy === 1 && gf.at.rx === 0.65 && gf.at.ry === 0.7 && gf.stops.some((st) => Math.abs(st.pos - 0.38) < 0.01 && st.color.a > 0.4 && st.color.a < 0.5), `a radial gradient keeps its size and place (65% × 70% at the bottom-right corner) and a color-mix() stop (${gf ? JSON.stringify(gf.at) + " · " + gf.stops.length + " stops" : "none"})`);
   const inSvg = all(deco.root, (n) => n.t === "text" && /Inside an SVG/.test(n.chars || ""))[0];
   const holder = all(deco.root, (n) => (n.kids || []).includes(inSvg))[0];
   ok(!!inSvg && inSvg.runs.some((r) => r.size === 40 && r.weight === 700) && !!holder && (holder.kids || []).some((k) => k.t === "svg" && /<rect/.test(k.svg) && !/foreignObject/.test(k.svg)), `text an SVG holds as HTML (<foreignObject>, as Framer sets some headlines) is a text layer, above the SVG's own shapes (${inSvg ? JSON.stringify(inSvg.chars) : "lost"})`);

@@ -88,6 +88,9 @@ export type FigmaSnapshot = {
   colors: { color: RGBA; uses: number }[]; // the page's palette, most used first (for Figma variables)
   texts: { family: string; weight: number; size: number; lh: number | null; ls: number; uses: number }[]; // type styles
   stats: { nodes: number; texts: number; images: number; svgs: number; autoLayout: number; skipped: number };
+  // canvases that can't be read at all (drawn from a worker / another site): marked data-sl-fig-shot on the page, their
+  // picture taken from the screen by whatever drives the browser, into images[id].url (page coordinates)
+  shots?: { id: string; x: number; y: number; w: number; h: number }[];
 };
 
 /** The page as Figma layers. Self-contained: injected into the page by itself. */
@@ -138,6 +141,7 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
   const sx = window.scrollX, sy = window.scrollY;
   const stats = { nodes: 0, texts: 0, images: 0, svgs: 0, autoLayout: 0, skipped: 0 };
   const images: FigmaSnapshot["images"] = [];
+  const shots: NonNullable<FigmaSnapshot["shots"]> = [];
   const imageIds = new Map<string, string>();
   const fontSet = new Map<string, { family: string; weight: number; italic: boolean }>();
   const colorUse = new Map<string, { color: RGBA; uses: number }>();
@@ -151,6 +155,14 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
     if (!c) return null;
     if (c === "transparent") return keepClear ? { r: 0, g: 0, b: 0, a: 0 } : null;
     let m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/.exec(c);
+    // color(srgb r g b / a) — how Chrome writes a color-mix() — read here (the canvas hands it back unchanged)
+    const sm = !m && /^color\(srgb\s+([-\d.e]+%?)\s+([-\d.e]+%?)\s+([-\d.e]+%?)(?:\s*\/\s*([\d.e]+%?))?\s*\)$/i.exec(c);
+    if (sm) {
+      const ch = (v: string) => Math.max(0, Math.min(1, v.endsWith("%") ? parseFloat(v) / 100 : parseFloat(v)));
+      const a = sm[4] === undefined ? 1 : ch(sm[4]);
+      if (a <= 0 && !keepClear) return null;
+      return { r: round(ch(sm[1])), g: round(ch(sm[2])), b: round(ch(sm[3])), a: round(a) };
+    }
     if (!m && probe) {
       // color(srgb …), oklch(…), named colours: the canvas turns them into a hex / rgba it can say
       probe.fillStyle = "#000";
@@ -259,6 +271,53 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
     }
     return raw.map((s) => ({ pos: round(Math.max(0, Math.min(1, s.pos!))), color: s.color }));
   };
+  // a radial gradient's ending shape and centre as fractions of its box (CSS: shape / size, then "at" position)
+  const radialAt = (spec: string, w: number, h: number): GradientAt | null => {
+    const [sizePart, posPart] = spec.split(/\bat\b/).map((x) => x.trim());
+    const posTok = (posPart || "50% 50%").split(/\s+/);
+    const kw: Record<string, number> = { left: 0, top: 0, center: 0.5, right: 1, bottom: 1 };
+    const frac = (t: string | undefined, box: number) => (t === undefined ? 0.5 : t in kw ? kw[t] : t.endsWith("%") ? parseFloat(t) / 100 : parseFloat(t) / Math.max(1, box));
+    let cx = 0.5, cy = 0.5;
+    if (posTok.length === 1) {
+      if (/^(top|bottom)$/.test(posTok[0])) cy = kw[posTok[0]];
+      else cx = frac(posTok[0], w);
+    } else {
+      // "top left" / "left top": keywords say which axis they are
+      const [a, b] = /^(top|bottom)$/.test(posTok[0]) || /^(left|right)$/.test(posTok[1]) ? [posTok[1], posTok[0]] : [posTok[0], posTok[1]];
+      cx = frac(a, w);
+      cy = frac(b, h);
+    }
+    if (![cx, cy].every(isFinite)) return null;
+    const toks = (sizePart || "").split(/\s+/).filter(Boolean);
+    const circle = toks.includes("circle") || (toks.filter((t) => /^[\d.]/.test(t)).length === 1 && !toks.includes("ellipse"));
+    const lens = toks.filter((t) => /^-?[\d.]/.test(t));
+    const sideX = (far: boolean) => (far ? Math.max(cx, 1 - cx) : Math.min(cx, 1 - cx)), sideY = (far: boolean) => (far ? Math.max(cy, 1 - cy) : Math.min(cy, 1 - cy));
+    let rx: number, ry: number;
+    if (lens.length >= 2) {
+      rx = lens[0].endsWith("%") ? parseFloat(lens[0]) / 100 : parseFloat(lens[0]) / Math.max(1, w);
+      ry = lens[1].endsWith("%") ? parseFloat(lens[1]) / 100 : parseFloat(lens[1]) / Math.max(1, h);
+    } else if (lens.length === 1) {
+      const r = parseFloat(lens[0]);
+      rx = r / Math.max(1, w);
+      ry = r / Math.max(1, h);
+    } else {
+      const key = toks.find((t) => /^(closest|farthest)-(side|corner)$/.test(t)) || "farthest-corner";
+      const far = key.startsWith("farthest"), corner = key.endsWith("corner");
+      if (circle) {
+        // a circle: one radius in pixels, as a fraction of each side
+        const dx = sideX(far) * w, dy = sideY(far) * h;
+        const R = corner ? Math.hypot(dx, dy) : far ? Math.max(dx, dy) : Math.min(dx, dy);
+        rx = R / Math.max(1, w);
+        ry = R / Math.max(1, h);
+      } else {
+        // an ellipse: the side distances, through the corner it keeps their proportion (× √2)
+        rx = sideX(far) * (corner ? Math.SQRT2 : 1);
+        ry = sideY(far) * (corner ? Math.SQRT2 : 1);
+      }
+    }
+    if (!(rx > 0 && ry > 0) || ![rx, ry].every(isFinite)) return null;
+    return { cx: round(cx), cy: round(cy), rx: round(rx), ry: round(ry) };
+  };
   const parseBackgrounds = (cs: CSSStyleDeclaration, w: number, h: number): FFill[] => {
     const fills: FFill[] = [];
     const bg = parseColor(cs.backgroundColor);
@@ -287,9 +346,11 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
         if (stops.length >= 2) fills.push({ k: "linear", angle: round(angle), stops });
       } else if (rad) {
         const args = splitTop(rad[2]);
-        if (args.length && !/(rgb|#|transparent)/i.test(args[0])) args.shift(); // shape / position
+        // its size and place ("65% 70% at 100% 100%", "circle at top left", "closest-side at 30% 40%"): velorn's
+        // glow sits in a corner — read as centred it washed the whole hero red
+        const at = args.length && !/(rgb|#|transparent|color\()/i.test(args[0]) ? radialAt(args.shift()!, w, h) : null;
         const stops = gradientStops(args);
-        if (stops.length >= 2) fills.push({ k: "radial", stops });
+        if (stops.length >= 2) fills.push(at ? { k: "radial", stops, at } : { k: "radial", stops });
       } else if (url && url[1]) {
         const size = sizes[Math.min(i, sizes.length - 1)] || "auto";
         const href = new URL(url[1], location.href).href;
@@ -781,6 +842,17 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
       } catch {
         /* tainted: drawn from another site */
       }
+      // can't be read at all (velorn.framer.website's 3D hero, drawn from a worker), or no real frame of it was caught
+      // while it drew (figmaCanvasFrames ran and found it empty / one colour): a picture from the screen
+      const frames = (window as unknown as { __slFigFrames?: Map<Element, string> }).__slFigFrames;
+      if (tag === "CANVAS" && w >= 60 && h >= 40 && (!data || (frames && !frames.has(el)))) {
+        const sid = `shot${shots.length + 1}`;
+        el.setAttribute("data-sl-fig-shot", sid);
+        images.push({ id: sid, url: "", w: Math.round(w), h: Math.round(h) });
+        shots.push({ id: sid, x: round(X), y: round(Y), w: round(w), h: round(h) });
+        stats.images++;
+        return { ...base, t: "image", img: sid, fit: "fill" };
+      }
       if (!data) return { ...base, fills: [{ k: "solid", color: { r: 0, g: 0, b: 0, a: 1 } }] };
       stats.images++;
       return { ...base, t: "image", img: imageId(data, w, h), fit: cs.objectFit === "contain" ? "fit" : "fill" };
@@ -944,5 +1016,6 @@ export function figmaSnapshot(opts?: { maxNodes?: number; root?: string }): Figm
     colors: Array.from(colorUse.values()).sort((a, b) => b.uses - a.uses).slice(0, 64),
     texts: Array.from(textUse.values()).sort((a, b) => b.uses - a.uses).slice(0, 48),
     stats,
+    ...(shots.length ? { shots } : {}),
   };
 }
