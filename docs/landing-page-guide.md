@@ -1,7 +1,7 @@
 # StyleLift landing page — guide and inspiration
 
 The page has one job: get a visitor to **see StyleLift work** within 10 seconds, then install it. Everything below
-serves that. The draft lives in `web/site/index.html` (run `node web/server.mjs`, open http://localhost:8787).
+serves that. The site lives in `web/site/` (pages in `pages/`, shared nav and footer in `layout.html`; run `node web/server.mjs`, open http://localhost:8787). Artwork prompts: `docs/site-assets.md`.
 
 ## Positioning (keep this everywhere)
 

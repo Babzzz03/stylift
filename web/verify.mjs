@@ -1,7 +1,7 @@
 // The website draft, end to end: the server started, its landing page, the guards (private / local addresses, other
 // schemes), the token never served, and one live capture through the demo (uses one Browserless session).
 //   node web/verify.mjs [--no-live]
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { settings } from "./browserless.mjs";
@@ -27,6 +27,30 @@ try {
   const escape = await fetch(base + "/assets/..%2Fserver.mjs"), env = await fetch(base + "/assets/.env.local"), bad = await fetch(base + "/assets/demo.mp4", { headers: { range: "bytes=99999999-" } });
   ok(poster.status === 200 && mark.status === 200 && /svg/.test(mark.headers.get("content-type") || "") && escape.status === 404 && env.status === 404 && bad.status === 416, `poster and mark served; other files and bad ranges refused (${escape.status}, ${env.status}, ${bad.status})`);
   ok(/src="\/assets\/demo\.mp4"/.test(home) && /\bmuted\b/.test(home) && /playsinline/.test(home), "the hero plays the film, muted and inline");
+  // every page: served in the layout, its own title, nothing left unfilled, and every link on it leads somewhere
+  const { readdirSync, statSync, mkdtempSync, existsSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const walk = (d, pre = "") => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n), pre + n + "/") : n.endsWith(".html") ? [pre + n.slice(0, -5)] : []));
+  const pages = walk(join(here, "site", "pages")).filter((r) => r !== "404").map((r) => (r === "index" ? "/" : "/" + r));
+  const unfit = [], links = new Set();
+  for (const p of pages) {
+    const r = await fetch(base + p), h = await r.text();
+    const shown = h.replace(/<!--[\s\S]*?-->|<(pre|code|script|style)\b[\s\S]*?<\/\1>|<[^>]+>/g, " ");
+    if (r.status !== 200 || !/<title>[^<]+StyleLift|<title>StyleLift/.test(h) || /\{\{[\w:-]+\}\}/.test(h) || !/class="nav"/.test(h) || !/class="foot"/.test(h) || !/script-src 'self'/.test(r.headers.get("content-security-policy") || "")) unfit.push(`${p} (${r.status})`);
+    if (/[—–]/.test(shown)) unfit.push(`${p} (a dash in the copy)`);
+    if (!/<svg class="i i-/.test(h)) unfit.push(`${p} (no icons)`);
+    for (const m of h.matchAll(/href="(\/[^"#?]*)/g)) links.add(m[1]);
+  }
+  ok(!unfit.length, `all ${pages.length} pages are served in the layout, titled, filled in and protected${unfit.length ? " — not: " + unfit.join(", ") : ""}`);
+  const dead = [];
+  for (const l of links) { const r = await fetch(base + l); if (r.status !== 200) dead.push(`${l} (${r.status})`); }
+  ok(!dead.length, `every link between the pages works (${links.size} checked)${dead.length ? " — broken: " + dead.join(", ") : ""}`);
+  const miss = await fetch(base + "/no-such-page"), missHtml = await miss.text();
+  ok(miss.status === 404 && /didn't make the lift/.test(missHtml), "an unknown address gets the 404 page, with a 404 status");
+  const out = mkdtempSync(join(tmpdir(), "sl-web-static-"));
+  const st = spawnSync(process.execPath, [join(here, "server.mjs"), "--static", out], { encoding: "utf8" });
+  ok(st.status === 0 && existsSync(join(out, "index.html")) && existsSync(join(out, "pricing", "index.html")) && existsSync(join(out, "blog", "how-we-measure", "index.html")) && existsSync(join(out, "404.html")) && existsSync(join(out, "assets", "site.css")), "the site exports as plain files for any static host");
+  rmSync(out, { recursive: true, force: true });
   const post = (url) => fetch(base + "/api/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
   const local = await post("http://localhost:3000/admin"), priv = await post("http://192.168.1.1/"), js = await post("javascript:alert(1)"), loop = await post("http://127.0.0.1:" + port + "/");
   ok([local, priv, js, loop].every((r) => r.status === 400), `local, private and non-web addresses are refused (${[local, priv, js, loop].map((r) => r.status).join(", ")})`);

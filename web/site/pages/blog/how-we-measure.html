@@ -1,0 +1,71 @@
+<!-- {"title": "How we measure StyleLift's accuracy | StyleLift", "description": "Pixel comparisons between live pages and their Figma layers, motion recordings of the live page and the export, and the sites that still beat us.", "page": "blog"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Quality</span><span>November 30, 2026</span><span>6 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Live page vs. Figma layers: how we measure a 97% match</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.svg" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c2"><div class="frames" style="width:34%"><i></i><i></i><b>97%</b></div><img class="cover-img" data-optional src="/assets/img/cover-measure.webp" alt=""></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>"Pixel perfect" is the most overused phrase in design tools. We wanted numbers instead, measured the same way every time, on real sites, including the ones we're bad at. This post explains the measurements behind the figures on our home page.</p>
+
+  <h2>1. Figma layers, compared pixel by pixel</h2>
+  <p>For the Figma export, the question is simple: if you lay the Figma frame over the live page, how much of it lines up?</p>
+  <ol>
+    <li>We open the live page at desktop width (1440 px) and take a screenshot.</li>
+    <li>StyleLift exports it, and our Figma plugin builds the layers: frames, Auto Layout, text and pictures.</li>
+    <li>We render those layers back to an image the same size and compare the two, pixel by pixel.</li>
+  </ol>
+  <p>A pixel counts as matching when none of its red, green or blue values is off by more than 24 out of 255. That's tight enough that a wrong color, a shifted line of text or a missing picture shows up, and loose enough to ignore anti aliasing. We also report the match on "ink" only, meaning every pixel that isn't plain page background, so a mostly empty page can't score well just by being empty.</p>
+  <p>On ten award winning sites, a mix of portfolios, agencies and product pages, the results were:</p>
+  <table>
+    <thead><tr><th>Site</th><th>Pixel match</th></tr></thead>
+    <tbody>
+      <tr><td>Site 1</td><td>99.4%</td></tr><tr><td>Site 2</td><td>98.6%</td></tr><tr><td>Site 3</td><td>98.0%</td></tr><tr><td>Site 4</td><td>97.6%</td></tr><tr><td>Site 5</td><td>97.6%</td></tr>
+      <tr><td>Site 6</td><td>97.3%</td></tr><tr><td>Site 7</td><td>95.9%</td></tr><tr><td>Site 8</td><td>95.8%</td></tr><tr><td>Site 9</td><td>95.6%</td></tr><tr><td>Site 10</td><td>90.4%</td></tr>
+    </tbody>
+  </table>
+  <p>The median is <strong>97.5%</strong>, which is the 97% on our home page. Even the weakest of the ten matched 90% of its pixels.</p>
+
+  <h2>2. Dashboards and app screens</h2>
+  <p>Marketing pages aren't the only thing people capture. We ran the same pixel comparison on five popular open source admin dashboard templates, full of dense tables, charts, sidebars and form controls. Four matched at <strong>99 to 100%</strong>, and the fifth scored between 94 and 98% depending on the screen.</p>
+
+  <h2>3. Motion, recorded side by side</h2>
+  <p>Animations can't be compared with one screenshot. For motion, we scroll the live page and StyleLift's export along the same path, in the same run, and record which elements move. The number we care about is the share of elements moving on the live page that also move in the copy.</p>
+  <p>Across 18 award winners and premium templates, chosen <em>because</em> their motion is ambitious:</p>
+  <table>
+    <thead><tr><th>Motion match</th><th>Sites</th></tr></thead>
+    <tbody>
+      <tr><td>90% or more</td><td>8</td></tr>
+      <tr><td>80 to 89%</td><td>4</td></tr>
+      <tr><td>50 to 79%</td><td>4</td></tr>
+      <tr><td>Below 50%</td><td>2</td></tr>
+    </tbody>
+  </table>
+  <p>Of the two below 50%, one is almost entirely WebGL, so its "animation" is a 3D program rather than elements on a page. The other uses a kind of motion we don't capture yet, and it's on our list. Live sites also vary from run to run because of load timing, intro sequences and randomness, so a few points either way is noise. We track every run so improvements are real, not lucky.</p>
+
+  <h2>4. The checks that run on every build</h2>
+  <p>Benchmarks on live sites are slow and noisy, so they run before releases. Every single build of StyleLift also runs <strong>201 automated capture checks</strong> on test pages we built to be difficult: pinned sections, nested entrances, custom cursors, words that light up as you scroll, and canvases that can't be read back. A change that breaks one doesn't ship.</p>
+
+  <h2>What we don't claim</h2>
+  <ul>
+    <li>These are our own tests, on sites we chose. Your page may score higher or lower.</li>
+    <li>Pixel match measures how the page <em>looks</em>, not how clean the code is. We care about both, but only one fits in a percentage.</li>
+    <li>Some effects can't be expressed as layers or CSS. We keep them as pictures or, on your own site, live.</li>
+  </ul>
+  <p>If a page you own comes out wrong, <a href="/contact">send it to us</a>. The hardest pages are how StyleLift gets better.</p>
+</article>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="diamond"><i></i></div>
+      <h2 class="h2">Measure it on your own page</h2>
+      <p class="lead">Paste a page you're working on and compare the result yourself.</p>
+      <div class="ctas"><a class="btn primary lg" href="/#try">Try it free {{icon:chevron-right}}</a><a class="btn ghost lg" href="/blog">More posts {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

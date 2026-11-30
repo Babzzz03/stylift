@@ -1,0 +1,72 @@
+<!-- {"title": "Why copied pages lose their animations | StyleLift", "description": "A page's motion isn't in its HTML. It's computed by scripts while you scroll. Here's why saved copies come out frozen, and how StyleLift records the motion and replays it in plain CSS.", "page": "blog"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Engineering</span><span>November 30, 2026</span><span>8 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Why copied pages lose their animations, and how StyleLift keeps them</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.svg" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover"><div class="kf" style="width:60%"><i></i><i></i><i></i><i></i></div><img class="cover-img" data-optional src="/assets/img/cover-animations.webp" alt=""></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>Save a beautifully animated page with your browser's "Save page as…", open the copy, and scroll. The headline that used to rise into place is just sitting there. The pictures that drifted at different speeds are still. The section that pinned itself while three cards slid past scrolls away like any other block.</p>
+  <p>Nothing went wrong with the save. The animations were never in the file.</p>
+
+  <h2>Where the motion actually lives</h2>
+  <p>HTML describes what's on a page. On a modern site, how things <em>move</em> is decided by scripts while the page runs. A Framer site uses the Motion library; many award winning sites use GSAP and its ScrollTrigger plugin; others write their own code. Every frame, that code reads where you've scrolled, where your pointer is and how much time has passed, then sets new styles: move this up 40 pixels, fade that to 60%, pin this section.</p>
+  <p>So the page you see is a moment in a running program. A saved copy captures one moment, usually the first, and throws away the program. If the copy keeps the scripts, they often break anyway: they expect the original server, their own build files, or a page structure that no longer matches.</p>
+
+  <blockquote>Motion libraries being open source doesn't change this. The library is the engine. The choreography, meaning which element moves, how far, and over which part of the scroll, lives in each site's compiled code.</blockquote>
+
+  <h2>Watching the page run</h2>
+  <p>StyleLift doesn't try to reverse engineer a site's scripts. It watches what they <strong>do</strong>. When you capture a page, StyleLift scrolls it at a steady pace, the way a visitor would, and at many points along the way it measures every element that moves: its position, scale, rotation, opacity, size and color.</p>
+  <p>That gives a recording: for each moving element, a series of measured looks tied to scroll positions. Then each recording is sorted into the kind of motion it is:</p>
+  <ul>
+    <li><strong>Scroll effects:</strong> the element changes smoothly as you scroll and reverses when you scroll back, like a parallax picture or a progress bar.</li>
+    <li><strong>Entrances:</strong> the element plays an animation once when it comes into view, such as a fade, a rise, or words appearing one by one.</li>
+    <li><strong>Pinned sections:</strong> a section holds still while content inside it changes, then lets go.</li>
+    <li><strong>Loops:</strong> tickers and marquees that run on their own, whatever the scroll.</li>
+    <li><strong>Hovers and cursors:</strong> what happens under the pointer, including custom cursors.</li>
+  </ul>
+
+  <h2>Replaying it without the original code</h2>
+  <p>Each kind of motion is rewritten in the simplest code that does the job, mostly plain CSS that every modern browser understands. A scroll effect becomes a CSS animation tied to the page's scroll position:</p>
+<pre>@keyframes sl-scroll-12 {
+  0%   { transform: matrix(1.18, 0, 0, 1.18, 0, 0); }
+  100% { transform: none; }
+}
+[data-sl-scroll="12"] {
+  animation: sl-scroll-12 linear both;
+  animation-timeline: scroll(root block);
+  animation-range: 0px 900px;
+}</pre>
+  <p>Those percentages and numbers aren't guessed. They're what the live page measured at those scroll positions. Entrances become timed animations that start when the element appears on screen. Loops become endless CSS animations with the measured speed. For the few things CSS can't do alone, like custom cursors and scripted hovers, the export includes a small script of its own, a few kilobytes, with no dependency on the site's original code.</p>
+  <p>The result is a page that moves like the original, written in code you can read, edit and keep.</p>
+
+  <h2>The hard parts</h2>
+  <p>A lot of the work is in details that only show up on real sites:</p>
+  <ul>
+    <li><strong>Pacing.</strong> Some sites smooth the scroll or only update every few frames. Scroll too fast and the recording misses steps, so we pace the scroll and wait for the page to settle.</li>
+    <li><strong>Things born while you scroll.</strong> Sites create elements as you go, or render whole components again. StyleLift follows parts by their place in the page, not by a single node.</li>
+    <li><strong>Every screen size.</strong> A site's phone layout often has different motion. Each layout is captured at its own width and merged.</li>
+    <li><strong>Pictures that only exist while running.</strong> Canvases and 3D scenes are drawn by code. When their pixels can't be read back, StyleLift pictures them from the screen.</li>
+  </ul>
+
+  <h2>What still beats us</h2>
+  <p>We'd rather tell you than have you find out. Fully generative effects, like a WebGL scene that responds to your mouse in real time or a fluid simulation, aren't a list of positions. They're programs. StyleLift keeps those as a picture, or on your own site it can keep the live 3D running from the site's own files. And on a few heavily customized sites, our motion match is still well below where we want it. We publish how we measure in <a href="/blog/how-we-measure">a separate post</a>.</p>
+
+  <hr>
+  <p>Want to see it on a page you're working on? <a href="/#try">Paste it on our home page</a>. The capture runs in a cloud browser and shows you how many entrances and scroll effects it recorded.</p>
+</article>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="diamond"><i></i></div>
+      <h2 class="h2">Keep the motion. Lose the rebuild.</h2>
+      <p class="lead">Add StyleLift to Chrome and capture your first animated page.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/blog">More posts {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,34 @@
+<!-- {"title": "Contact | StyleLift", "description": "Questions, bugs, ideas and partnerships, or a site owner with a concern. Talk to the StyleLift team.", "page": "contact"} -->
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="chip" data-reveal>{{icon:mail}}Contact</span>
+    <h1 class="h1" data-reveal style="--d:.06s">Talk to <span class="grad">a person</span></h1>
+    <p class="lead" data-reveal style="--d:.12s">Questions, a page that didn't come out right, an idea or a partnership. We read every message and usually reply within two working days.</p>
+  </div>
+</section>
+
+<section class="section tight" style="padding-top:0">
+  <div class="wrap contact">
+    <div class="ways" data-stagger=".08">
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-support.png" alt=""><span class="ic">{{icon:circle-help}}</span></span><h3>Help and support</h3><p>Something not working, or not sure how? Tell us the page and what you expected.</p><a class="link" href="mailto:{{email}}?subject=%5BStyleLift%5D%20Support">{{email}} {{icon:chevron-right}}</a></div>
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-ideas.png" alt=""><span class="ic">{{icon:lightbulb}}</span></span><h3>Ideas and bug reports</h3><p>A page that came out wrong is the most useful thing you can send us. It's how StyleLift gets better.</p><a class="link" href="mailto:{{email}}?subject=%5BStyleLift%5D%20Bug%20report">Report a page {{icon:chevron-right}}</a></div>
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-owners.png" alt=""><span class="ic">{{icon:shield-check}}</span></span><h3>Site owners</h3><p>Think StyleLift was used on your site without permission? Tell us the site and what you found. We take it seriously.</p><a class="link" href="/responsible-use">How we handle it {{icon:chevron-right}}</a></div>
+    </div>
+
+    <form class="form" data-mailto="{{email}}" data-reveal="scale">
+      <h2>Send us a message</h2>
+      <div class="two">
+        <div class="field"><label for="c-name">Your name</label><input id="c-name" name="name" autocomplete="name" required></div>
+        <div class="field"><label for="c-topic">About</label>
+          <select id="c-topic" name="topic"><option>A question</option><option>A page that came out wrong</option><option>An idea</option><option>Teams and agencies</option><option>Partnerships and press</option><option>A site owner's concern</option></select>
+        </div>
+      </div>
+      <div class="field"><label for="c-site">A page it's about (optional)</label><input id="c-site" name="site" type="url" inputmode="url" placeholder="https://"></div>
+      <div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" required placeholder="What happened, and what did you expect?"></textarea></div>
+      <button class="btn primary" type="submit">Write the email {{icon:chevron-right}}</button>
+      <small>This opens your own email app with the message filled in. Nothing is sent until you press send there.</small>
+      <small class="form-ok" hidden>Your email app should have opened. If it didn't, write to {{email}}.</small>
+    </form>
+  </div>
+</section>

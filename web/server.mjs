@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// StyleLift's website (draft): the landing page, and its live demo — a pasted URL captured by StyleLift's engine in a
-// hosted browser (Browserless), previewed and downloadable, no install needed (phones too). The Browserless token stays
-// here on the server (environment or the git-ignored .env.local) and never reaches a visitor's browser.
+// StyleLift's website: the pages (site/pages/*.html, each set in site/layout.html) and the live demo — a pasted URL
+// captured by StyleLift's engine in a hosted browser (Browserless), previewed and downloadable, no install needed (phones
+// too). The Browserless token stays here on the server (environment or the git-ignored .env.local) and never reaches a
+// visitor's browser.
 //   node web/server.mjs [--port 8787]
+//   node web/server.mjs --static <dir>    write the pages + assets as plain files (any static host; no live demo there)
+// Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed).
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { basename, dirname, extname, join } from "node:path";
@@ -18,6 +21,61 @@ const args = process.argv.slice(2);
 const PORT = Number(args[args.indexOf("--port") + 1] || process.env.PORT || 8787);
 const PER_HOUR = Number(process.env.STYLELIFT_DEMO_PER_HOUR || 5); // captures per visitor per hour
 const KEEP_MS = 60 * 60000; // results kept an hour
+const EMAIL = process.env.STYLELIFT_CONTACT_EMAIL || "hello@example.com";
+const STORE = process.env.STYLELIFT_STORE_URL || "";
+const SITE = join(here, "site");
+
+// A page: site/pages/<route>.html — a first-line comment {"title", "description", "page"} and the body — set in the layout.
+// Routes are "" (home), "pricing", "blog/<slug>"…: lower-case words only, so nothing outside the folder is reachable.
+function renderPage(route) {
+  if (!/^(?:[a-z0-9-]+(?:\/[a-z0-9-]+)?)?$/.test(route)) return null;
+  const f = join(SITE, "pages", (route || "index") + ".html");
+  if (!existsSync(f)) return null;
+  const src = readFileSync(f, "utf8");
+  const m = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(src);
+  const meta = m ? JSON.parse(m[1]) : {};
+  const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), store: attr(STORE), email: attr(EMAIL) };
+  const body = (m ? src.slice(m[0].length) : src).replace(/\{\{email\}\}/g, fill.email);
+  const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
+  return page.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
+}
+
+// Icons written into the page: {{icon:name}} — a Lucide icon or a brand logo in the text colour; {{brand:name}} — a
+// brand logo in its own colour (light on this dark site when the brand's colour is black).
+const BRAND_HEX = { nextdotjs: "#ffffff", react: "#61DAFB", framer: "#ffffff", webflow: "#146EF5", greensock: "#88CE02", wordpress: "#ffffff", figma: "#F24E1E", elementor: "#E2397E", threedotjs: "#ffffff", googlechrome: "#4285F4", claude: "#D97757", googlegemini: "#8E75B2", netlify: "#00C7B7", vercel: "#ffffff", github: "#ffffff", html5: "#E34F26", css: "#1572B6", vite: "#646CFF", tailwindcss: "#06B6D4", anthropic: "#ffffff" };
+const iconCache = new Map();
+function svgIcon(kind, name) {
+  const key = kind + ":" + name;
+  if (iconCache.has(key)) return iconCache.get(key);
+  const f = [join(SITE, "assets", "icons", name + ".svg"), join(SITE, "assets", "brands", name + ".svg")].find((p) => existsSync(p));
+  if (!f) return null;
+  let svg = readFileSync(f, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/<title>[\s\S]*?<\/title>/g, "").replace(/\s+(class|width|height|role)="[^"]*"/g, "").replace(/\s*\n\s*/g, " ").trim();
+  const brand = f.includes("/brands/");
+  const color = brand && !/fill="#/.test(svg) ? ` fill="${kind === "brand" ? BRAND_HEX[name] || "currentColor" : "currentColor"}"` : "";
+  svg = svg.replace(/^<svg/, `<svg class="i i-${name}${brand ? " logo" : ""}" aria-hidden="true" focusable="false"${color}`);
+  iconCache.set(key, svg);
+  return svg;
+}
+function routes(dir = join(SITE, "pages"), pre = "") {
+  return readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? routes(join(dir, n), pre + n + "/") : n.endsWith(".html") ? [pre + n.slice(0, -5)] : []));
+}
+// pages: same-origin everything; inline styles allowed (style="--d:…"), scripts only from the site's own files
+const PAGE_HEADERS = { "content-security-policy": "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self' mailto:; base-uri 'none'; object-src 'none'", "referrer-policy": "strict-origin-when-cross-origin" };
+
+if (args.includes("--static")) {
+  const out = args[args.indexOf("--static") + 1];
+  if (!out || out.startsWith("-")) { console.error("Usage: node web/server.mjs --static <dir>"); process.exit(1); }
+  for (const r of routes()) {
+    const html = renderPage(r === "index" ? "" : r);
+    const dest = r === "index" ? join(out, "index.html") : r === "404" ? join(out, "404.html") : join(out, r, "index.html");
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, html);
+  }
+  cpSync(join(SITE, "assets"), join(out, "assets"), { recursive: true });
+  console.error(`Wrote ${routes().length} pages and the assets to ${out}`);
+  process.exit(0);
+}
 
 const jobs = new Map(); // id → { state, message, url, ip, result?, error?, at }
 let queue = Promise.resolve();
@@ -67,12 +125,12 @@ const server = createServer(async (req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
-    if (req.method === "GET" && (path === "/" || path === "/index.html")) return send(res, 200, readFileSync(join(here, "site", "index.html")), "text/html; charset=utf-8");
-    // the page's own files (the demo film, its poster, the mark): one folder, no sub-paths; ranges for video (Safari)
-    const am = /^\/assets\/([\w.-]+)$/.exec(path);
+    // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
+    // sub-folders only; byte ranges for video (Safari, phones)
+    const am = /^\/assets\/((?:(?:fonts|img|brands|icons)\/)?[\w-][\w.-]*)$/.exec(path);
     if (req.method === "GET" && am) {
-      const f = join(here, "site", "assets", basename(am[1]));
-      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
+      const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
+      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2" };
       if (!existsSync(f) || !TYPES[extname(f)]) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
       const size = statSync(f).size, data = readFileSync(f), cache = { "cache-control": "public, max-age=86400", "accept-ranges": "bytes" };
       const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
@@ -126,6 +184,13 @@ const server = createServer(async (req, res) => {
       // the copy is shown sandboxed: no scripts, its own origin
       const headers = m[1] === "download" ? { "content-disposition": `attachment; filename="${host}.html"` } : { "content-security-policy": "sandbox allow-popups; script-src 'none'" };
       return send(res, 200, j.result.html, "text/html; charset=utf-8", headers);
+    }
+    // the pages: /, /pricing, /blog/<slug>… (a trailing slash and .html are accepted); anything else is the 404 page
+    if (req.method === "GET" || req.method === "HEAD") {
+      const route = path.replace(/^\/+|\/+$/g, "").replace(/\.html$/, "").replace(/^index$/, "");
+      const html = route === "404" ? null : renderPage(route);
+      if (html) return send(res, 200, html, "text/html; charset=utf-8", PAGE_HEADERS);
+      return send(res, 404, renderPage("404") || "Not found.", "text/html; charset=utf-8", PAGE_HEADERS);
     }
     return send(res, 404, "Not found.", "text/plain; charset=utf-8");
   } catch (e) {

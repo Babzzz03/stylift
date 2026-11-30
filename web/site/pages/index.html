@@ -1,0 +1,507 @@
+<!-- {"title": "StyleLift | Turn a page into an editable project, animations included", "description": "StyleLift turns a page you're working on into an editable project with its layout, fonts, images and animations, ready as HTML, React, Next.js, Elementor or Figma.", "page": "home"} -->
+
+<section class="hero">
+  <div class="hero-bg" aria-hidden="true">
+    <div class="beam"></div><div class="grid"></div><div class="ribbon l"></div><div class="ribbon r"></div>
+    <img class="hero-art" data-optional src="/assets/img/hero-glow.webp" alt="">
+    <span class="floaty" style="left:6%;top:300px"><i></i>&lt;section class="hero"&gt;</span>
+    <span class="floaty k" style="left:9%;top:500px"><i></i>@keyframes <em>rise</em></span>
+    <span class="floaty k" style="right:5%;top:280px"><i></i>animation-timeline: <em>scroll()</em></span>
+    <span class="floaty" style="right:8%;top:490px"><i style="background:#16a26b"></i>Auto Layout · 24</span>
+  </div>
+  <div class="wrap hero-in">
+    <a class="badge" href="/changelog" data-reveal><b>New</b><span>Figma plugin and AI assistant support</span><i>See what's new {{icon:chevron-right}}</i></a>
+    <h1 class="h1" data-reveal style="--d:.06s">Stop rebuilding pages <span class="grad">from scratch</span></h1>
+    <p class="lead" data-reveal style="--d:.12s">StyleLift turns a page you're working on into an editable project. Layout, fonts, images and every animation come along, ready as HTML, React, Next.js, Elementor or Figma.</p>
+    <div class="hero-ctas" data-reveal style="--d:.18s">
+      <a class="btn primary" href="/#try">Try it free {{icon:chevron-right}}</a>
+      <a class="btn light" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
+    </div>
+    <div class="hero-note" data-reveal style="--d:.24s"><span>{{icon:check}}No install to try</span><span>{{icon:check}}Works on your phone</span><span>{{icon:check}}Free to start</span></div>
+
+    <div class="film-wrap" data-reveal="scale" style="--d:.3s">
+      <div class="frame film">
+        <div class="frame-in">
+          <div class="window-bar"><b></b><b></b><b></b><span class="t"><img src="/assets/mark.svg" alt="">The live site next to StyleLift's export</span><span class="ok"><i></i>Animations included</span></div>
+          <video data-film src="/assets/demo.mp4" poster="/assets/demo-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A live site and its StyleLift export scrolling side by side, their animations matching"></video>
+        </div>
+      </div>
+    </div>
+
+    <div class="trio" data-stagger=".08">
+      <div data-reveal><span class="slot"><img data-optional src="/assets/img/icon-motion.png" alt=""><span class="ic">{{icon:sparkles}}</span></span><h3>Animations included</h3><p>Scroll effects, entrances and hovers come along. Not a frozen copy.</p></div>
+      <div data-reveal><span class="slot"><img data-optional src="/assets/img/icon-devices.png" alt=""><span class="ic">{{icon:monitor-smartphone}}</span></span><h3>Every screen size</h3><p>Desktop, tablet and phone layouts merged into one responsive project.</p></div>
+      <div data-reveal><span class="slot"><img data-optional src="/assets/img/icon-editor.png" alt=""><span class="ic">{{icon:pen-tool}}</span></span><h3>Edit, then export</h3><p>Fix text, styles and timing in Studio before you touch any code.</p></div>
+    </div>
+
+    <div class="works" data-reveal>
+      <p>Captures pages built with</p>
+      <div class="works-row">
+        <span>{{icon:framer}}Framer</span><span>{{icon:webflow}}Webflow</span><span>{{icon:greensock}}GSAP</span><span>{{icon:wordpress}}WordPress</span><span>{{icon:react}}React</span><span>{{icon:nextdotjs}}Next.js</span><span>{{icon:threedotjs}}Three.js</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight" id="try-it">
+  <div class="wrap">
+    <div class="try-panel" data-reveal>
+      <div>
+        <span class="chip">{{icon:zap}}Try it now</span>
+        <h2 style="margin-top:14px">See it on your own page</h2>
+        <p class="lead">Paste a page you're working on. StyleLift captures it in a secure cloud browser, so it works from any device.</p>
+      </div>
+      <div>
+        <form class="try" id="try" data-try="demo-result" autocomplete="off" novalidate>
+          {{icon:link}}
+          <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="yoursite.com" aria-label="Page address" required>
+          <button class="btn primary" type="submit">Try it free {{icon:chevron-right}}</button>
+        </form>
+        <div class="try-note"><span>{{icon:check}}No install</span><span>{{icon:check}}Preview and download</span><span>Only pages you own or have permission to use. <a href="/responsible-use">Why?</a></span></div>
+      </div>
+      <div class="result" id="demo-result" aria-live="polite">
+        <div class="status"></div>
+        <div class="frame preview-frame" hidden><div class="frame-in"><div class="window-bar"><b></b><b></b><b></b><span class="t" data-title>Preview</span></div><iframe title="The captured page" sandbox="allow-popups" loading="lazy"></iframe></div></div>
+        <div class="result-stats" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="stats" data-reveal>
+      <div class="stat"><div class="n"><span data-count="97">97</span><small>%</small></div><p>median pixel match between live pages and their Figma layers, across 10 award winning sites</p></div>
+      <div class="stat"><div class="n"><span data-count="99">99</span><small>%+</small></div><p>pixel match on popular admin dashboards, in 4 of the 5 open source templates we tested</p></div>
+      <div class="stat"><div class="n"><span data-count="201">201</span></div><p>automated capture checks on every build, covering animations, fonts, layouts and exports</p></div>
+      <div class="stat"><div class="n"><span data-count="5">5</span></div><p>ways out: HTML, React, Next.js, Elementor and Figma, plus a DESIGN.md</p></div>
+    </div>
+    <p class="footnote">Measured in StyleLift's own test suite, November 2026. <a class="link" href="/blog/how-we-measure">How we measure {{icon:chevron-right}}</a></p>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:layers}}What comes along</span>
+      <h2 class="h2">Everything the page <span class="grad">is,</span> not a screenshot of it</h2>
+      <p class="lead">StyleLift measures the live page as it runs, then rebuilds it as code you can read: the structure, the styles, the fonts and pictures, and the way it moves.</p>
+    </div>
+
+    <div class="bento" data-stagger=".07">
+      <article class="card span2" data-reveal>
+        <div class="art">
+          <div class="art-sync">
+            <div class="pane"><div class="pane-top"><b></b><b></b><b></b><span>yoursite.com</span><em>live</em></div><div class="pane-body"><div class="bar w6"></div><div class="bar w4"></div><div class="tile"></div><div class="row3"><i></i><i></i><i></i></div></div></div>
+            <div class="pane"><div class="pane-top"><b></b><b></b><b></b><span>export / index.html</span><em>copy</em></div><div class="pane-body"><div class="bar w6"></div><div class="bar w4"></div><div class="tile"></div><div class="row3"><i></i><i></i><i></i></div></div></div>
+          </div>
+          <div class="scrub"><span>scroll</span><div class="track"><i></i><i></i><i></i><i></i><b></b></div><span>4 keyframes</span></div>
+        </div>
+        <div class="copy">
+          <span class="k">{{icon:sparkles}}Motion</span>
+          <h3>Animations included</h3>
+          <p>Scroll effects, entrances, hovers, tickers, pinned sections and custom cursors are recorded from the live page and replayed in the export with native CSS. Framer, Webflow and GSAP sites included.</p>
+        </div>
+      </article>
+
+      <article class="card" data-reveal>
+        <div class="art">
+          <div class="art-devices">
+            <div class="dev d"><span class="lbl">1440</span><i class="a"></i><i style="width:70%"></i><div class="g"><i></i><i></i><i></i></div></div>
+            <div class="dev t"><span class="lbl">834</span><i class="a"></i><i style="width:60%"></i><div class="g"><i></i><i></i></div></div>
+            <div class="dev m"><span class="lbl">390</span><i class="a"></i><div class="g"><i></i><i></i></div></div>
+          </div>
+        </div>
+        <div class="copy">
+          <span class="k">{{icon:monitor-smartphone}}Responsive</span>
+          <h3>Desktop, tablet and phone</h3>
+          <p>Each layout is captured at its own width and merged into one project with real breakpoints.</p>
+        </div>
+      </article>
+
+      <article class="card" data-reveal>
+        <div class="art">
+          <div class="art-studio">
+            <div class="board"><div class="hl"><em>h1 · 72px</em>Brave work for<br>brave brands<span></span><span></span><span></span><span></span></div><div class="bar" style="width:80%"></div><div class="bar" style="width:55%"></div></div>
+            <div class="props"><div>Font <b>Geist</b></div><div>Size <b>72</b></div><div>Weight <b>600</b></div><div>Color <span class="sw"></span></div><div>Entrance <b>rise</b></div></div>
+          </div>
+        </div>
+        <div class="copy">
+          <span class="k">{{icon:pen-tool}}Studio</span>
+          <h3>A real editor first</h3>
+          <p>Click to change text, drag to move, tune an animation's timing. Three screen sizes side by side.</p>
+        </div>
+      </article>
+
+      <article class="card" data-reveal>
+        <div class="art">
+          <div class="art-layers">
+            <div class="layers">
+              <div class="on"><i></i>Home 1440</div>
+              <div class="in1"><i></i>Nav · Auto layout</div>
+              <div class="in1"><i></i>Hero · Auto layout</div>
+              <div class="in2 t"><i>T</i>Heading</div>
+              <div class="in2"><i></i>Image</div>
+            </div>
+            <span class="swap">{{icon:arrow-left-right}}</span>
+            <div class="code-mini"><b>&lt;section</b> <i>class</i>=<u>"hero"</u><b>&gt;</b>
+  <b>&lt;h1&gt;</b>Brave…<b>&lt;/h1&gt;</b>
+  <b>&lt;img</b> <i>src</i>=<u>"…"</u><b>/&gt;</b>
+<b>&lt;/section&gt;</b></div>
+          </div>
+        </div>
+        <div class="copy">
+          <span class="k">{{brand:figma-color}}Figma</span>
+          <h3>Figma, both ways</h3>
+          <p>Pages become Figma layers with Auto Layout and text styles, and Figma frames come back as code.</p>
+        </div>
+      </article>
+
+      <article class="card" data-reveal>
+        <div class="art">
+          <div class="art-tokens">
+            <div class="swatches"><i style="background:#0f1115" data-v="ink"></i><i style="background:#6e8bff" data-v="accent"></i><i class="lt" style="background:#f4f1ea" data-v="paper"></i><i style="background:#16a26b" data-v="ok"></i><i style="background:#f5a524" data-v="warn"></i><i style="background:#2a2f3d" data-v="line"></i></div>
+            <div class="typescale"><div><b style="font-size:24px;letter-spacing:-.04em">Aa</b><span>display 72</span></div><div><b style="font-size:17px">Aa</b><span>h2 40</span></div><div><b style="font-size:13px;font-weight:500">Aa</b><span>body 16</span></div><div><b style="font-size:11px;font-weight:500">Aa</b><span>small 13</span></div></div>
+          </div>
+        </div>
+        <div class="copy">
+          <span class="k">{{icon:palette}}Design system</span>
+          <h3>A DESIGN.md for your AI</h3>
+          <p>Colors, type, spacing and components, measured and written as DESIGN.md, a Tailwind theme or design tokens.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="strip" data-reveal>
+      <span>{{icon:zap}}One click to capture</span>
+      <span>{{icon:code-xml}}Readable code, yours to keep</span>
+      <span>{{icon:lock}}Runs in your own browser</span>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <div class="sec-head-row">
+      <div class="sec-head" data-reveal>
+        <span class="chip">{{icon:rocket}}How it works</span>
+        <h2 class="h2">From a page to a project in three steps</h2>
+      </div>
+      <a class="btn dark" href="/get-started" data-reveal>Read the guide {{icon:chevron-right}}</a>
+    </div>
+    <div class="steps" data-stagger=".1">
+      <div class="step" data-reveal>
+        <span class="num"><i>1</i>CAPTURE</span>
+        <h3>Open the page, click Capture</h3>
+        <p>StyleLift scrolls it, measures it and records how it moves, right on your computer. It even works behind your own login.</p>
+        <div class="ui">
+          <div class="row"><b>Capturing yoursite.com</b><small>72%</small></div>
+          <div class="prog"><i></i></div>
+          <div class="ticks"><span>{{icon:check}}Layout and styles</span><span>{{icon:check}}Fonts and pictures</span><span>{{icon:check}}34 animations recorded</span></div>
+        </div>
+      </div>
+      <div class="step" data-reveal>
+        <span class="num"><i>2</i>EDIT</span>
+        <h3>Make it yours in Studio</h3>
+        <p>Change words, colors and images, tune entrances and scroll effects, and check every screen size at once.</p>
+        <div class="ui">
+          <div class="row"><b>Studio</b><small>Desktop · Tablet · Phone</small></div>
+          <div class="boards"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="step" data-reveal>
+        <span class="num"><i>3</i>EXPORT</span>
+        <h3>Download or publish</h3>
+        <p>Clean code with its pictures and fonts, or published straight to Netlify, Vercel or GitHub.</p>
+        <div class="ui">
+          <div class="fmts"><span>{{brand:html5}}HTML</span><span class="on">{{brand:react}}React</span><span>{{brand:nextdotjs}}Next.js</span><span>{{brand:elementor}}Elementor</span><span>{{brand:figma-color}}Figma</span></div>
+          <div class="ticks"><span>{{icon:check}}Vite project with 9 components</span></div>
+          <div class="pubs"><span>{{brand:netlify}}</span><span>{{brand:vercel}}</span><span>{{brand:github}}</span><em>Publish in one click</em></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="exports">
+  <div class="wrap exports">
+    <div data-reveal>
+      <div class="sec-head">
+        <span class="chip">{{icon:code-xml}}Exports</span>
+        <h2 class="h2">Code you'd actually keep</h2>
+        <p class="lead">One component per section, styles in one place, assets saved beside it. Open it in your editor and keep building.</p>
+      </div>
+      <div class="fmt-list" role="tablist" aria-label="Export formats">
+        <button role="tab" aria-selected="true" aria-controls="x-react" id="t-react"><span class="fi logo-tile">{{brand:react}}</span><b>React</b><span>A Vite app, one component per section</span></button>
+        <button role="tab" aria-selected="false" aria-controls="x-next" id="t-next" tabindex="-1"><span class="fi logo-tile" style="background:#0b0c11;border-color:#0b0c11">{{brand:nextdotjs}}</span><b>Next.js</b><span>App Router, every page of the site</span></button>
+        <button role="tab" aria-selected="false" aria-controls="x-html" id="t-html" tabindex="-1"><span class="fi logo-tile">{{brand:html5}}</span><b>HTML and CSS</b><span>Works offline, animations in plain CSS</span></button>
+        <button role="tab" aria-selected="false" aria-controls="x-el" id="t-el" tabindex="-1"><span class="fi logo-tile">{{brand:elementor}}</span><b>Elementor</b><span>A template for WordPress, with our importer</span></button>
+        <button role="tab" aria-selected="false" aria-controls="x-fig" id="t-fig" tabindex="-1"><span class="fi logo-tile">{{brand:figma-color}}</span><b>Figma</b><span>Layers, Auto Layout and text styles</span></button>
+      </div>
+    </div>
+    <div class="code" data-reveal="scale">
+      <div class="code-top"><b></b><b></b><b></b><span>stylelift export</span><button type="button" data-copy>{{icon:copy}}Copy</button></div>
+      <div role="tabpanel" id="x-react" aria-labelledby="t-react">
+        <div class="code-body">
+          <div class="tree"><div class="d">src/</div><div class="i1">main.jsx</div><div class="i1">App.jsx</div><div class="i1 d">components/</div><div class="i2">Nav.jsx</div><div class="i2 on">Hero.jsx</div><div class="i2">Work.jsx</div><div class="i2">Footer.jsx</div><div class="i1 d">styles/</div><div class="i2">global.css</div><div>index.html</div><div>package.json</div></div>
+<pre class="src"><span class="k">export default function</span> <span class="t">Hero</span>() {
+  <span class="k">return</span> (
+    <span class="p">&lt;</span><span class="t">section</span> <span class="a">className</span>=<span class="s">"hero"</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="t">h1</span> <span class="a">className</span>=<span class="s">"hero-title"</span><span class="p">&gt;</span>
+        Brave work for brave brands
+      <span class="p">&lt;/</span><span class="t">h1</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="t">p</span> <span class="a">className</span>=<span class="s">"hero-lead"</span><span class="p">&gt;</span>
+        Identity, product and web design.
+      <span class="p">&lt;/</span><span class="t">p</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="t">a</span> <span class="a">className</span>=<span class="s">"button"</span> <span class="a">href</span>=<span class="s">"/contact"</span><span class="p">&gt;</span>
+        Start a project
+      <span class="p">&lt;/</span><span class="t">a</span><span class="p">&gt;</span>
+      <span class="p">&lt;</span><span class="t">img</span> <span class="a">className</span>=<span class="s">"hero-image"</span>
+        <span class="a">src</span>=<span class="s">"/assets/hero.avif"</span> <span class="a">alt</span>=<span class="s">""</span> <span class="p">/&gt;</span>
+    <span class="p">&lt;/</span><span class="t">section</span><span class="p">&gt;</span>
+  );
+}</pre>
+        </div>
+      </div>
+      <div role="tabpanel" id="x-next" aria-labelledby="t-next" hidden>
+        <div class="code-body">
+          <div class="tree"><div class="d">app/</div><div class="i1">layout.jsx</div><div class="i1 on">page.jsx</div><div class="i1">page.css</div><div class="i1 d">work/</div><div class="i2">page.jsx</div><div class="d">components/</div><div class="i1">Hero.jsx</div><div class="i1">SlAnimations.jsx</div><div>public/assets/</div><div>package.json</div></div>
+<pre class="src"><span class="k">import</span> <span class="t">Nav</span> <span class="k">from</span> <span class="s">"@/components/Nav"</span>;
+<span class="k">import</span> <span class="t">Hero</span> <span class="k">from</span> <span class="s">"@/components/Hero"</span>;
+<span class="k">import</span> <span class="t">Work</span> <span class="k">from</span> <span class="s">"@/components/Work"</span>;
+<span class="k">import</span> <span class="t">Footer</span> <span class="k">from</span> <span class="s">"@/components/Footer"</span>;
+
+<span class="k">export const</span> metadata = {
+  title: <span class="s">"Studio | Brave work for brave brands"</span>,
+};
+
+<span class="k">export default function</span> <span class="t">Page</span>() {
+  <span class="k">return</span> (
+    <span class="p">&lt;&gt;</span>
+      <span class="p">&lt;</span><span class="t">Nav</span> <span class="p">/&gt;</span>
+      <span class="p">&lt;</span><span class="t">Hero</span> <span class="p">/&gt;</span>
+      <span class="p">&lt;</span><span class="t">Work</span> <span class="p">/&gt;</span>
+      <span class="p">&lt;</span><span class="t">Footer</span> <span class="p">/&gt;</span>
+    <span class="p">&lt;/&gt;</span>
+  );
+}</pre>
+        </div>
+      </div>
+      <div role="tabpanel" id="x-html" aria-labelledby="t-html" hidden>
+        <div class="code-body">
+          <div class="tree"><div>index.html</div><div class="on">styles.css</div><div class="d">assets/</div><div class="i1">hero.avif</div><div class="i1">work-1.webp</div><div class="d">fonts/</div><div class="i1">Geist.woff2</div><div>work/index.html</div></div>
+<pre class="src"><span class="c">/* recorded from the live page: the hero picture
+   settles as you scroll the first 900px */</span>
+<span class="k">@keyframes</span> <span class="t">sl-scroll-12</span> {
+  <span class="n">0%</span>   { <span class="a">transform</span>: <span class="p">matrix</span>(<span class="n">1.18</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1.18</span>, <span class="n">0</span>, <span class="n">0</span>); }
+  <span class="n">100%</span> { <span class="a">transform</span>: <span class="p">none</span>; }
+}
+[<span class="a">data-sl-scroll</span>=<span class="s">"12"</span>] {
+  <span class="a">animation</span>: <span class="t">sl-scroll-12</span> linear both;
+  <span class="a">animation-timeline</span>: <span class="p">scroll</span>(root block);
+  <span class="a">animation-range</span>: <span class="n">0px</span> <span class="n">900px</span>;
+}</pre>
+        </div>
+      </div>
+      <div role="tabpanel" id="x-el" aria-labelledby="t-el" hidden>
+        <div class="code-body">
+          <div class="tree"><div class="on">home.elementor.json</div><div class="d">assets/</div><div class="i1">hero.avif</div><div>stylelift-importer.zip</div><div>README.txt</div></div>
+<pre class="src"><span class="c">// WordPress: Templates, then Import.
+// Whole sites: the StyleLift Importer plugin.</span>
+{
+  <span class="a">"title"</span>: <span class="s">"Home"</span>,
+  <span class="a">"type"</span>: <span class="s">"page"</span>,
+  <span class="a">"content"</span>: [{
+    <span class="a">"elType"</span>: <span class="s">"container"</span>,
+    <span class="a">"settings"</span>: { <span class="a">"flex_direction"</span>: <span class="s">"column"</span> },
+    <span class="a">"elements"</span>: [{
+      <span class="a">"elType"</span>: <span class="s">"widget"</span>,
+      <span class="a">"widgetType"</span>: <span class="s">"heading"</span>,
+      <span class="a">"settings"</span>: { <span class="a">"title"</span>: <span class="s">"Brave work for brave brands"</span> }
+    }]
+  }]
+}</pre>
+        </div>
+      </div>
+      <div role="tabpanel" id="x-fig" aria-labelledby="t-fig" hidden>
+        <div class="code-body">
+          <div class="tree"><div class="d">Pages</div><div class="i1 on">Home, Desktop</div><div class="i1">Home, Tablet</div><div class="i1">Home, Phone</div><div class="d">Local styles</div><div class="i1">Display / 72</div><div class="i1">Body / 16</div><div class="i1">accent #6e8bff</div></div>
+<pre class="src"><span class="c">Home, Desktop             1440 × 4210</span>
+├─ <span class="t">Nav</span>                    <span class="p">Auto layout →  gap 32</span>
+│  ├─ <span class="a">Logo</span>                 <span class="p">Vector</span>
+│  └─ <span class="a">Links</span>                <span class="p">Auto layout →  gap 24</span>
+├─ <span class="t">Hero</span>                   <span class="p">Auto layout ↓  gap 28</span>
+│  ├─ <span class="a">Heading</span>              <span class="s">Text · Display / 72</span>
+│  ├─ <span class="a">Lead</span>                 <span class="s">Text · Body / 18</span>
+│  ├─ <span class="a">Button</span>               <span class="p">Auto layout →  pad 14 22</span>
+│  └─ <span class="a">Hero image</span>           <span class="n">Image fill</span>
+└─ <span class="t">Work</span>                   <span class="p">Auto layout ↓  gap 64</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="night">
+      <span class="notch" aria-hidden="true"></span>
+      <div class="sec-head center" data-reveal>
+        <span class="chip">{{icon:scale}}The difference</span>
+        <h2 class="h2">Why not just save the page?</h2>
+        <p class="lead">A saved page is a frozen snapshot, and a screenshot to code tool only sees one picture. StyleLift watches the page run.</p>
+      </div>
+      <div class="table-wrap" data-reveal>
+        <table class="compare">
+          <thead><tr><th>What you get</th><th>Save page as HTML</th><th>Screenshot to code</th><th class="us"><span class="brand"><img src="/assets/mark.svg" alt="">StyleLift</span></th></tr></thead>
+          <tbody>
+            <tr><td><b>Real layout and styles</b><span>Measured from the page, not guessed</span></td><td>Tangled copy</td><td>Approximated</td><td class="us"><span class="yes">{{icon:check}}</span></td></tr>
+            <tr><td><b>Scroll and entrance animations</b><span>Recorded and replayed in CSS</span></td><td>Often broken</td><td class="no">{{icon:x}}</td><td class="us"><span class="yes">{{icon:check}}</span></td></tr>
+            <tr><td><b>Tablet and phone layouts</b><span>Each width captured and merged</span></td><td>One size</td><td>One size</td><td class="us">All three</td></tr>
+            <tr><td><b>Edit visually before export</b><span>Text, styles, timing</span></td><td class="no">{{icon:x}}</td><td class="no">{{icon:x}}</td><td class="us"><span class="yes">{{icon:check}}</span></td></tr>
+            <tr><td><b>React, Next.js, Elementor, Figma</b><span>Not just one HTML file</span></td><td class="no">{{icon:x}}</td><td>Some</td><td class="us"><span class="yes">{{icon:check}}</span></td></tr>
+            <tr><td><b>Works with your AI assistant</b><span>MCP server and DESIGN.md</span></td><td class="no">{{icon:x}}</td><td class="no">{{icon:x}}</td><td class="us"><span class="yes">{{icon:check}}</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="hero-ctas" style="margin-top:36px" data-reveal><a class="btn primary" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost" href="/#try">Try it free {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="uses">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:users}}Built for</span>
+      <h2 class="h2">For the people who build the web</h2>
+      <p class="lead">Prototype faster, learn how great pages are made, and move your own sites to the stack you want.</p>
+    </div>
+    <div class="uses" data-stagger=".08">
+      <div class="use" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-designers.png" alt=""><span class="ic">{{icon:layers}}</span></span><h3>Designers</h3><p>Bring a live page into Figma as clean layers, or hand developers an exact starting point.</p><div class="via"><span>{{brand:figma-color}}Figma</span><span>{{icon:palette}}DESIGN.md</span></div></div>
+      <div class="use" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-developers.png" alt=""><span class="ic">{{icon:code-xml}}</span></span><h3>Developers</h3><p>Skip the first two days of every rebuild. Start from components that already look right.</p><div class="via"><span>{{brand:react}}React</span><span>{{icon:nextdotjs}}Next.js</span></div></div>
+      <div class="use" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-agencies.png" alt=""><span class="ic">{{icon:briefcase}}</span></span><h3>Agencies</h3><p>Move a client's site off a builder and into code you can maintain, with their go ahead.</p><div class="via"><span>{{icon:globe}}Whole site</span><span>{{brand:netlify}}Publish</span></div></div>
+      <div class="use" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-wordpress.png" alt=""><span class="ic">{{icon:wordpress}}</span></span><h3>WordPress builders</h3><p>Turn a design into an Elementor template and import it with the StyleLift plugin.</p><div class="via"><span>{{brand:elementor}}Elementor</span><span>{{icon:wordpress}}WordPress</span></div></div>
+    </div>
+    <div class="notice" data-reveal>{{icon:triangle-alert}}<p>StyleLift is for pages you own or have permission to use. Learning from a design is fine, but republishing someone else's brand, pictures or words isn't. <a href="/responsible-use">Our responsible use guide</a></p></div>
+  </div>
+</section>
+
+<section class="section" id="ai">
+  <div class="wrap ai">
+    <div data-reveal>
+      <div class="sec-head">
+        <span class="chip">{{icon:wand-sparkles}}AI assistants</span>
+        <h2 class="h2">Give your AI a designer's eye</h2>
+        <p class="lead">StyleLift's MCP server lets Claude, Gemini CLI and other assistants capture pages and read their design systems, then build in that style.</p>
+      </div>
+      <div class="ticklist">
+        <div>{{icon:circle-check}}<span><b>Export a page or a whole site</b> as HTML, React, Next.js, Elementor or Figma with <code>stylelift_export_page</code> and <code>stylelift_export_site</code></span></div>
+        <div>{{icon:circle-check}}<span><b>Read a design system</b> as DESIGN.md, a Tailwind theme or tokens with <code>stylelift_design_system</code></span></div>
+        <div>{{icon:circle-check}}<span><b>Runs on your computer</b> with the extension, or in a hosted browser with no Chrome needed</span></div>
+      </div>
+      <div class="clients"><span class="chip plain">{{brand:claude}}Claude Code</span><span class="chip plain">{{brand:claude}}Claude Desktop</span><span class="chip plain">{{brand:googlegemini}}Gemini CLI</span><span class="chip plain">{{icon:infinity}}Any MCP client</span></div>
+    </div>
+    <div class="chat" data-reveal="scale">
+      <div class="msg me"><span class="who">You</span><div class="bub">Get the DESIGN.md of myportfolio.com and build a pricing page in the same style.</div></div>
+      <div class="tool"><span class="dot"></span>stylelift_design_system <em>· myportfolio.com · 15.2 s</em></div>
+      <div class="msg bot"><span class="who">{{brand:claude}}Assistant</span><div class="bub">Here's the system I measured. I'll build the pricing page with it.<div class="md"><b># DESIGN.md</b>
+<i>## Colors</i>   ink #0f1115 · accent #e4572e
+<i>## Type</i>     Fraunces 72 · Inter 16/1.6
+<i>## Spacing</i>  4 · 8 · 16 · 24 · 40 · 64
+<i>## Radius</i>   cards 20 · buttons 999</div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:tag}}Pricing</span>
+      <h2 class="h2">Start free. Upgrade when it saves you a day.</h2>
+      <p class="lead">Try it on the web with no install. Go Pro for every export format and whole sites.</p>
+    </div>
+    <div class="plans" data-stagger=".08">
+      <div class="plan" data-reveal>
+        <h3>Free</h3>
+        <div class="amt"><b>$0</b><span>forever</span></div>
+        <p>For trying StyleLift on your own pages.</p>
+        <ul><li>{{icon:check}}Try it on the web, no install</li><li>{{icon:check}}HTML export of single pages</li><li>{{icon:check}}DESIGN.md and design tokens</li></ul>
+        <a class="btn light" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
+      </div>
+      <div class="plan best" data-reveal>
+        <span class="pop">Most popular</span>
+        <h3>Pro</h3>
+        <div class="amt"><b>$9</b><span>/ month</span></div>
+        <p>For designers and developers who ship.</p>
+        <ul><li>{{icon:check}}Unlimited captures and exports</li><li>{{icon:check}}React, Next.js, Elementor and Figma</li><li>{{icon:check}}Whole site export and Studio</li><li>{{icon:check}}Publish to Netlify, Vercel, GitHub</li></ul>
+        <a class="btn primary" href="/get-started" data-store-link>Start with Pro {{icon:chevron-right}}</a>
+      </div>
+      <div class="plan" data-reveal>
+        <h3>Team</h3>
+        <div class="amt"><b>$29</b><span>/ month</span></div>
+        <p>For agencies and small studios.</p>
+        <ul><li>{{icon:check}}Everything in Pro</li><li>{{icon:check}}Up to 5 people</li><li>{{icon:check}}Priority support</li></ul>
+        <a class="btn dark" href="/contact">Talk to us {{icon:chevron-right}}</a>
+      </div>
+    </div>
+    <div class="assure" data-reveal><span>{{icon:check}}Cancel anytime</span><span>{{icon:check}}Your projects stay on your computer</span><span><a class="link" href="/pricing">Compare plans {{icon:chevron-right}}</a></span></div>
+  </div>
+</section>
+
+<section class="section" id="blog">
+  <div class="wrap">
+    <div class="sec-head-row">
+      <div class="sec-head" data-reveal>
+        <span class="chip">{{icon:newspaper}}From the blog</span>
+        <h2 class="h2">How it works, in depth</h2>
+      </div>
+      <a class="btn dark" href="/blog" data-reveal>All posts {{icon:chevron-right}}</a>
+    </div>
+    <div class="posts" data-stagger=".08">
+      <a class="post" href="/blog/why-animations-break" data-reveal>
+        <div class="cover"><div class="kf"><i></i><i></i><i></i><i></i></div><img class="cover-img" data-optional src="/assets/img/cover-animations.webp" alt=""></div>
+        <div class="post-body"><div class="meta"><span class="cat">Engineering</span><span>8 min read</span></div><h3>Why copied pages lose their animations, and how StyleLift keeps them</h3><p>The motion isn't in the HTML. Here's where it lives, and how we record it.</p><span class="link">Read the post {{icon:chevron-right}}</span></div>
+      </a>
+      <a class="post" href="/blog/how-we-measure" data-reveal>
+        <div class="cover c2"><div class="frames"><i></i><i></i><b>97%</b></div><img class="cover-img" data-optional src="/assets/img/cover-measure.webp" alt=""></div>
+        <div class="post-body"><div class="meta"><span class="cat">Quality</span><span>6 min read</span></div><h3>Live page vs. Figma layers: how we measure a 97% match</h3><p>Pixel comparisons, motion recordings and the sites that still beat us.</p><span class="link">Read the post {{icon:chevron-right}}</span></div>
+      </a>
+      <a class="post" href="/blog/stylelift-mcp" data-reveal>
+        <div class="cover c3"><div class="term"><b>you</b> › build a pricing page<br>in the style of my site<br><b>tool</b> › stylelift_design_system ✓</div><img class="cover-img" data-optional src="/assets/img/cover-mcp.webp" alt=""></div>
+        <div class="post-body"><div class="meta"><span class="cat">AI</span><span>5 min read</span></div><h3>Give your AI assistant a designer's eye with StyleLift's MCP server</h3><p>Set it up in Claude or Gemini CLI in two minutes, and what to ask it.</p><span class="link">Read the post {{icon:chevron-right}}</span></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:circle-help}}FAQ</span>
+      <h2 class="h2">Questions, answered</h2>
+      <p class="lead">Anything else? We read every message.</p>
+      <div><a class="btn dark" href="/contact">Contact us {{icon:chevron-right}}</a></div>
+    </div>
+    <div class="faq-list" data-stagger=".05">
+      <details name="faq" data-reveal open><summary>Can I use StyleLift on any website?<i></i></summary><p>Use it on pages you own or have permission to use: your own sites, your clients' sites with their go ahead, and templates you've bought. It's built for prototyping, for learning how layouts and animations are made, and for moving your own sites into new code. Don't republish other brands' logos, pictures or words. <a href="/responsible-use">More on responsible use</a>.</p></details>
+      <details name="faq" data-reveal><summary>Does it really keep the animations?<i></i></summary><p>Yes. Scroll effects, entrances, hovers, tickers, pinned sections and custom cursors are recorded from the live page and replayed with native CSS, plus a small script for what CSS can't do. Live 3D scenes can keep running too. Some effects, like fully generative WebGL, come across as pictures, and we're honest about the limits in <a href="/blog/how-we-measure">how we measure</a>.</p></details>
+      <details name="faq" data-reveal><summary>Where does the capture happen?<i></i></summary><p>With the extension, in your own browser. The page and your project never go to our servers, so it works on pages behind your login. The web version on this site captures in a secure cloud browser and keeps the result for an hour.</p></details>
+      <details name="faq" data-reveal><summary>What's in an export?<i></i></summary><p>Readable code: an HTML project, a React (Vite) or Next.js app with one component per section, or an Elementor template, with the pictures and fonts saved beside it so it works offline. Or Figma layers with Auto Layout and text styles.</p></details>
+      <details name="faq" data-reveal><summary>Does it work on my phone?<i></i></summary><p>You can try any page from your phone right here, with no install. Editing in Studio and the full exports are in the Chrome extension on a computer.</p></details>
+      <details name="faq" data-reveal><summary>Which AI assistants work with it?<i></i></summary><p>Any app on your computer that speaks MCP: Claude Code, Claude Desktop, Gemini CLI and others. <a href="/blog/stylelift-mcp">Setup takes two minutes</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <img class="final-art" data-optional src="/assets/img/cta-glow.webp" alt="">
+      <div class="diamond"><i></i></div>
+      <h2 class="h2">Your next project starts from a page, not a blank file</h2>
+      <p class="lead">Add StyleLift to Chrome and lift your first page in a minute.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/#try">Try it free {{icon:chevron-right}}</a></div>
+      <div class="assure"><span>{{icon:check}}Free to start</span><span>{{icon:check}}Runs in your browser</span><span>{{icon:check}}No account needed to try</span></div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,71 @@
+<!-- {"title": "StyleLift's MCP server for AI assistants | StyleLift", "description": "Connect StyleLift to Claude Code, Claude Desktop or Gemini CLI through MCP, and let your assistant export pages and read their design systems.", "page": "blog"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">AI</span><span>November 29, 2026</span><span>5 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Give your AI assistant a designer's eye with StyleLift's MCP server</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.svg" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c3"><div class="term" style="width:44%"><b>you</b> › build a pricing page<br>in the style of my site<br><b>tool</b> › stylelift_design_system ✓</div><img class="cover-img" data-optional src="/assets/img/cover-mcp.webp" alt=""></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>AI assistants are good at writing code and bad at seeing. Ask one to "build a page in the style of my site" and it will guess: a generic font, a blue that's almost yours, spacing from nowhere. It can read your HTML, but a page's look isn't in its HTML. It's in the styles the browser works out when it draws the page.</p>
+  <p>StyleLift already measures exactly that. Its MCP server hands those measurements to your assistant.</p>
+
+  <h2>What MCP is, in one paragraph</h2>
+  <p>The Model Context Protocol is an open standard that lets AI apps use tools running on your computer. An assistant that supports MCP, such as Claude Code, Claude Desktop, Gemini CLI and a growing list of others, can call those tools in the middle of a conversation, see the result and keep working. StyleLift's MCP server is one of those tools.</p>
+
+  <h2>What your assistant can do with it</h2>
+  <ul>
+    <li><strong><code>stylelift_export_page</code></strong> captures a page and exports it as HTML, React, Next.js, Elementor or Figma, with its animations.</li>
+    <li><strong><code>stylelift_export_site</code></strong> exports every page of a site, linked together, as HTML or a Next.js app.</li>
+    <li><strong><code>stylelift_design_system</code></strong> reads a page's design system and returns it as DESIGN.md, a Tailwind theme, CSS variables or design tokens: colors, type scale and fonts, spacing, radii, shadows and components, as measured.</li>
+    <li><strong><code>stylelift_setup_check</code></strong> checks that everything is connected, and says what's missing if not.</li>
+  </ul>
+
+  <h2>Setting it up</h2>
+  <p>The server is a small program that runs on your computer. Point your assistant at it once.</p>
+  <h3>Claude Code</h3>
+<pre>claude mcp add stylelift -- node /path/to/stylelift-mcp/server.mjs</pre>
+  <h3>Claude Desktop</h3>
+  <p>Open Settings, then Developer, then Edit Config, and add:</p>
+<pre>{
+  "mcpServers": {
+    "stylelift": {
+      "command": "node",
+      "args": ["/path/to/stylelift-mcp/server.mjs"]
+    }
+  }
+}</pre>
+  <h3>Gemini CLI</h3>
+  <p>Add the same <code>mcpServers</code> block to <code>~/.gemini/settings.json</code>.</p>
+  <p>The server can work in two ways. It can run on your computer with Chrome and the StyleLift extension, so it can capture pages behind your own login. Or it can use a hosted browser, so it works without Chrome installed at all. Ask your assistant to run <code>stylelift_setup_check</code> and it will tell you which one it's using.</p>
+
+  <h2>What to ask</h2>
+  <p>Some prompts that work well:</p>
+  <ul>
+    <li><em>"Get the DESIGN.md of myportfolio.com and build a pricing page in that style."</em></li>
+    <li><em>"Export our marketing site as a Next.js project into ./site, then replace the contact form with our API."</em></li>
+    <li><em>"Read the design system of our app's settings screen and turn it into a Tailwind theme."</em></li>
+    <li><em>"Export our landing page to Figma so the design team can start the redesign from it."</em></li>
+  </ul>
+  <p>The pattern is the same each time. StyleLift does the measuring and your assistant does the building. Because the design system comes from the real page, the new page matches the old one without you describing it.</p>
+
+  <h2>A note on responsible use</h2>
+  <p>An assistant will happily point StyleLift at any address you give it. The same rule applies as everywhere else: use it on sites you own or have permission to use. Learning from a design is fine, but republishing someone else's brand, pictures or words isn't. <a href="/responsible-use">More here</a>.</p>
+
+  <hr>
+  <p>The MCP server is in early access. <a href="/contact">Write to us</a> to get it, or see the <a href="/get-started">Get started guide</a>.</p>
+</article>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="diamond"><i></i></div>
+      <h2 class="h2">Your assistant builds. StyleLift sees.</h2>
+      <p class="lead">Ask for early access to the MCP server, or start with the Chrome extension today.</p>
+      <div class="ctas"><a class="btn primary lg" href="/contact">Get early access {{icon:chevron-right}}</a><a class="btn ghost lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a></div>
+    </div>
+  </div>
+</section>

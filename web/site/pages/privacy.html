@@ -1,0 +1,43 @@
+<!-- {"title": "Privacy | StyleLift", "description": "What StyleLift's Chrome extension, website, Figma plugin and MCP server do with your data, in plain words.", "page": "privacy"} -->
+<!-- DRAFT: written from what the software does today. Have it reviewed before launch, and update it when the product changes (accounts, payments, analytics). -->
+
+<section class="page-head">
+  <div class="narrow">
+    <span class="chip plain" data-reveal>Last updated November 30, 2026</span>
+    <h1 class="h1" data-reveal style="--d:.06s">Privacy</h1>
+    <p class="lead" data-reveal style="--d:.12s">The short version: the extension works on your computer, we don't collect your browsing, and we don't sell anything about you.</p>
+  </div>
+</section>
+
+<article class="narrow prose legal" style="width:min(720px, 100% - 40px)">
+  <h2>The Chrome extension</h2>
+  <ul>
+    <li><strong>Captures run in your browser.</strong> When you click Capture, StyleLift reads the page you're on, including its layout, styles, pictures and how it moves, inside your own browser. The page and the project made from it aren't sent to us.</li>
+    <li><strong>Your projects stay on your computer,</strong> in the extension's own storage, until you delete them or remove the extension.</li>
+    <li><strong>No browsing history and no analytics.</strong> The extension doesn't record which sites you visit and doesn't send usage data to us.</li>
+    <li><strong>Pictures and fonts</strong> are downloaded from the page's own servers when you export, so the project works offline.</li>
+    <li><strong>Publishing</strong> to Netlify, Vercel or GitHub happens only when you connect an account and ask for it. Your access token is stored in your browser and sent only to that service.</li>
+    <li><strong>Optional AI naming.</strong> If you add your own DeepSeek API key in the settings, the design measurements StyleLift made (colors, sizes and names, not the page itself) are sent from your browser to DeepSeek to name and describe them. Without a key, nothing is sent.</li>
+  </ul>
+  <p>The extension asks Chrome for permission to read pages, open its side panel, save downloads and store projects. While a capture or preview runs on a tab, it also uses Chrome's debugging tools to lay the page out at tablet and phone sizes. It uses these only to turn the page you chose into a project.</p>
+
+  <h2>This website</h2>
+  <ul>
+    <li><strong>No cookies and no tracking</strong> on these pages.</li>
+    <li><strong>The web version.</strong> When you paste an address, our server checks that it's a public page and captures it in a hosted browser run by our provider, Browserless. The result is kept for one hour so you can preview and download it, then deleted.</li>
+    <li><strong>Limits.</strong> To stop abuse, the server counts captures per visitor using your IP address. That count is kept in memory for an hour and isn't stored or shared.</li>
+    <li><strong>Server logs</strong> kept by our hosting provider may include IP addresses and requested pages, for security and reliability.</li>
+  </ul>
+
+  <h2>The Figma plugin and the MCP server</h2>
+  <p>The Figma plugin runs inside Figma and only reads the StyleLift file you import. The MCP server runs on your computer. When it uses the hosted browser instead of your own Chrome, the addresses you give it are captured there, as on this website.</p>
+
+  <h2>Email</h2>
+  <p>If you write to us, we keep the conversation to help you and don't add you to a mailing list.</p>
+
+  <h2>Your choices</h2>
+  <p>You can delete any project from Studio, remove all data by removing the extension, and disconnect publishing accounts in the extension at any time. For anything else, including questions about this policy, write to <a href="mailto:{{email}}">{{email}}</a>.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, we'll update this page and the date at the top.</p>
+</article>
