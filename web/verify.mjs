@@ -51,6 +51,12 @@ try {
   const onHome = plansOf(home), onPricing = plansOf(await (await fetch(base + "/pricing")).text());
   const amounts = [...onPricing.matchAll(/data-monthly="(\$\d+)" data-yearly="(\$\d+)">(\$\d+)</g)].map((m) => m.slice(1));
   ok(onHome && onHome === onPricing && amounts.length === 2 && amounts.every(([month, , shown]) => month === shown) && !/data-year[=\s>]/.test(onPricing), `home and pricing show the same plans and prices (${amounts.map(([month, year]) => `${month} a month or ${year} a year`).join("; ")})`);
+  // the Exports section: each format's tab opens its own window, and every picture and script it needs is served
+  const xs = /<section[^>]*id="exports"[\s\S]*?(?=<section|<\/main>)/.exec(home)?.[0] || "";
+  const opens = [...xs.matchAll(/role="tab"[^>]*aria-controls="([^"]+)"|aria-controls="([^"]+)"[^>]*role="tab"/g)].map((m) => m[1] || m[2]);
+  const lost = [];
+  for (const m of xs.matchAll(/src="(\/assets\/[^"]+)"/g)) if ((await fetch(base + m[1])).status !== 200) lost.push(m[1]);
+  ok(opens.length === 5 && opens.every((id) => xs.includes(`id="${id}"`)) && /src="\/assets\/exports\.js"/.test(xs) && !lost.length, `the Exports section's ${opens.length} tabs each open their own window, and all its files are served${lost.length ? " (missing: " + lost.join(", ") + ")" : ""}`);
   const miss = await fetch(base + "/no-such-page"), missHtml = await miss.text();
   ok(miss.status === 404 && /didn't make the lift/.test(missHtml), "an unknown address gets the 404 page, with a 404 status");
   const out = mkdtempSync(join(tmpdir(), "sl-web-static-"));

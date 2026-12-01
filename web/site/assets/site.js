@@ -63,8 +63,8 @@ document.documentElement.classList.add("js");
       counters.forEach((el) => co.observe(el));
     }
 
-    // tabs: [role=tablist] buttons with aria-controls
-    for (const list of $$("[role=tablist]")) {
+    // tabs: [role=tablist] buttons with aria-controls ([data-own] runs itself: exports.js)
+    for (const list of $$("[role=tablist]:not([data-own])")) {
       const tabs = $$("[role=tab]", list);
       const pick = (tab, focus) => {
         for (const t of tabs) {
@@ -94,7 +94,9 @@ document.documentElement.classList.add("js");
     for (const b of $$(".copy-btn, [data-copy]")) b.addEventListener("click", async () => {
       const box = b.closest(".copy-wrap, .code"), pre = box && (box.querySelector("[role=tabpanel]:not([hidden]) pre") || box.querySelector("pre"));
       if (!pre) return;
-      try { await navigator.clipboard.writeText(pre.innerText.trim()); const t = b.innerHTML; b.textContent = "Copied"; setTimeout(() => (b.innerHTML = t), 1400); } catch {}
+      const lines = [...pre.querySelectorAll(".l")]; // numbered windows: line by line, so blank lines are kept
+      const text = lines.length ? lines.map((l) => l.textContent.trimEnd()).join("\n") : pre.innerText.trim();
+      try { await navigator.clipboard.writeText(text); const t = b.innerHTML; b.textContent = "Copied"; setTimeout(() => (b.innerHTML = t), 1400); } catch {}
     });
 
     // the film: visitors who asked for less motion get it paused, with controls
