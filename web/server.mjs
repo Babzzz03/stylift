@@ -63,6 +63,7 @@ function routes(dir = join(SITE, "pages"), pre = "") {
   return readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? routes(join(dir, n), pre + n + "/") : n.endsWith(".html") ? [pre + n.slice(0, -5)] : []));
 }
 // pages: same-origin everything; inline styles allowed (style="--d:…"), scripts only from the site's own files
+const DEMO_HEADERS = { "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'" };
 const PAGE_HEADERS = { "content-security-policy": "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self' mailto:; base-uri 'none'; object-src 'none'", "referrer-policy": "strict-origin-when-cross-origin" };
 
 if (args.includes("--static")) {
@@ -129,10 +130,10 @@ const server = createServer(async (req, res) => {
   try {
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
-    const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product)\/)?[\w-][\w.-]*)$/.exec(path);
+    const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
     if (req.method === "GET" && am) {
       const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
-      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2" };
+      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8" };
       if (!existsSync(f) || !TYPES[extname(f)]) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
       const size = statSync(f).size, data = readFileSync(f), cache = { "cache-control": "public, max-age=86400", "accept-ranges": "bytes" };
       const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
@@ -141,7 +142,7 @@ const server = createServer(async (req, res) => {
         if (a > b || a >= size) return send(res, 416, "", "text/plain", { "content-range": `bytes */${size}` });
         return send(res, 206, data.subarray(a, b + 1), TYPES[extname(f)], { ...cache, "content-range": `bytes ${a}-${b}/${size}` });
       }
-      return send(res, 200, data, TYPES[extname(f)], cache);
+      return send(res, 200, data, TYPES[extname(f)], extname(f) === ".html" ? { ...cache, ...DEMO_HEADERS } : cache);
     }
     if (req.method === "POST" && path === "/api/capture") {
       if (!settings().token) return send(res, 503, { error: "The live demo isn't set up on this server." });

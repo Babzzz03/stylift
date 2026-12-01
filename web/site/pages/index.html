@@ -20,12 +20,39 @@
     <div class="hero-note" data-reveal style="--d:.24s"><span>{{icon:check}}No install to try</span><span>{{icon:check}}Works on your phone</span><span>{{icon:check}}Free to start</span></div>
 
     <div class="film-wrap" data-reveal="scale" style="--d:.3s">
-      <div class="frame film">
+      <div class="frame">
         <div class="frame-in">
-          <div class="window-bar"><b></b><b></b><b></b><span class="t"><img src="/assets/mark.svg" alt="">The live site next to StyleLift's export</span><span class="ok"><i></i>Animations included</span></div>
-          <video data-film src="/assets/demo.mp4" poster="/assets/demo-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A live site and its StyleLift export scrolling side by side, their animations matching"></video>
+          <div class="window-bar"><b></b><b></b><b></b><span class="t"><img src="/assets/mark.svg" alt=""><span class="tt">StyleLift Studio <i>·</i> lumi.money</span></span>
+            <div class="seg" role="tablist" aria-label="What the hero shows">
+              <button type="button" role="tab" id="hv-editor" aria-controls="hero-editor" aria-selected="true">{{icon:mouse-pointer-2}}<span class="lbl-long">Try the editor</span><span class="lbl-short">Editor</span></button>
+              <button type="button" role="tab" id="hv-film" aria-controls="hero-film" aria-selected="false" tabindex="-1">{{icon:play}}<span class="lbl-long">Watch the film</span><span class="lbl-short">Film</span></button>
+            </div>
+          </div>
+          <div class="sd" id="hero-editor" role="tabpanel" aria-labelledby="hv-editor" data-src="/assets/demo/lumi.html">
+            <div class="sd-canvas" tabindex="0" role="application" aria-label="Lumi, a sample page, open in StyleLift Studio at desktop, tablet and phone size. Click a layer to select it, double click text to type, drag to pan, pinch or Ctrl and scroll to zoom."></div>
+            <div class="sd-bar sd-tl" aria-label="Artboards">
+              <button type="button" data-board="desktop" aria-pressed="false">{{icon:monitor}}<span class="lbl">Desktop</span><b>1440</b></button>
+              <button type="button" data-board="tablet" aria-pressed="false">{{icon:tablet}}<span class="lbl">Tablet</span><b>810</b></button>
+              <button type="button" data-board="phone" aria-pressed="false">{{icon:smartphone}}<span class="lbl">Phone</span><b>390</b></button>
+            </div>
+            <div class="sd-bar sd-tr" aria-label="View">
+              <button type="button" data-act="replay" title="Replay the page's entrances">{{icon:play}}<span class="lbl">Replay</span></button>
+              <span class="sep"></span>
+              <button type="button" data-act="out" aria-label="Zoom out">{{icon:minus}}</button>
+              <button type="button" data-act="fit" title="Fit all three sizes">30%</button>
+              <button type="button" data-act="in" aria-label="Zoom in">{{icon:plus}}</button>
+              <span class="sep"></span>
+              <button type="button" data-act="full" aria-pressed="false" aria-label="Full screen">{{icon:maximize-2}}{{icon:minimize-2}}</button>
+            </div>
+            <aside class="sd-insp" hidden aria-live="polite"></aside>
+            <div class="sd-hint">{{icon:mouse-pointer-2}}Click any layer, double click text to type, drag to pan</div>
+          </div>
+          <div class="film" id="hero-film" role="tabpanel" aria-labelledby="hv-film" hidden>
+            <video data-film src="/assets/demo.mp4" poster="/assets/demo-poster.jpg" muted loop playsinline preload="none" aria-label="A live site and its StyleLift export scrolling side by side, their animations matching"></video>
+          </div>
         </div>
       </div>
+      <script src="/assets/editor-demo.js" defer></script>
     </div>
 
     <div class="trio" data-stagger=".08">

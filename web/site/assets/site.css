@@ -218,6 +218,90 @@ main { position: relative; isolation: isolate; --rule: #dde1e9; --rule-dot: #c4c
 .window-bar .ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .film video { width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 .film-wrap { width: 100%; max-width: 1080px; margin: 56px auto 0; }
+
+/* ---------- the hero's live editor (editor-demo.js): a sample page at three sizes in a small Studio ---------- */
+.window-bar .t i { font-style: normal; color: var(--dim); }
+.seg { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.seg button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font: 600 12.5px/1 var(--font); color: var(--muted); cursor: pointer; }
+.seg button .i { width: 13px; height: 13px; }
+.seg .lbl-short { display: none; }
+.seg button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .12), inset 0 0 0 1px var(--line); }
+.sd { position: relative; height: clamp(460px, 50vw, 620px); overflow: hidden; background: #eef0f4; user-select: none; -webkit-user-select: none; text-align: left; }
+.sd-canvas { position: absolute; inset: 0; overflow: hidden; outline: none; touch-action: pan-y; cursor: default; background: radial-gradient(circle, rgba(16, 24, 40, .17) 1px, transparent 1.3px) 0 0 / 22px 22px, #eef0f4; }
+.sd.panning .sd-canvas { cursor: grabbing; }
+.sd.full { position: fixed; inset: 0; z-index: 200; height: auto; }
+.sd.full .sd-canvas { touch-action: none; }
+html.sd-lock { overflow: hidden; }
+.sd-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; opacity: 0; transition: opacity .5s; }
+.sd.ready .sd-world { opacity: 1; }
+.sd-board { position: absolute; top: 0; background: #f6f3ea; box-shadow: 0 0 0 1px rgba(16, 24, 40, .08), 0 30px 60px -30px rgba(16, 24, 40, .35); }
+.sd-board iframe { display: block; border: 0; pointer-events: none; background: #f6f3ea; }
+.sd-over { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sd-label { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; white-space: nowrap; font: 600 12px/1.2 var(--font); color: var(--muted); }
+.sd-label span { font: 500 11px/1.2 var(--mono); color: var(--dim); }
+.sd-label.on b { color: var(--accent); }
+.sd-box { position: absolute; left: 0; top: 0; display: none; box-sizing: border-box; pointer-events: none; }
+.sd-box.hover { border: 1.5px solid var(--accent); border-radius: 2px; }
+.sd-box.sel { border: 1.5px solid var(--accent); }
+.sd-box.linked { border: 1.5px dashed rgba(79, 106, 230, .7); }
+.sd-box.other { border: 2px solid var(--c); border-radius: 2px; }
+.sd-box .h { position: absolute; width: 8px; height: 8px; border-radius: 2px; background: #fff; border: 1.5px solid var(--accent); }
+.sd-box .tl { left: -5px; top: -5px; } .sd-box .tr { right: -5px; top: -5px; } .sd-box .bl { left: -5px; bottom: -5px; } .sd-box .br { right: -5px; bottom: -5px; }
+.sd-box .nm { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 6px; padding: 4px 8px; border-radius: 6px; background: var(--accent); color: #fff; font: 600 11.5px/1 var(--font); white-space: nowrap; }
+.sd-box .sz { position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%); padding: 4px 7px; border-radius: 6px; background: var(--accent); color: #fff; font: 500 11px/1 var(--mono); white-space: nowrap; }
+.sd.editing .sd-box.sel { box-shadow: 0 0 0 4px rgba(79, 106, 230, .18); }
+.sd-cur { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 2; }
+.sd-cur.on { opacity: 1; }
+.sd-cur svg { display: block; width: 22px; height: 22px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); transform-origin: 20% 15%; }
+.sd-cur span { position: absolute; left: 16px; top: 18px; padding: 4px 9px; border-radius: 999px; color: #fff; font: 600 12px/1 var(--font); white-space: nowrap; box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .45); }
+.sd-cur.tap svg { animation: sdTap .3s ease; }
+@keyframes sdTap { 50% { transform: scale(.8); } }
+.sd-bar { position: absolute; z-index: 3; top: 12px; display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 8px 20px -10px rgba(16, 24, 40, .3), inset 0 0 0 1px var(--line); }
+.sd-tl { left: 12px; } .sd-tr { right: 12px; }
+.sd-bar button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 12.5px/1 var(--font); cursor: pointer; white-space: nowrap; }
+.sd-bar button:hover { background: var(--soft); }
+.sd-bar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.sd-bar button b { font: 500 11px/1 var(--mono); color: var(--dim); }
+.sd-bar button[aria-pressed="true"] b { color: rgba(255, 255, 255, .6); }
+.sd-bar .i { width: 15px; height: 15px; }
+.sd-bar .sep { width: 1px; margin: 5px 3px; background: var(--line); }
+.sd-bar [data-act="fit"] { min-width: 54px; justify-content: center; font: 500 12px/1 var(--mono); }
+.sd-bar [data-act="full"] .i-minimize-2, .sd.full .sd-bar [data-act="full"] .i-maximize-2 { display: none; }
+.sd.full .sd-bar [data-act="full"] .i-minimize-2 { display: block; }
+.sd-hint { position: absolute; z-index: 3; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--muted); transition: opacity .3s; pointer-events: none; }
+.sd-hint .i { width: 14px; height: 14px; color: var(--accent); }
+.sd.live .sd-hint { opacity: 0; }
+.sd-insp { position: absolute; z-index: 3; right: 12px; top: 58px; width: 252px; max-height: calc(100% - 70px); overflow: auto; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, .97); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 20px 40px -20px rgba(16, 24, 40, .45), inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--ink-2); user-select: text; -webkit-user-select: text; }
+.sd-insp[hidden] { display: none; }
+.sd-insp header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sd-insp header b { font-size: 13.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-insp header code { padding: 4px 6px; border-radius: 6px; background: rgba(79, 106, 230, .08); color: var(--accent); font: 500 11px/1 var(--mono); }
+.sd-tabs { display: flex; gap: 2px; margin: 10px 0 12px; padding: 3px; border-radius: 10px; background: var(--soft); }
+.sd-tabs button { flex: 1; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 12px/1 var(--font); cursor: pointer; }
+.sd-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.sd-insp dl { display: grid; gap: 9px; margin: 0; }
+.sd-insp dl div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sd-insp dt { color: var(--muted); }
+.sd-insp dd { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font: 500 12px/1.3 var(--mono); text-align: right; }
+.sd-insp .sw { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(16, 24, 40, .15); }
+.sd-k { margin: 14px 0 8px; color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.sd-sws { display: flex; gap: 6px; }
+.sd-sws button { width: 26px; height: 26px; border: 0; border-radius: 8px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(16, 24, 40, .15); }
+.sd-sws button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+.sd-tip { margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.sd-code { margin: 0; max-height: 300px; overflow: auto; padding: 10px; border-radius: 10px; background: #0f1117; color: #c9d1e3; font: 11px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sd-code .t { color: #8aa1ff; } .sd-code .a { color: #f5c26b; } .sd-code .s { color: #8bd5a0; }
+@media (max-width: 760px) {
+  .seg button { padding: 0 9px; }
+  .seg .lbl-long { display: none; }
+  .seg .lbl-short { display: inline; }
+  .sd { height: 480px; }
+  .sd-bar .lbl, .sd-bar button b, .sd-bar [data-act="replay"] .lbl { display: none; }
+  .sd-bar button { padding: 0 8px; }
+  .sd-insp { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 40%; }
+  .window-bar .t .tt { display: none; }
+  .sd-hint { right: 12px; justify-content: center; }
+}
 .preview-frame iframe { display: block; width: 100%; height: min(70vh, 640px); border: 0; background: #fff; }
 
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 1080px; margin: 8px auto 0; }
