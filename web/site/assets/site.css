@@ -28,7 +28,8 @@
   --r: 18px;
   --r-lg: 24px;
   --wrap: 1180px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 30px -14px rgba(16, 24, 60, .14);
+  --shadow: 0 1px 1px rgba(16, 24, 40, .04), 0 3px 6px -2px rgba(16, 24, 40, .06), 0 16px 32px -18px rgba(30, 40, 110, .2);
+  --card-line: rgba(16, 24, 40, .07);
   --shadow-lg: 0 2px 4px rgba(16, 24, 40, .04), 0 30px 70px -30px rgba(30, 45, 120, .28);
   --font: "Geist", ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -140,15 +141,36 @@ p { margin: 0; }
 .sec-head .lead { max-width: 600px; }
 .sec-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
 
-/* the frame: hairlines down both sides of the content and across each section's top edge, with a small square where
-   they cross, like guides on a design canvas. Drawn under everything in main, so cards and bands sit on top. */
-main { position: relative; isolation: isolate; --frame: min(calc(var(--wrap) + 40px), calc(100% - 24px)); --rule: #dde1e9; --rule-dot: #c4cbd8; }
+/* the frame: hairlines across each section's top edge and down both sides of the content, with a small square where
+   they cross, like guides on a design canvas. The side lines start strong at the crossing and fade out downwards; a
+   tray of cards (.tray) carries them solid along its edges. Drawn under everything in main, so cards sit on top.
+   The frame is the content width plus 20 px a side (content keeps 40 px from the window edge, so the lines show). */
+main { position: relative; isolation: isolate; --rule: #dde1e9; --rule-dot: #c4cbd8; --tray-x: 20px; }
 @media (min-width: 900px) {
-  main::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: var(--frame); transform: translateX(-50%); border-inline: 1px solid var(--rule); z-index: -1; pointer-events: none; }
+  .wrap { width: min(var(--wrap), 100% - 80px); }
+  main { --frame: calc(min(var(--wrap), 100% - 80px) + 40px); }
+  main > .section { background: linear-gradient(180deg, var(--rule) 0, var(--rule) 22%, transparent 78%) calc(50% - var(--frame) / 2) 0 / 1px 100% no-repeat,
+      linear-gradient(180deg, var(--rule) 0, var(--rule) 22%, transparent 78%) calc(50% + var(--frame) / 2) 0 / 1px 100% no-repeat; }
   main > .section::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; z-index: -1; pointer-events: none; background: linear-gradient(90deg, transparent, var(--rule) 14%, var(--rule) 86%, transparent); }
   main > .section::after { content: ""; position: absolute; top: -4px; left: 50%; width: calc(var(--frame) + 9px); height: 9px; transform: translateX(-50%); z-index: -1; pointer-events: none;
     background: linear-gradient(#fff, #fff) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) 0 0 / 9px 9px no-repeat,
       linear-gradient(#fff, #fff) right 1px top 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) right 0 top 0 / 9px 9px no-repeat; }
+}
+
+/* a tray: a tinted band the cards sit on, as wide as the frame, edged by its lines, a square at each corner. When it
+   ends its section it runs into the next section's rule instead of drawing its own. */
+.tray { position: relative; margin-inline: calc(var(--tray-x) * -1); padding: var(--tray-x); border-block: 1px solid var(--rule);
+  background: radial-gradient(55% 70% at 12% 0%, rgba(110, 139, 255, .16), transparent 70%), radial-gradient(50% 80% at 92% 100%, rgba(196, 181, 253, .2), transparent 70%), linear-gradient(180deg, #eef0fb, #f2f0fb); }
+.section:has(> .wrap > .tray:last-child) { padding-bottom: 0; }
+.tray:last-child { border-bottom: 0; }
+@media (min-width: 900px) {
+  .tray { border-inline: 1px solid var(--rule); }
+  .tray::before, .tray::after { content: ""; position: absolute; left: -5px; right: -5px; height: 9px; pointer-events: none; z-index: 1;
+    background: linear-gradient(#fff, #fff) 1px 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) 0 0 / 9px 9px no-repeat,
+      linear-gradient(#fff, #fff) right 1px top 1px / 7px 7px no-repeat, linear-gradient(var(--rule-dot), var(--rule-dot)) right 0 top 0 / 9px 9px no-repeat; }
+  .tray::before { top: -5px; }
+  .tray::after { bottom: -5px; }
+  .tray:last-child::after { display: none; }
 }
 
 /* soft vertical bands of colour behind a heading (pricing): a pastel spectrum seen through uneven stripes of the page
@@ -250,7 +272,7 @@ main { position: relative; isolation: isolate; --frame: min(calc(var(--wrap) + 4
 
 /* real screens inside cards and steps */
 .art-shot { position: absolute; inset: 0; overflow: hidden; }
-.art-shot img { position: absolute; max-width: none; border-radius: 10px; box-shadow: 0 20px 40px -18px rgba(20, 30, 90, .5); border: 1px solid rgba(16, 24, 60, .12); }
+.art-shot img { position: absolute; max-width: none; height: auto; border-radius: 10px; box-shadow: 0 20px 40px -18px rgba(20, 30, 90, .5); border: 1px solid rgba(16, 24, 60, .12); }
 .step .ui.real { padding: 0; overflow: hidden; position: relative; min-height: 190px; background: #131316; }
 .step .ui.real img { position: absolute; max-width: none; }
 @media (max-width: 760px) {
@@ -301,12 +323,14 @@ main { position: relative; isolation: isolate; --frame: min(calc(var(--wrap) + 4
 
 /* ---------- bento ---------- */
 .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; }
-.card { position: relative; border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; transition: transform .4s var(--ease), box-shadow .4s; }
+.card { position: relative; border-radius: 26px; background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow), inset 0 1px 0 #fff; overflow: hidden; transition: transform .4s var(--ease), box-shadow .4s; }
 .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .card.span2 { grid-column: span 2; }
-.card .art { position: relative; height: 250px; overflow: hidden; margin: 8px 8px 0; border-radius: 18px; background: radial-gradient(120% 100% at 50% 0%, rgba(110, 139, 255, .22), rgba(110, 139, 255, .05) 60%), linear-gradient(180deg, #eef1fb, #f7f8fc); border: 1px solid #e3e7f5; }
+.card .art { position: relative; height: 250px; overflow: hidden; margin: 8px 8px 0; border-radius: 20px; background: radial-gradient(120% 100% at 50% 0%, rgba(110, 139, 255, .24), rgba(110, 139, 255, .06) 60%), linear-gradient(180deg, #eef1fb, #fbfbfe);
+  box-shadow: inset 0 0 0 1px rgba(110, 139, 255, .1); -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); } /* the art fades into the card */
 .card .copy { padding: 22px 24px 26px; display: grid; gap: 7px; }
-.card .copy .k { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.card .copy .k { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; margin-bottom: 8px; font-size: 0; color: #fff; background: linear-gradient(180deg, #8aa1ff, #4f6ae6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 6px 12px -6px rgba(79, 106, 230, .7); }
+.card .copy .k:has(.logo) { background: #fff; box-shadow: inset 0 0 0 1px var(--card-line), 0 6px 12px -8px rgba(16, 24, 40, .3); }
 .card .copy .k .i { width: 16px; height: 16px; }
 .card h3 { font-size: 19px; letter-spacing: -.02em; }
 .card p { font-size: 15px; color: var(--muted); }
@@ -390,7 +414,7 @@ main { position: relative; isolation: isolate; --frame: min(calc(var(--wrap) + 4
 
 /* ---------- how it works ---------- */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; }
-.step { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 24px; display: grid; gap: 10px; align-content: start; }
+.step { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); padding: 24px; display: grid; gap: 10px; align-content: start; }
 .step .num { display: inline-flex; align-items: center; gap: 10px; font: 600 12px/1 var(--mono); color: var(--accent); letter-spacing: .06em; }
 .step .num i { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--night); color: #fff; font-style: normal; }
 .step h3 { font-size: 20px; }
@@ -472,7 +496,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 
 /* ---------- use cases ---------- */
 .uses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 52px; }
-.use { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 24px; display: grid; gap: 12px; align-content: start; transition: transform .35s var(--ease), box-shadow .35s; }
+.use { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); padding: 24px; display: grid; gap: 12px; align-content: start; transition: transform .35s var(--ease), box-shadow .35s; }
 .use:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .use h3 { font-size: 18px; margin-top: 4px; }
 .use p { font-size: 14.5px; color: var(--muted); }
@@ -508,7 +532,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 
 /* ---------- pricing ---------- */
 .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; align-items: stretch; }
-.plan { position: relative; border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 28px; display: grid; gap: 16px; align-content: start; grid-template-rows: auto auto auto 1fr auto; }
+.plan { position: relative; border-radius: var(--r-lg); background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); padding: 28px; display: grid; gap: 16px; align-content: start; grid-template-rows: auto auto auto 1fr auto; }
 .plan.best { background: radial-gradient(90% 60% at 50% 0%, rgba(110, 139, 255, .32), transparent 70%), linear-gradient(180deg, #151826, #0b0c11); border-color: #1d2130; color: rgba(255, 255, 255, .7); box-shadow: 0 40px 80px -36px rgba(50, 70, 170, .6); }
 .plan.best h3, .plan.best .amt { color: #fff; }
 .plan.best > p, .plan.best .amt span { color: rgba(255, 255, 255, .6); }
@@ -528,7 +552,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 .assure { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; margin-top: 26px; font-size: 14.5px; color: var(--muted); }
 .assure span { display: inline-flex; align-items: center; gap: 8px; }
 .assure .i { width: 16px; height: 16px; color: var(--ok); stroke-width: 2.6; }
-.plan-wrap { margin-top: 44px; overflow-x: auto; border-radius: 22px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.plan-wrap { margin-top: 44px; overflow-x: auto; border-radius: 22px; background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); }
 .plan-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
 .plan-table th, .plan-table td { padding: 15px 20px; border-bottom: 1px solid var(--line); text-align: center; color: var(--ink-2); }
 .plan-table tr:last-child td { border-bottom: 0; }
@@ -540,7 +564,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 
 /* ---------- blog ---------- */
 .posts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; }
-.post { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; display: grid; grid-template-rows: auto 1fr; transition: transform .35s var(--ease), box-shadow .35s; }
+.post { border-radius: var(--r-lg); background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); overflow: hidden; display: grid; grid-template-rows: auto 1fr; transition: transform .35s var(--ease), box-shadow .35s; }
 .post:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
 .cover { position: relative; aspect-ratio: 16 / 10; overflow: hidden; margin: 8px 8px 0; border-radius: 18px; background: radial-gradient(90% 80% at 30% 20%, rgba(110, 139, 255, .45), transparent 60%), linear-gradient(160deg, #161a2c, #0b0c12); display: grid; place-items: center; }
 .cover.c2 { background: radial-gradient(90% 80% at 70% 30%, rgba(79, 217, 155, .3), transparent 60%), linear-gradient(160deg, #0f1a1a, #0b0c12); }
@@ -661,7 +685,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 /* ---------- contact / forms ---------- */
 .contact { display: grid; grid-template-columns: .9fr 1.1fr; gap: 32px; align-items: start; }
 .ways { display: grid; gap: 12px; }
-.way { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; padding: 22px; border-radius: 22px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.way { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; padding: 22px; border-radius: 22px; background: #fff; border: 1px solid var(--card-line); box-shadow: var(--shadow); }
 .way .slot { grid-row: span 3; }
 .way h3 { font-size: 17px; }
 .way p { font-size: 14.5px; color: var(--muted); }

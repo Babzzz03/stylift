@@ -50,7 +50,9 @@ function svgIcon(kind, name) {
   if (iconCache.has(key)) return iconCache.get(key);
   const f = [join(SITE, "assets", "icons", name + ".svg"), join(SITE, "assets", "brands", name + ".svg")].find((p) => existsSync(p));
   if (!f) return null;
-  let svg = readFileSync(f, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/<title>[\s\S]*?<\/title>/g, "").replace(/\s+(class|width|height|role)="[^"]*"/g, "").replace(/\s*\n\s*/g, " ").trim();
+  let svg = readFileSync(f, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/<title>[\s\S]*?<\/title>/g, "").replace(/\s*\n\s*/g, " ").trim();
+  // size and class come from the page's CSS: drop them from the outer <svg> only (a <rect> inside needs its own)
+  svg = svg.replace(/^<svg\b[^>]*>/, (tag) => tag.replace(/\s+(class|width|height|role)="[^"]*"/g, ""));
   const brand = f.includes("/brands/");
   const color = brand && !/fill="#/.test(svg) ? ` fill="${kind === "brand" ? BRAND_HEX[name] || "currentColor" : "currentColor"}"` : "";
   svg = svg.replace(/^<svg/, `<svg class="i i-${name}${brand ? " logo" : ""}" aria-hidden="true" focusable="false"${color}`);
