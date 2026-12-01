@@ -39,6 +39,18 @@ const resolvers = {
   fetchBytes: async () => new Uint8Array([1, 2, 3, 4]),
 };
 
+// ── addresses with no file ending: named by what the file is ──
+{
+  const enc = (t) => new TextEncoder().encode(t);
+  const what = {
+    "https://fonts.gstatic.com/l/font?kit=abc": enc("wOF2....."), "https://ex.com/f/old": enc("OTTO...."), "https://ex.com/img/1": new Uint8Array([0xff, 0xd8, 0xff, 0]),
+    "https://ex.com/img/2": enc("RIFF1234WEBPVP8"), "https://ex.com/icon": enc('<?xml version="1.0"?>\n<svg xmlns="x"></svg>'), "https://ex.com/raw": enc("????"), "https://ex.com/named.png": enc("wOF2"),
+  };
+  const page = `<html><head><style>${Object.keys(what).slice(0, 2).map((u, i) => `@font-face{font-family:F${i};src:url("${u}")}`).join("")}</style></head><body>${Object.keys(what).slice(2).map((u) => `<img src="${u}">`).join("")}</body></html>`;
+  const out = Object.keys(await buildHtmlProject(page, "https://ex.com/", { fetchText: async () => null, fetchBytes: async (u) => what[u] || null }, "ex.com")).filter((p) => p.startsWith("assets/")).sort();
+  ok(["assets/fonts/font.woff2", "assets/fonts/old.otf", "assets/images/1.jpg", "assets/images/2.webp", "assets/images/icon.svg", "assets/images/raw.png", "assets/images/named.png"].every((p) => out.includes(p)) && out.length === 7, `files without an ending get the right one, and fonts go with the fonts (${out.map((p) => p.slice(7)).join(", ")})`);
+}
+
 // ── HTML project ──
 const htmlProj = await buildHtmlProject(html, "https://ex.com/page", resolvers, "ex.com");
 const hpaths = Object.keys(htmlProj).sort();

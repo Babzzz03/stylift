@@ -27,6 +27,22 @@ function kindOf(url: string): "images" | "fonts" | "media" | "js" {
   if (/^(m?js|cjs)$/.test(ext)) return "js";
   return "images";
 }
+/** What a file is by its first bytes, for addresses with no file ending (fonts.gstatic.com/l/font?kit=…, /image/123). */
+export function sniffType(b: Uint8Array): { kind: "images" | "fonts" | "media"; ext: string } | null {
+  const at = (from: number, n: number) => String.fromCharCode(...Array.from(b.slice(from, from + n)));
+  const head = at(0, 4);
+  if (head === "wOF2") return { kind: "fonts", ext: ".woff2" };
+  if (head === "wOFF") return { kind: "fonts", ext: ".woff" };
+  if (head === "OTTO") return { kind: "fonts", ext: ".otf" };
+  if (head === "true" || head === "\0\x01\0\0") return { kind: "fonts", ext: ".ttf" };
+  if (b[0] === 0xff && b[1] === 0xd8) return { kind: "images", ext: ".jpg" };
+  if (head === "\x89PNG") return { kind: "images", ext: ".png" };
+  if (head === "GIF8") return { kind: "images", ext: ".gif" };
+  if (head === "RIFF" && at(8, 4) === "WEBP") return { kind: "images", ext: ".webp" };
+  if (at(4, 4) === "ftyp") return /^avi[fs]/.test(at(8, 4)) ? { kind: "images", ext: ".avif" } : { kind: "media", ext: ".mp4" };
+  if (/^(\xef\xbb\xbf)?\s*(<\?xml[\s\S]*?)?(<!--[\s\S]*?-->\s*)?(<!DOCTYPE svg[\s\S]*?)?<svg[\s>]/i.test(at(0, 1024))) return { kind: "images", ext: ".svg" };
+  return null;
+}
 function baseName(url: string): string {
   const clean = url.split("?")[0].split("#")[0];
   let name = (clean.split("/").pop() || "asset").replace(/[^\w.-]/g, "_");
@@ -102,9 +118,11 @@ export function makeCollector(files: FileMap, r: ProjectResolvers, assetDir: str
       if (/^https?:/i.test(abs)) failed.add(abs);
       return null;
     }
-    const kind = kindOf(abs);
     let name = baseName(abs);
-    if (!/\.[a-z0-9]+$/i.test(name)) name += kind === "fonts" ? ".woff2" : kind === "media" ? ".mp4" : kind === "js" ? ".js" : ".png";
+    const sniffed = /\.[a-z0-9]+$/i.test(name) ? null : sniffType(bytes);
+    const kind = sniffed?.kind || kindOf(abs);
+    if (sniffed) name += sniffed.ext;
+    else if (!/\.[a-z0-9]+$/i.test(name)) name += kind === "fonts" ? ".woff2" : kind === "media" ? ".mp4" : kind === "js" ? ".js" : ".png";
     let path = `${assetDir}/${kind}/${name}`;
     let i = 1;
     while (used.has(path)) path = `${assetDir}/${kind}/${i++}-${name}`;

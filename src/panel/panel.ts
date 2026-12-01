@@ -1198,7 +1198,17 @@ async function openCrawlWindow(): Promise<{ windowId: number; tabId: number }> {
 /** Bring the capture window back to the front before a page is captured (the user may have clicked away). */
 async function showCrawlWindow(): Promise<void> {
   if (!crawlWin) return;
-  await chrome.windows.update(crawlWin.windowId, { focused: true, state: "normal" }).catch(() => {});
+  const id = crawlWin.windowId;
+  const win = () => chrome.windows.get(id).catch(() => null);
+  // Only a minimized window needs its state put back. On a screen smaller than 1440 × 960 (most laptops) Chrome opens
+  // this window maximized, and asking for "normal" then shrinks it to the smallest size there is (94 × 98 px on
+  // macOS): nothing a page shows as you scroll to it would ever count as on screen, so it was captured hidden.
+  if ((await win())?.state === "minimized") await chrome.windows.update(id, { state: "normal" }).catch(() => {});
+  await chrome.windows.update(id, { focused: true }).catch(() => {});
+  const w = await win();
+  if (w?.state === "normal" && ((w.width || 0) < 1000 || (w.height || 0) < 600)) {
+    await chrome.windows.update(id, { left: 0, top: 0, width: 1440, height: 960 }).catch(() => chrome.windows.update(id, { state: "maximized" }).catch(() => {}));
+  }
 }
 async function closeCrawlWindow(): Promise<void> {
   if (!crawlWin) return;
