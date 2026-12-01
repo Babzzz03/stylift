@@ -2657,10 +2657,21 @@ function startTextEdit(el: HTMLElement, sc: Scope): void {
   el.setAttribute("spellcheck", "false");
   el.focus();
   const before = el.innerHTML;
+  // every artboard follows as you type; the page itself (and its one undo step) only changes when the edit ends
+  const live = () => {
+    const html = el.innerHTML;
+    forEachFrame((d) => {
+      const n = byId(d, id);
+      if (n && n !== el) n.innerHTML = html;
+    });
+    refreshOverlays();
+  };
+  el.addEventListener("input", live);
   const finish = () => {
     el.removeAttribute("contenteditable");
     el.removeAttribute("spellcheck");
     el.removeEventListener("blur", finish);
+    el.removeEventListener("input", live);
     if (el.innerHTML === before) return;
     const html = el.innerHTML;
     checkpoint();

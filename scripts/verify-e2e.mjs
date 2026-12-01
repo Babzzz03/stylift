@@ -484,6 +484,8 @@ try {
       await m("mouseMoved", tp); await m("mousePressed", tp, 1); await m("mouseReleased", tp); await sleep(400);
       await st2.send("Input.insertText", { text: "Hello there" });
       await sleep(200);
+      const typing = await sev(`(() => { const S = window.__studio.S; const q = (d) => (d.querySelector('p[data-name="Text"]') || {}).textContent; return { boards: [...S.frames.values()].map((f) => q(f.contentDocument)), page: q(S.doc) }; })()`);
+      ok(typing.boards.length === 3 && typing.boards.every((t) => t === "Hello there") && typing.page !== "Hello there", `every artboard follows as you type; the page itself waits for the edit to end (${JSON.stringify(typing)})`);
       await key("Escape", "Escape");
       await sleep(400);
       ok(await sev(`(window.__studio.S.doc.querySelector('p[data-name="Text"]') || {}).textContent === "Hello there"`), "T + click adds text you type straight away");
