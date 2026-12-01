@@ -36,7 +36,10 @@ function renderPage(route) {
   const meta = m ? JSON.parse(m[1]) : {};
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), store: attr(STORE), email: attr(EMAIL) };
-  const body = (m ? src.slice(m[0].length) : src).replace(/\{\{email\}\}/g, fill.email);
+  // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
+  const body = (m ? src.slice(m[0].length) : src)
+    .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
+    .replace(/\{\{email\}\}/g, fill.email);
   const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
   return page.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
 }

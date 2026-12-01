@@ -11,62 +11,39 @@
 
 <section class="section tight" style="padding-top:0">
   <div class="wrap">
-    <div class="plans" style="margin-top:0" data-stagger=".08">
-      <div class="plan" data-reveal>
-        <h3>Free</h3>
-        <div class="amt"><b>$0</b><span>forever</span></div>
-        <p>For trying StyleLift on your own pages.</p>
-        <ul><li>{{icon:check}}Try it on the web, no install</li><li>{{icon:check}}HTML export of single pages</li><li>{{icon:check}}Animations included</li><li>{{icon:check}}DESIGN.md and design tokens</li></ul>
-        <a class="btn light" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
-      </div>
-      <div class="plan best" data-reveal>
-        <span class="pop">Most popular</span>
-        <h3>Pro</h3>
-        <div class="amt"><b>$9</b><span>/ month</span></div>
-        <p>For designers and developers who ship.</p>
-        <ul><li>{{icon:check}}Everything in Free</li><li>{{icon:check}}Unlimited captures and exports</li><li>{{icon:check}}React, Next.js, Elementor and Figma</li><li>{{icon:check}}Whole site export and Studio</li><li>{{icon:check}}Publish to Netlify, Vercel, GitHub</li><li>{{icon:check}}AI assistants through MCP</li></ul>
-        <a class="btn primary" href="/get-started" data-store-link>Start with Pro {{icon:chevron-right}}</a>
-      </div>
-      <div class="plan" data-reveal>
-        <h3>Team</h3>
-        <div class="amt"><b>$29</b><span>/ month</span></div>
-        <p>For agencies and small studios.</p>
-        <ul><li>{{icon:check}}Everything in Pro</li><li>{{icon:check}}Up to 5 people</li><li>{{icon:check}}Priority support</li><li>{{icon:check}}Help moving client sites</li></ul>
-        <a class="btn dark" href="/contact">Talk to us {{icon:chevron-right}}</a>
-      </div>
-    </div>
-    <div class="assure" data-reveal><span>{{icon:check}}Cancel anytime</span><span>{{icon:check}}Your projects stay on your computer</span><span>{{icon:check}}No account needed to try</span></div>
+    {{include:plans}}
+    <div class="assure row" data-reveal><span>{{icon:ph-calendar-x}}Cancel anytime</span><span>{{icon:ph-laptop}}Your projects stay on your computer</span><span>{{icon:ph-user-circle-minus}}No account needed to try</span></div>
   </div>
 </section>
 
-<section class="section">
+<section class="section" id="compare">
   <div class="wrap">
     <div class="sec-head center" data-reveal>
-      <span class="chip">{{icon:scale}}Compare plans</span>
+      <span class="chip">{{icon:ph-columns}}Compare plans</span>
       <h2 class="h2">Everything, side by side</h2>
     </div>
     <div class="plan-wrap" data-reveal>
       <table class="plan-table">
         <thead><tr><th>Feature</th><th>Free</th><th>Pro</th><th>Team</th></tr></thead>
         <tbody>
-          <tr class="grp"><td colspan="4">Capture</td></tr>
+          <tr class="grp"><td colspan="4"><span>{{icon:ph-scan}}Capture</span></td></tr>
           <tr><td>Try it on the web, phones too</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>Captures in the Chrome extension</td><td>Single pages</td><td>Unlimited</td><td>Unlimited</td></tr>
           <tr><td>Animations: scroll, entrances, hovers, pinned sections</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>Tablet and phone layouts</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>Whole site export, every page linked</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
-          <tr class="grp"><td colspan="4">Edit</td></tr>
+          <tr class="grp"><td colspan="4"><span>{{icon:ph-pen-nib}}Edit</span></td></tr>
           <tr><td>StyleLift Studio: text, styles, images, animation timing</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
-          <tr class="grp"><td colspan="4">Export</td></tr>
+          <tr class="grp"><td colspan="4"><span>{{icon:ph-package}}Export</span></td></tr>
           <tr><td>HTML and CSS that works offline</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>React (Vite) and Next.js</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>Elementor template and WordPress importer</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>Figma layers, and Figma back to code</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>DESIGN.md, Tailwind theme, design tokens</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
-          <tr class="grp"><td colspan="4">Ship</td></tr>
+          <tr class="grp"><td colspan="4"><span>{{icon:ph-rocket-launch}}Ship</span></td></tr>
           <tr><td>Publish to Netlify, Vercel or GitHub</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
           <tr><td>AI assistants through the MCP server</td><td class="no">{{icon:x}}</td><td><span class="yes">{{icon:check}}</span></td><td><span class="yes">{{icon:check}}</span></td></tr>
-          <tr class="grp"><td colspan="4">Support</td></tr>
+          <tr class="grp"><td colspan="4"><span>{{icon:ph-headset}}Support</span></td></tr>
           <tr><td>People</td><td>1</td><td>1</td><td>Up to 5</td></tr>
           <tr><td>Support</td><td>Email</td><td>Email</td><td>Priority</td></tr>
         </tbody>

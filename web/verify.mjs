@@ -45,6 +45,12 @@ try {
   const dead = [];
   for (const l of links) { const r = await fetch(base + l); if (r.status !== 200) dead.push(`${l} (${r.status})`); }
   ok(!dead.length, `every link between the pages works (${links.size} checked)${dead.length ? " — broken: " + dead.join(", ") : ""}`);
+  // the plans: one shared block, so both pages sell the same thing at the same price; the prices never carry
+  // data-year, which site.js fills with this year (Pro once cost "2026")
+  const plansOf = (h) => /<div class="plans[\s\S]*?(?=<div class="assure)/.exec(h)?.[0].trim() || "";
+  const onHome = plansOf(home), onPricing = plansOf(await (await fetch(base + "/pricing")).text());
+  const amounts = [...onPricing.matchAll(/data-monthly="(\$\d+)" data-yearly="(\$\d+)">(\$\d+)</g)].map((m) => m.slice(1));
+  ok(onHome && onHome === onPricing && amounts.length === 2 && amounts.every(([month, , shown]) => month === shown) && !/data-year[=\s>]/.test(onPricing), `home and pricing show the same plans and prices (${amounts.map(([month, year]) => `${month} a month or ${year} a year`).join("; ")})`);
   const miss = await fetch(base + "/no-such-page"), missHtml = await miss.text();
   ok(miss.status === 404 && /didn't make the lift/.test(missHtml), "an unknown address gets the 404 page, with a 404 status");
   const out = mkdtempSync(join(tmpdir(), "sl-web-static-"));

@@ -83,6 +83,13 @@ document.documentElement.classList.add("js");
       });
     }
 
+    // plans: the yearly switch on a card changes that card's price (not data-year: that's this year, in the footer)
+    for (const sw of $$(".yearly")) sw.addEventListener("click", () => {
+      const on = sw.getAttribute("aria-checked") !== "true";
+      sw.setAttribute("aria-checked", String(on));
+      for (const el of $$("[data-monthly]", sw.closest(".plan"))) el.textContent = on ? el.dataset.yearly : el.dataset.monthly;
+    });
+
     // copy buttons: the <pre> right after (or inside the same .copy-wrap)
     for (const b of $$(".copy-btn, [data-copy]")) b.addEventListener("click", async () => {
       const box = b.closest(".copy-wrap, .code"), pre = box && (box.querySelector("[role=tabpanel]:not([hidden]) pre") || box.querySelector("pre"));
