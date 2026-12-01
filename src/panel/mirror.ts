@@ -515,27 +515,27 @@ function readme(source: string, count: number, missing: string[], paths: string[
     `The site's own ${paths.length > 1 ? "pages" : "page"}, code and files (${count} files), captured by StyleLift, so 3D scenes, WebGL,\n` +
     `animations and interactions run exactly like the original.\n\n` +
     (paths.length > 1 ? `## Pages (${paths.length})\n\n${paths.slice(0, 200).map((p) => `- ${p}`).join("\n")}\n\nOther addresses open the first page (client-side routes still work).\n\n` : "") +
-    "## Open it — no install\n\n" +
+    "## Open it, no install needed\n\n" +
     "1. Unzip this file.\n" +
     "2. Go to https://app.netlify.com/drop and drag the unzipped folder onto the page.\n" +
     "3. Netlify gives you an https link a few seconds later: open it, or send it to anyone. (Free; sign in with a\n" +
     "   free Netlify account to keep the link online.)\n\n" +
-    "Any web host that serves plain files works the same way — Cloudflare Pages (upload the folder), GitHub Pages,\n" +
+    "Any web host that serves plain files works the same way: Cloudflare Pages (upload the folder), GitHub Pages,\n" +
     "Vercel, or your own hosting: upload everything in this folder, including the files that start with a dot.\n" +
-    "Double-clicking index.html on your computer doesn't work: browsers only run a mirror over https or localhost.\n\n" +
+    "Double clicking index.html on your computer doesn't work: browsers only run a mirror over https or localhost.\n\n" +
     "## Run it on your computer (developers)\n\n```\nnode server.mjs        # or: npm start\n```\n\nThen open the address it prints (http://localhost:4173 by default; `PORT=8080 node server.mjs` to change).\n\n" +
     "## Make it yours\n\nThe site's code is left exactly as it was (that's what keeps it working). Restyle it from two files\n" +
     "that every page loads: `site/stylelift-custom.css` (after the site's own styles, so your rules win) and\n" +
     "`site/stylelift-custom.js` (after the site's own scripts). The pages' HTML (`site/**/index.html`) can be\n" +
-    "edited directly too — text, images, links. Publishing a restyled copy of someone else's site still needs\n" +
+    "edited directly too: text, images, links. Publishing a restyled copy of someone else's site still needs\n" +
     "their permission.\n\n" +
-    "## How it works\n\nThe site's files are stored byte for byte — its code is never edited. A service worker\n" +
+    "## How it works\n\nThe site's files are stored byte for byte, and its code is never edited. A service worker\n" +
     "(`site/sl-mirror-sw.js`) answers every request for one of the site's URLs, or a CDN's, with the stored copy, so the\n" +
     "code runs exactly as on the original. The first time a browser opens the mirror, `server.mjs` shows a one-second\n" +
     "loader that installs the worker. Browsers without service workers (e.g. Firefox private windows) load those files\n" +
     "from the original servers instead, so they need the internet.\n\n" +
     "## How it opens anywhere\n\nThe service worker (`sl-mirror-sw.js`) does all the serving: it reads `mirror-manifest.json` and answers\n" +
-    "every request — pages too — with the stored file, under the original address, with the right file type. `index.html`\n" +
+    "every request, pages included, with the stored file, under the original address, with the right file type. `index.html`\n" +
     "and `404.html` are a one-second loader that installs it on the first visit, so a plain static host is enough.\n\n" +
     "## What doesn't come along\n\n" +
     "- Anything the site's servers compute live: logins, carts, checkout, search, forms, live data. Requests the\n" +
@@ -549,7 +549,7 @@ function readme(source: string, count: number, missing: string[], paths: string[
 
 // Your own layer on top of the site's untouched code. The stylesheet is the last one in <head>, so at
 // equal specificity your rules win; the script runs after the site's own (defer).
-const CUSTOM_CSS = `/* stylelift-custom.css — your styles for this mirror.
+const CUSTOM_CSS = `/* stylelift-custom.css: your styles for this mirror.
  *
  * Loaded on every page, after the site's own stylesheets, so your rules win at equal specificity.
  * The site's code is left exactly as it was; change the look here instead. Refresh to see edits.
@@ -563,7 +563,7 @@ const CUSTOM_CSS = `/* stylelift-custom.css — your styles for this mirror.
  * Tip: right-click → Inspect on the live mirror to find the class names to target.
  */
 `;
-const CUSTOM_JS = `// stylelift-custom.js — your code for this mirror. Runs on every page after the site's own scripts.
+const CUSTOM_JS = `// stylelift-custom.js: your code for this mirror. Runs on every page after the site's own scripts.
 // Change text, swap images, add or hide elements. Pages that build themselves with JavaScript may
 // render after this runs: wait for what you need, e.g.
 //
@@ -710,8 +710,8 @@ function bootstrapHtml(entry: string): string {
 <body><div id="m">Opening the mirror…</div><script>
 (function () {
   var ENTRY = ${JSON.stringify(entry)}, c = navigator.serviceWorker, say = function (t) { document.getElementById("m").textContent = t; };
-  if (!c) return say("This browser can't open the mirror here: it needs service workers (any current Chrome, Edge, Firefox or Safari — not a private window).");
-  if (!window.isSecureContext) return say("Open this mirror over https (every static host does) or on localhost — browsers only allow it there.");
+  if (!c) return say("This browser can't open the mirror here: it needs service workers (any current Chrome, Edge, Firefox or Safari, outside a private window).");
+  if (!window.isSecureContext) return say("Open this mirror over https (every static host does) or on localhost. Browsers only allow it there.");
   var tried = sessionStorage.getItem("sl-mirror-boot");
   c.register("/sl-mirror-sw.js", { scope: "/" }).then(function () { return c.ready; }).then(function () {
     var go = function () {

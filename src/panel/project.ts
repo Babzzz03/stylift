@@ -172,7 +172,7 @@ export async function collectCss(
     const href = absUrl(link.getAttribute("href") || "", baseUrl);
     const text = safeCss(await r.fetchText(href));
     if (text != null) css += `/* ${href} */\n` + (await rewriteCssUrls(text, href, collect, cssRefPrefix)) + "\n";
-    else if (/^https?:/i.test(href)) css += `@import url("${href}"); /* could not be downloaded as CSS — loaded from the site */\n`;
+    else if (/^https?:/i.test(href)) css += `@import url("${href}"); /* could not be downloaded as CSS, loaded from the site */\n`;
     link.remove();
   }
   for (const style of Array.from(doc.querySelectorAll("style"))) {
@@ -320,7 +320,7 @@ export async function buildSiteProject(pages: SitePage[], r: ProjectResolvers, h
     files[page.path] = "<!doctype html>\n" + doc.documentElement.outerHTML;
   }
   files["README.md"] =
-    `# ${host} — site exported by StyleLift\n\n${pages.length} page(s), static HTML with your edits baked in.\n\n` +
+    `# ${host}: site exported by StyleLift\n\n${pages.length} page(s), static HTML with your edits baked in.\n\n` +
     "```\nindex.html          home page\n<path>/index.html   other pages (internal links are rewritten to them)\nstyles/             one stylesheet per page\nassets/             images, fonts, media, scripts (shared, de-duplicated)\n```\n\n" +
     "Open `index.html` in a browser (or serve the folder with any static server) and click through.\n\n## Pages\n" + list + "\n";
   return noteMissing(files);
@@ -357,7 +357,7 @@ export async function buildHtmlProject(
   files["styles.css"] = css;
   files["index.html"] = "<!doctype html>\n" + doc.documentElement.outerHTML;
   files["README.md"] =
-    `# ${host} — exported by StyleLift\n\n` +
+    `# ${host}: exported by StyleLift\n\n` +
     "Static HTML project with your edits baked in.\n\n" +
     "```\nindex.html      markup\nstyles.css      all styles + your overrides\nassets/         images, fonts, media\n```\n\n" +
     "Open `index.html` in a browser, or edit any file in your code editor.\n";

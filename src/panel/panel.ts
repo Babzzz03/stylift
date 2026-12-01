@@ -165,7 +165,7 @@ $<HTMLButtonElement>("#report-btn").addEventListener("click", () => void openRep
 // Chrome's own wording for common failures → what the user can do about it
 const PLAIN_ERRORS: [RegExp, string][] = [
   [/showing error page|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK_CHANGED|ERR_CONNECTION/i,
-    "The page didn't load — Chrome is showing an error page instead of the website. Check your internet connection, reload the page, then try again."],
+    "The page didn't load. Chrome is showing an error page instead of the website. Check your internet connection, reload the page, then try again."],
   [/No tab with id|Tabs cannot be edited right now|tab was closed/i, "The tab was closed or changed while StyleLift was working. Open the page again and retry."],
   [/Cannot access contents of (the )?url|Cannot access a chrome|extensions gallery cannot be scripted/i,
     "Chrome doesn't let extensions read this kind of page (browser pages, the Web Store, other extensions). Open a normal website."],
@@ -180,7 +180,7 @@ function plainError(msg: string): string {
 function exportFailed(err: unknown): void {
   const e = err as { name?: string; message?: string; stack?: string } | null;
   const msg = err instanceof Error ? err.message : typeof err === "string" ? err : e?.message || "";
-  srcLog(`✗ ${e?.name || typeof err}: ${msg || "(no message)"}${e?.stack ? " — " + e.stack.split("\n").slice(1, 3).map((l) => l.trim()).join(" ← ") : ""}`.slice(0, 400));
+  srcLog(`✗ ${e?.name || typeof err}: ${msg || "(no message)"}${e?.stack ? " · " + e.stack.split("\n").slice(1, 3).map((l) => l.trim()).join(" ← ") : ""}`.slice(0, 400));
   setStatus(msg, "error");
 }
 function setStatus(msg: string, kind: "" | "busy" | "error" | "ok" | "warn" = ""): void {
@@ -226,7 +226,7 @@ async function openReport(): Promise<void> {
   sheet.setAttribute("aria-labelledby", "rp-title");
   sheet.innerHTML = `<div class="sheet-card">
     <div class="sheet-head"><h2 id="rp-title">${icon("flag", 16)}Report a problem</h2><button class="btn icon" data-close aria-label="Close">${icon("close", 15)}</button></div>
-    <p class="edit-note">Tell us what didn't work. Your email app opens with this report filled in — nothing is sent until you press Send there.</p>
+    <p class="edit-note">Tell us what didn't work. Your email app opens with this report filled in. Nothing is sent until you press Send there.</p>
     <label class="sheet-field"><span>What went wrong?</span><textarea rows="4" placeholder="e.g. the 3D scene is missing in the Live mirror"></textarea></label>
     <label class="sheet-check"><input type="checkbox" data-site checked><span>Include the site address <code></code></span></label>
     <label class="sheet-check"><input type="checkbox" data-log checked><span>Include the panel log (what StyleLift did)</span></label>
@@ -265,13 +265,13 @@ async function openReport(): Promise<void> {
     }
   };
   $s<HTMLButtonElement>("[data-copy]").addEventListener("click", async () => {
-    note.textContent = (await copy()) ? "Copied. Paste it into an email" + (SUPPORT_EMAIL ? ` to ${SUPPORT_EMAIL}.` : ".") : "The browser blocked the clipboard — select the report above and copy it.";
+    note.textContent = (await copy()) ? "Copied. Paste it into an email" + (SUPPORT_EMAIL ? ` to ${SUPPORT_EMAIL}.` : ".") : "The browser blocked the clipboard. Select the report above and copy it.";
   });
   const send = $s<HTMLButtonElement>("[data-send]");
   if (!SUPPORT_EMAIL) {
     send.disabled = true;
     send.title = "No support address in this build (VITE_SUPPORT_EMAIL)";
-    note.textContent = "This build has no support address yet — use Copy report.";
+    note.textContent = "This build has no support address yet. Use Copy report.";
   }
   send.addEventListener("click", async () => {
     if (!SUPPORT_EMAIL) return;
@@ -335,7 +335,7 @@ async function activeTab(): Promise<{ id: number; origin: string }> {
   if (!tab?.id) throw new Error("No active tab.");
   if (/^chrome-extension:/.test(tab.url || "") && (tab.url || "").includes(chrome.runtime.id)) {
     // StyleLift's own Studio / preview tab is in front: say which tab to use instead
-    throw new Error("StyleLift works on the website tab in front — Studio is in front right now. Click the website's tab (e.g. figma.com), then the button again.");
+    throw new Error("StyleLift works on the website tab in front, and Studio is in front right now. Click the website's tab (for example figma.com), then the button again.");
   }
   if (/^(chrome|chrome-error|edge|about|chrome-extension|view-source|devtools):/.test(tab.url || "")) {
     throw new Error("This page type can't be inspected. Open a normal website tab.");
@@ -442,7 +442,7 @@ async function startEditor(): Promise<void> {
     });
     state.editorActive = true;
     state.mode = "edit";
-    setStatus("Visual editor active — click any element on the page to edit it.", "ok");
+    setStatus("Visual editor is on. Click any element on the page to edit it.", "ok");
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -607,7 +607,7 @@ function insertWidget(kind: string): void {
 }
 async function matchCopy(): Promise<void> {
   await sendToEditor({ type: "SL_MATCH_COPY" });
-  setStatus("Style copied — select another element and paste.", "ok");
+  setStatus("Style copied. Select another element and paste.", "ok");
 }
 function matchPaste(): void {
   sendToEditor({ type: "SL_MATCH_PASTE" });
@@ -695,10 +695,10 @@ function exportCss(): void {
     setStatus("No style edits to export yet.", "error");
     return;
   }
-  let out = `/* StyleLift edits — ${state.origin} */\n`;
+  let out = `/* StyleLift edits: ${state.origin} */\n`;
   if (css) out += css + "\n";
   if (texts.length) {
-    out += `\n/* Text changes (apply in markup — CSS can't set text):\n`;
+    out += `\n/* Text changes (apply in markup, CSS can't set text):\n`;
     for (const [sel, val] of texts) out += `   ${sel}  →  ${JSON.stringify(val)}\n`;
     out += `*/\n`;
   }
@@ -1031,7 +1031,7 @@ async function replayIntro(tabId: number): Promise<void> {
   let attached = false;
   let scriptId: string | null = null;
   try {
-    setStatus("Capturing — reloading the page to record its intro animation…", "busy");
+    setStatus("Capturing: reloading the page to record its intro animation…", "busy");
     try {
       await chrome.debugger.attach({ tabId }, "1.3");
       attached = true;
@@ -1069,7 +1069,7 @@ async function replayIntro(tabId: number): Promise<void> {
       introPage = { tabId, url, html: Promise.race([d.html, new Promise<null>((res) => setTimeout(() => res(null), 4000))]).finally(() => d.stop()) };
       await chrome.debugger.sendCommand({ tabId }, "Network.disable").catch(() => {});
     }
-    setStatus("Capturing — watching the intro…", "busy");
+    setStatus("Capturing: watching the intro…", "busy");
     await new Promise((res) => setTimeout(res, 7500)); // the recorder writes down what it saw 7 s after load
     // …and an intro that runs longer (one waiting for its media, a busy machine) is let finish: until nothing has
     // appeared or gone away for 1.5 s (bounded) — captured mid-way, its last steps would be fast-forwarded past
@@ -1113,7 +1113,7 @@ async function desktopWidth(tabId: number): Promise<(() => Promise<void>) | null
     await chrome.debugger.sendCommand({ tabId }, "Emulation.setDeviceMetricsOverride", { width: 1440, height: Math.max(800, Math.min(1000, view.h)), deviceScaleFactor: 0, mobile: false });
     // (the site builds its desktop layout for the new width)
     await new Promise((res) => setTimeout(res, 2500));
-    srcLog(`  + laid out at 1440 px wide for the desktop version (the tab is ${view.w} px wide with the panel open — a tablet layout)`);
+    srcLog(`  + laid out at 1440 px wide for the desktop version (the tab is ${view.w} px wide with the panel open, which is a tablet layout)`);
   } catch {
     if (attached) await chrome.debugger.detach({ tabId }).catch(() => undefined);
     return null;
@@ -1135,7 +1135,7 @@ async function captureCurrent(): Promise<CaptureResult> {
 }
 async function captureCurrentAt(tabId: number): Promise<CaptureResult> {
   if ((state.source.intro || state.source.live3d) && state.source.deferred) await replayIntro(tabId);
-  setStatus("Capturing — loading lazy content and animations…", "busy");
+  setStatus("Capturing: loading lazy content and animations…", "busy");
   let r = await captureTab(tabId, captureOptions());
   // Self-healing: if the first pass came back very thin (anti-bot, slow JS render,
   // or a long first paint), wait a bit and try once more with scripts kept.
@@ -1154,7 +1154,7 @@ async function captureCurrentAt(tabId: number): Promise<CaptureResult> {
   if (r.warnings.length) for (const w of r.warnings) srcLog(`  ⚠ ${w}`);
   const q = (s as { quality?: number }).quality ?? 0;
   const qLabel = q >= 85 ? "high" : q >= 60 ? "medium" : "low";
-  srcLog(`✓ ${r.url}  —  quality ${q}% (${qLabel})`);
+  srcLog(`✓ ${r.url} · quality ${q}% (${qLabel})`);
   srcLog(`  ${(s.bytes / 1024).toFixed(0)} KB · ${s.imagesLoaded}/${s.images} images loaded · ${s.sheets + s.crossOriginSheets} stylesheets · ${s.scriptsStripped} scripts stripped · ${s.revealed} revealed${s.bannersRemoved ? ` · ${s.bannersRemoved} cookie banner removed` : ""}`);
   return r;
 }
@@ -1333,7 +1333,7 @@ async function previewReady(): Promise<void> {
       }
     });
     r.previewing = true;
-    setStatus(`Preview open at ${previewSession.origin} — served from your export, nothing was uploaded. Keep this panel open while you look around.`, "ok");
+    setStatus(`Preview open at ${previewSession.origin}, served from your export. Nothing was uploaded. Keep this panel open while you look around.`, "ok");
     srcLog(`▶ Preview of the ${KIND_NAMES[r.kind]}: ${previewSession.url}`);
     renderOutput();
   } catch (err) {
@@ -1412,7 +1412,7 @@ function renderReady(r: ReadyExport): HTMLElement {
   row1.append(
     r.previewing
       ? btn("Stop preview", "danger-ghost", "Close the preview's connection to this panel", () => void previewSession?.stop())
-      : btn("Preview", "primary", isStatic ? "Open it in a new tab, served from this export — nothing is uploaded" : "React and Next.js projects need a build first: use Edit in Studio, or Publish to Vercel (it builds them)", () => void previewReady(), !isStatic),
+      : btn("Preview", "primary", isStatic ? "Open it in a new tab, served from this export. Nothing is uploaded" : "React and Next.js projects need a build first: use Edit in Studio, or Publish to Vercel (it builds them)", () => void previewReady(), !isStatic),
     btn("Download again", "", `Save ${r.zipName} again`, () => downloadZip(r.files, r.zipName)),
   );
   const row2 = document.createElement("div");
@@ -1420,7 +1420,7 @@ function renderReady(r: ReadyExport): HTMLElement {
   const pub = (p: "netlify" | "vercel" | "github", label: string, title: string, ok = true) =>
     btn(r.busy === p ? "Publishing…" : label, "accent", title, () => void publishReady(p), !ok, p === "github" ? "branch" : "upload");
   row2.append(
-    pub("netlify", r.published.netlify ? "Update Netlify" : "Publish to Netlify", isStatic ? "Upload to your Netlify account and get an https link" : "Netlify publishes files as they are: React / Next.js projects need a build — use Vercel or GitHub", isStatic),
+    pub("netlify", r.published.netlify ? "Update Netlify" : "Publish to Netlify", isStatic ? "Upload to your Netlify account and get an https link" : "Netlify publishes files as they are: React and Next.js projects need a build, so use Vercel or GitHub", isStatic),
     pub("vercel", r.published.vercel ? "Update Vercel" : "Publish to Vercel", VERCEL_FRAMEWORK[r.kind] ? `Vercel builds the ${KIND_NAMES[r.kind]} and gives an https link` : "Upload to your Vercel account and get an https link"),
     pub("github", r.published.github ? "Push to GitHub again" : "Push to GitHub", "Commit every file to a repository in your GitHub account"),
   );
@@ -1463,7 +1463,7 @@ function renderReady(r: ReadyExport): HTMLElement {
     const apply = btn(r.previewing ? "Apply and reload the preview" : "Apply", "", "Save into the export: Preview, Download again and Publish use it", async () => {
       r.files["site/stylelift-custom.css"] = ta.value;
       if (previewSession) await previewSession.reload();
-      setStatus(r.previewing ? "Your styles are applied — the preview reloaded." : "Your styles are saved into the export. Preview it, download it again or publish it.", "ok");
+      setStatus(r.previewing ? "Your styles are applied and the preview reloaded." : "Your styles are saved into the export. Preview it, download it again or publish it.", "ok");
     });
     apply.style.marginTop = "6px";
     d.append(sum, ta, apply);
@@ -1497,7 +1497,7 @@ async function captureSite(): Promise<CrawlPage[]> {
         fetchText,
         onProgress: (done, queued) => {
           src.progress = done / Math.max(1, Math.min(src.maxPages, done + queued));
-          setStatus(`Capturing site — ${done} page(s) done, ${queued} queued…`, "busy");
+          setStatus(`Capturing the site: ${done} page(s) done, ${queued} queued…`, "busy");
         },
         isCancelled: () => src.cancel,
       },
@@ -1548,7 +1548,7 @@ async function exportRawHtml(): Promise<void> {
 async function exportOffline(): Promise<void> {
   try {
     const r = await captureCurrent();
-    setStatus("Building single-file HTML — embedding assets…", "busy");
+    setStatus("Building one HTML file: embedding assets…", "busy");
     const cache = new Map<string, string | null>();
     const blobToDataUrl = (b: Blob) =>
       new Promise<string>((res) => {
@@ -1595,7 +1595,7 @@ async function liveScenes(r: CaptureResult, prefix: string): Promise<IslandFiles
   if (!state.source.live3d || !hasIslands(r.html)) return null;
   try {
     const tabId = editTabId || (await activeTab()).id;
-    setStatus("Keeping the 3D scenes live — collecting the site's own files for them…", "busy");
+    setStatus("Keeping the 3D scenes live: collecting the site's own files for them…", "busy");
     const [{ result: resources }] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: readMirrorResources });
     const seen = introPage && introPage.tabId === tabId ? await introPage.html : null;
     const page = seen && /<html|<!doctype|<head|<body/i.test(seen.slice(0, 5000)) ? { html: seen } : await fetchPageHtml(r.url);
@@ -1615,7 +1615,7 @@ async function liveScenes(r: CaptureResult, prefix: string): Promise<IslandFiles
     const media = /\.(mp4|webm|mov|m4v|ogv|mp3|wav|m4a|aac|ogg)(\?|#|$)/i;
     const needed = ((resources as string[]) || []).filter((u) => !shown.has(u) && !media.test(u));
     srcLog(`  … 3D scenes: ${needed.length} of the page's ${((resources as string[]) || []).length} files (its own pictures and videos left to the copy)`);
-    const m = await buildLiveMirror(r.url, page.html, needed, { fetchFile: mirrorFetch, skip: (u) => shown.has(u) || media.test(u), maxBytes: LIVE_3D_BUDGET }, (done, total) => setStatus(`Keeping the 3D scenes live — the site's files ${done}/${total}…`, "busy"));
+    const m = await buildLiveMirror(r.url, page.html, needed, { fetchFile: mirrorFetch, skip: (u) => shown.has(u) || media.test(u), maxBytes: LIVE_3D_BUDGET }, (done, total) => setStatus(`Keeping the 3D scenes live: the site's files ${done}/${total}…`, "busy"));
     // more than an editable export should carry (and a modest computer should hold while zipping): pictures instead
     if (m.overBudget) {
       srcLog(`  ⚠ the 3D scenes would need more than ${Math.round(LIVE_3D_BUDGET / 1e6)} MB of the site's files: they stay pictures in this export (a Live mirror keeps them running)`);
@@ -1641,7 +1641,7 @@ async function exportProject(kind: "html" | "react" | "next"): Promise<void> {
     const r = await captureCurrent();
     const scenes = await liveScenes(r, kind === "html" ? "" : "public/");
     const html = scenes ? addIslandTag(r.html) : r.html;
-    setStatus(`Building ${KIND_LABEL[kind]} project — collecting assets…`, "busy");
+    setStatus(`Building ${KIND_LABEL[kind]} project: collecting assets…`, "busy");
     const host = hostOf(r.url);
     const resolvers = { fetchText, fetchBytes: makeByteFetcher() };
     const files: FileMap =
@@ -1673,7 +1673,7 @@ async function exportFigma(): Promise<void> {
     // the width the page is seen at: the copy is laid out at it for Figma
     const [{ result: view }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => ({ width: innerWidth, height: innerHeight }) });
     const r = await captureCurrent();
-    setStatus("Building the copy for Figma — collecting assets…", "busy");
+    setStatus("Building the copy for Figma: collecting assets…", "busy");
     const host = hostOf(r.url);
     const files = await buildHtmlProject(r.html, r.url, { fetchText, fetchBytes: makeByteFetcher() }, host);
     const b = await buildFigmaBundle(files, r.url, view && view.width > 200 ? view : { width: 1440, height: 900 }, makeByteFetcher(), (t) => setStatus(t, "busy"));
@@ -1683,7 +1683,7 @@ async function exportFigma(): Promise<void> {
     const st = b.snap.stats;
     srcLog(`✓ Figma: ${st.nodes} layers (${st.texts} texts, ${st.images} pictures, ${st.svgs} vectors, ${st.autoLayout} Auto Layout) · ${b.snap.width} × ${b.snap.height} px${b.picturesMissing ? ` · ⚠ ${b.picturesMissing} picture(s) couldn't be packed` : ""}${st.skipped ? ` · ⚠ ${st.skipped} layer(s) past the limit left out` : ""}`);
     setStatus(
-      `Exported for Figma: ${st.nodes} layers, ${b.pictures} pictures. In Figma run the StyleLift plugin and choose ${host}.figma.zip (the first time: Plugins → Development → Import plugin from manifest, figma-plugin/manifest.json inside the zip — see README.txt).`,
+      `Exported for Figma: ${st.nodes} layers, ${b.pictures} pictures. In Figma run the StyleLift plugin and choose ${host}.figma.zip (the first time: Plugins → Development → Import plugin from manifest, figma-plugin/manifest.json inside the zip. README.txt has the steps.)`,
       b.picturesMissing ? "warn" : "ok",
     );
   } catch (err) {
@@ -1697,7 +1697,7 @@ async function exportSite(kind: "project" | "offline" | "next"): Promise<void> {
     const pages = await captureSite();
     if (!pages.length) throw new Error("No pages captured.");
     const host = hostOf(pages[0].url);
-    setStatus(`Packaging ${pages.length} page(s) — collecting assets…`, "busy");
+    setStatus(`Packaging ${pages.length} page(s): collecting assets…`, "busy");
     let files: FileMap;
     if (kind === "project") {
       files = await buildSiteProject(pages, { fetchText, fetchBytes: makeByteFetcher() }, host);
@@ -1730,7 +1730,7 @@ async function exportSite(kind: "project" | "offline" | "next"): Promise<void> {
         srcLog(`embedding ${p.path}…`);
         files[p.path] = await inlineForOffline(p.html, p.url, { fetchText, fetchData });
       }
-      files["README.md"] = `# ${host} — ${pages.length} self-contained page(s) exported by StyleLift\n\n` + pages.map((p) => `- ${p.path}  ←  ${p.url}`).join("\n") + "\n";
+      files["README.md"] = `# ${host}: ${pages.length} standalone page(s) exported by StyleLift\n\n` + pages.map((p) => `- ${p.path}  ←  ${p.url}`).join("\n") + "\n";
     }
     const zipName = `${host}.site${kind === "offline" ? ".single-files" : kind === "next" ? ".nextjs" : ""}.zip`;
     const n = downloadZip(files, zipName);
@@ -1751,7 +1751,7 @@ async function openInStudio(): Promise<void> {
     if (scenes) await saveScenes(id, scenes);
     await saveProject({ id, url: r.url, title: r.title || hostOf(r.url), html: r.html, edits: {}, createdAt: Date.now(), updatedAt: Date.now() });
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/studio/index.html?id=${encodeURIComponent(id)}`) });
-    setStatus("Opened in StyleLift Studio — edit, then export from the Studio's Export menu.", "ok");
+    setStatus("Opened in StyleLift Studio. Edit, then export from the Studio's Export menu.", "ok");
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -1766,11 +1766,11 @@ async function openSiteInStudio(): Promise<void> {
     const id = newProjectId();
     const host = hostOf(pages[0].url);
     await createSiteProject(
-      { id, url: pages[0].url, title: `${host} — ${pages.length} pages`, createdAt: Date.now(), updatedAt: Date.now() },
+      { id, url: pages[0].url, title: `${host} · ${pages.length} pages`, createdAt: Date.now(), updatedAt: Date.now() },
       pages.map((p) => ({ url: p.url, path: p.path, title: p.title || p.path, html: p.html })),
     );
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/studio/index.html?id=${encodeURIComponent(id)}`) });
-    setStatus(`Opened ${pages.length} pages in StyleLift Studio — pick a page under Pages, edit it, then export the whole site from Export.`, "ok");
+    setStatus(`Opened ${pages.length} pages in StyleLift Studio. Pick a page under Pages, edit it, then export the whole site from Export.`, "ok");
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -1916,7 +1916,7 @@ async function exportMirror(): Promise<void> {
     await setReady(m.files, "mirror", `${hostOf(r.url)}-live-mirror.zip`, r.url, m.entryPath);
     srcLog(`✓ Live mirror of ${r.url}: ${m.count} files, ${(m.bytes / 1e6).toFixed(1)} MB${m.missing.length ? ` · ${m.missing.length} couldn't be downloaded (listed in README.md)` : ""}`);
     if (m.missingEssential.length) setStatus(`Live mirror downloaded, but INCOMPLETE: ${m.missingEssential.length} of the page's own scripts / stylesheets couldn't be downloaded (connection dropped?), so it won't look or work right offline. Check your connection and export it again.`, "error");
-    else setStatus(`Live mirror downloaded (${m.count} files). Preview it or publish it from “Your export” below — or unzip it and drag the folder onto app.netlify.com/drop.`, "ok");
+    else setStatus(`Live mirror downloaded (${m.count} files). Preview it or publish it from “Your export” below, or unzip it and drag the folder onto app.netlify.com/drop.`, "ok");
   } catch (err) {
     exportFailed(err);
   } finally {
@@ -1977,14 +1977,14 @@ async function exportSiteMirror(): Promise<void> {
           if (page && /html/i.test(page.type || "html")) {
             originals.set(url, page.html);
             originals.set(r.url, page.html);
-          } else srcLog("  ⚠ its HTML couldn't be downloaded — left out of the mirror");
+          } else srcLog("  ⚠ its HTML couldn't be downloaded, so it's left out of the mirror");
           srcLog(`  ✓ ${got.length} files loaded`);
           return r;
         },
         fetchText,
         onProgress: (done, queued) => {
           src.progress = done / Math.max(1, Math.min(src.maxPages, done + queued));
-          setStatus(`Live mirror — ${done} page(s) visited, ${queued} queued…`, "busy");
+          setStatus(`Live mirror: ${done} page(s) visited, ${queued} queued…`, "busy");
         },
         isCancelled: () => src.cancel,
       },
@@ -2011,7 +2011,7 @@ async function exportSiteMirror(): Promise<void> {
     await setReady(m.files, "mirror", `${hostOf(start)}-site-live-mirror.zip`, start, m.entryPath);
     srcLog(`✓ Live mirror of ${m.pages} page(s): ${m.count} files, ${(m.bytes / 1e6).toFixed(1)} MB${m.missing.length ? ` · ${m.missing.length} couldn't be downloaded (listed in README.md)` : ""}`);
     if (m.missingEssential.length) setStatus(`Live mirror downloaded, but INCOMPLETE: ${m.missingEssential.length} of the pages' own scripts / stylesheets couldn't be downloaded (connection dropped?), so it won't look or work right offline. Check your connection and export it again.`, "error");
-    else setStatus(`Live mirror downloaded (${m.pages} pages, ${m.count} files). Preview it or publish it from “Your export” below — or unzip it and drag the folder onto app.netlify.com/drop.`, "ok");
+    else setStatus(`Live mirror downloaded (${m.pages} pages, ${m.count} files). Preview it or publish it from “Your export” below, or unzip it and drag the folder onto app.netlify.com/drop.`, "ok");
   } catch (err) {
     exportFailed(err);
   } finally {
@@ -2220,7 +2220,7 @@ async function polish(): Promise<void> {
     if (!resp?.ok || !resp.enrichment) throw new Error(resp?.error || "Polish failed.");
     state.enrichment = resp.enrichment;
     state.pageTab = "design";
-    setStatus("Polished — names, roles, and guidelines applied.", "ok");
+    setStatus("Polished: names, roles and guidelines applied.", "ok");
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -2241,7 +2241,7 @@ async function explain(): Promise<void> {
     if (!resp?.ok || !resp.explanation) throw new Error(resp?.error || "Explain failed.");
     state.explanation = resp.explanation;
     state.componentTab = "guide";
-    setStatus("Explained — architecture & replication guide added.", "ok");
+    setStatus("Explained: architecture and rebuild guide added.", "ok");
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -2275,7 +2275,7 @@ function download(): void {
     md = renderDesignMd(state.tokens, state.enrichment, state.density);
     name = `DESIGN.${hostOf(state.tokens.meta.url)}.md`;
   } else {
-    setStatus("Nothing to download yet — extract or inspect first.", "error");
+    setStatus("Nothing to download yet. Extract or inspect first.", "error");
     return;
   }
   saveText(md, name, "text/markdown");
@@ -2505,7 +2505,7 @@ function renderEditor(): HTMLElement {
   footer2.className = "editor-footer";
   const single = document.createElement("button");
   single.className = "btn";
-  single.textContent = "1-file HTML";
+  single.textContent = "HTML file";
   single.title = "Single self-contained .html (assets embedded as data URIs)";
   single.addEventListener("click", exportOffline);
   const expReact = document.createElement("button");
@@ -2524,7 +2524,7 @@ function renderEditor(): HTMLElement {
   const expFigma = document.createElement("button");
   expFigma.className = "btn";
   expFigma.textContent = "Figma";
-  expFigma.title = "The page, with your edits, as Figma layers — open the .zip with the StyleLift plugin for Figma (included)";
+  expFigma.title = "The page, with your edits, as Figma layers. Open the .zip with the StyleLift plugin for Figma (included)";
   expFigma.addEventListener("click", exportFigma);
   footer2.append(single, expReact, exp, expJson, expFigma);
   wrap.appendChild(footer2);
@@ -2745,7 +2745,7 @@ function renderPropertyPanel(sel: NonNullable<typeof state.sel>): HTMLElement {
     note.className = "edit-note";
     note.textContent =
       state.scope === "hover"
-        ? "Editing the :hover state — changes apply on mouse-over."
+        ? "Editing the :hover state. Changes show when the pointer is over it."
         : `Editing the ${state.scope} breakpoint (max-width ${state.scope === "tablet" ? 1024 : 640}px).`;
     box.appendChild(note);
   }
@@ -2988,7 +2988,7 @@ function renderSource(): HTMLElement {
 
   const scope = document.createElement("div");
   scope.className = "edit-group";
-  scope.innerHTML = `<h3>Get source code</h3><div class="edit-note">Captures the page exactly as rendered — lazy images loaded, scroll/appear animations settled, CSS-in-JS and shadow DOM included. Your visual edits are baked in.</div>`;
+  scope.innerHTML = `<h3>Get source code</h3><div class="edit-note">Captures the page exactly as rendered: lazy images loaded, scroll and entrance animations settled, CSS in JS and shadow DOM included. Your visual edits are baked in.</div>`;
   const sc = document.createElement("div");
   sc.className = "src-scope";
   for (const [id, label] of [["page", "This page"], ["site", "Whole site"]] as const) {
@@ -3031,7 +3031,7 @@ function renderSource(): HTMLElement {
   };
   opts.append(
     check("Load lazy content", src.deferred, "Scroll through the page first so lazy images and scroll/appear animations fire", (v) => (src.deferred = v)),
-    check("Reveal animated-in elements", src.reveal, "Un-freeze elements an appear animation left at opacity 0 (Framer, GSAP, AOS…)", (v) => (src.reveal = v)),
+    check("Reveal hidden entrances", src.reveal, "Shows elements an entrance animation left invisible at opacity 0 (Framer, GSAP, AOS…)", (v) => (src.reveal = v)),
     check("Remove cookie banners", src.cookies, "Drop consent dialogs / backdrops (CookieConsent, OneTrust, Cookiebot, Usercentrics…)", (v) => (src.cookies = v)),
     check("Replay the intro", src.intro, "Reload the page once and record its opening animation (hero text, loaders), so the copy plays it too", (v) => (src.intro = v)),
     check("Keep 3D scenes live", src.live3d, "HTML / React / Next.js projects keep the page's WebGL scenes running from the site's own code (interactive, not a picture). Needs a web server; only for sites you own or may copy.", (v) => (src.live3d = v)),
@@ -3078,7 +3078,7 @@ function renderSource(): HTMLElement {
     ex.appendChild(studioSite);
     row1.append(
       mk("Next.js site (.zip)", "primary", "Next.js App Router: one route per page, section components per page, shared public/assets/", () => exportSite("next")),
-      mk("HTML site (.zip)", "accent", "index.html + <page>/index.html + styles/ + assets/ — internal links rewritten, assets shared", () => exportSite("project")),
+      mk("HTML site (.zip)", "accent", "index.html + <page>/index.html + styles/ + assets/, with internal links rewritten and assets shared", () => exportSite("project")),
     );
     row2.append(mk("Single-file pages (.zip)", "", "One self-contained .html per page (assets embedded as data URIs)", () => exportSite("offline")));
     const row3 = document.createElement("div");
@@ -3088,10 +3088,10 @@ function renderSource(): HTMLElement {
     row3.append(siteMirror);
     const note = document.createElement("div");
     note.className = "edit-note";
-    note.textContent = "A capture window opens and visits each page (keep it visible — background tabs pause animations). Same-origin pages only.";
+    note.textContent = "A capture window opens and visits each page (keep it visible, because background tabs pause animations). Same-origin pages only.";
     ex.append(row1, row2, row3, note);
   } else {
-    const studio = mk("Edit in Studio", "primary", "Open this page in StyleLift Studio: Desktop / Tablet / Phone canvas, layers, properties — then export", openInStudio);
+    const studio = mk("Edit in Studio", "primary", "Open this page in StyleLift Studio: Desktop, Tablet and Phone canvas, layers, properties, then export", openInStudio);
     studio.style.width = "100%";
     studio.style.marginBottom = "8px";
     ex.appendChild(studio);
@@ -3101,11 +3101,11 @@ function renderSource(): HTMLElement {
       mk("HTML (.zip)", "", "index.html + styles.css + assets/ (editable in VS Code)", () => exportProject("html")),
     );
     row2.append(
-      mk("1-file HTML", "", "Single self-contained .html (assets embedded)", exportOffline),
+      mk("HTML file", "", "One .html file with everything embedded", exportOffline),
       mk("Raw HTML", "", "Captured document as-is (assets linked online)", exportRawHtml),
       mk("Elementor (.json)", "", "Elementor template: each section → container with an HTML widget. Import via Templates → Saved Templates → Import", exportElementor),
       mk(".jsx", "", "Page body → single React component", exportReact),
-      mk("Figma (.zip)", "", "The page as Figma layers — frames, editable text, pictures, vectors, Auto Layout, colour variables and text styles. Open it with the StyleLift plugin for Figma (included in the zip)", exportFigma),
+      mk("Figma (.zip)", "", "The page as Figma layers: frames, editable text, pictures, vectors, Auto Layout, colour variables and text styles. Open it with the StyleLift plugin for Figma (included in the zip)", exportFigma),
     );
     const row3 = document.createElement("div");
     row3.className = "editor-footer";

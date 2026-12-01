@@ -240,7 +240,8 @@ html { scrollbar-width: thin; }`;
 // Animations off = every animation finished at once: the page as it looks once loaded. (Removing them
 // would leave anything a site fades in with fill-mode forwards invisible, and a preloader that fades
 // out on top.) Studio's own motion rules are more specific, so they still play.
-const NO_ANIM_CSS = `*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }`;
+// a layer being replayed from its Play button ([data-slm-playing]) is let through, so a recorded entrance can be seen
+const NO_ANIM_CSS = `*:not([data-slm-playing]), *:not([data-slm-playing])::before, *:not([data-slm-playing])::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }`;
 
 function frameDoc(sc: Scope): Document | null {
   return S.frames.get(sc)?.contentDocument || null;
@@ -477,7 +478,7 @@ function fitHeight(sc: Scope): void {
   if (!extra) return toast("The whole page already shows on this artboard.");
   const { h } = sizeOf(sc);
   setArtboardSize(sc, h + extra);
-  toast(`${SCOPES.find((x) => x.id === sc)!.label}: screen height ${clampTo(h + extra, HEIGHT_RANGE)} px — the whole page shows now.`);
+  toast(`${SCOPES.find((x) => x.id === sc)!.label}: screen height ${clampTo(h + extra, HEIGHT_RANGE)} px, so the whole page shows now.`);
 }
 /** The artboard's size readout, its fold line and the "scrolls inside a box" hint. */
 function updateArtboardChrome(sc: Scope): void {
@@ -496,7 +497,7 @@ function updateArtboardChrome(sc: Scope): void {
   ab.classList.toggle("narrow", room < 170);
   const more = `+${extra.toLocaleString("en-US")} px`;
   if (room < 110) inner.innerHTML = icon("size", 13); // too narrow for words: the icon, and its tooltip
-  else inner.textContent = room >= 380 ? `This page scrolls inside a box — show all of it (${more})` : room >= 190 ? `Show whole page (${more})` : "Show all";
+  else inner.textContent = room >= 380 ? `This page scrolls inside a box. Show all of it (${more})` : room >= 190 ? `Show whole page (${more})` : "Show all";
   inner.setAttribute("aria-label", `Show all of the page (${more})`);
   inner.dataset.tip = `This page scrolls inside a box: show all of it (${more} of screen height)`;
 }
@@ -1460,10 +1461,10 @@ function wireLayerDrag(r: HTMLElement, id: string, el: Element): void {
 // ── properties ────────────────────────────────────────────────────────────────
 function scopeNote(): string {
   return S.scope === "base"
-    ? `Editing <b>Desktop</b> — applies to every size unless Tablet or Phone override it.`
+    ? `Editing <b>Desktop</b>: applies to every size unless Tablet or Phone override it.`
     : S.scope === "tablet"
-      ? `Editing <b>Tablet</b> — overrides Desktop below 1200 px.`
-      : `Editing <b>Phone</b> — overrides Tablet and Desktop below 810 px.`;
+      ? `Editing <b>Tablet</b>: overrides Desktop below 1200 px.`
+      : `Editing <b>Phone</b>: overrides Tablet and Desktop below 810 px.`;
 }
 function setStyle(prop: string, value: string, record = true): void {
   if (!S.sel) return;
@@ -1475,7 +1476,7 @@ function renderProps(): void {
   if (panelTab === "inspect") return renderInspect();
   if (isMulti() && S.doc) return renderMultiProps();
   if (!S.sel || !S.doc) {
-    propsEl.innerHTML = `${S.doc ? `<div class="sec ab-sec"></div>` : ""}<div class="empty-props"><span class="empty-ico">${icon("cursor", 22)}</span><strong>Select a layer</strong><span>Click anything on a canvas or in the Layers panel. Double-click text to edit it in place.</span>
+    propsEl.innerHTML = `${S.doc ? `<div class="sec ab-sec"></div>` : ""}<div class="empty-props"><span class="empty-ico">${icon("cursor", 22)}</span><strong>Select a layer</strong><span>Click anything on a canvas or in the Layers panel. Double click text to edit it in place.</span>
 <dl class="keys"><dt><kbd>⌘Z</kbd></dt><dd>Undo</dd><dt><kbd>⇧⌘Z</kbd></dt><dd>Redo</dd><dt><kbd>⌘D</kbd></dt><dd>Duplicate</dd><dt><kbd>⌫</kbd></dt><dd>Delete</dd><dt><kbd>Esc</kbd></dt><dd>Select parent</dd><dt><kbd>⌘ scroll</kbd></dt><dd>Zoom</dd></dl><button class="mini" data-keys>All shortcuts <kbd>?</kbd></button></div>`;
     propsEl.querySelector("[data-keys]")?.addEventListener("click", showShortcuts);
     const ab = propsEl.querySelector(".ab-sec");
@@ -1614,7 +1615,20 @@ function playMotion(id: string): void {
     if (!el || !win) return;
     const cs = win.getComputedStyle(el);
     const on = cs.getPropertyValue(MOTION_KEYS.on).trim();
-    if (!on || on === "none") return;
+    if (!on || on === "none") {
+      // no Studio motion: replay the one recorded from the original site (an entrance or a loop), if it has one
+      if (!el.hasAttribute("data-sl-in") && !el.hasAttribute("data-sl-loop")) return;
+      el.setAttribute("data-slm-playing", "");
+      el.style.setProperty("animation-name", "none", "important");
+      void el.offsetWidth;
+      el.style.removeProperty("animation-name");
+      const s = win.getComputedStyle(el);
+      const secs = (v: string) => Math.max(0, ...v.split(",").map((x) => parseFloat(x) || 0));
+      const ms = el.hasAttribute("data-sl-loop") ? 4000 : (secs(s.animationDuration) + secs(s.animationDelay)) * 1000;
+      clearTimeout(Number(el.dataset.slmPlayT || 0));
+      el.dataset.slmPlayT = String(setTimeout(() => { el.removeAttribute("data-slm-playing"); el.removeAttribute("data-slm-play-t"); }, ms + 250));
+      return;
+    }
     if (on === "hover") {
       el.setAttribute("data-slm-hover", "");
       setTimeout(() => el.removeAttribute("data-slm-hover"), 1200);
@@ -1723,7 +1737,7 @@ function sceneBlock(el: Element): HTMLElement | null {
   head.querySelector("span")!.textContent = "Live 3D scene from the original site";
   const p = document.createElement("p");
   p.className = "sec-hint";
-  p.textContent = "The site's own code runs it — interactive, following the scroll and the pointer — in Preview and in the HTML / React / Next.js exports (served from a web server). This picture stands in for it here, in the single-file and Elementor exports, and wherever scripts can't run. Move or resize it like any layer.";
+  p.textContent = "The site's own code runs it, interactive and following the scroll and the pointer, in Preview and in the HTML / React / Next.js exports (served from a web server). This picture stands in for it here, in the single-file and Elementor exports, and wherever scripts can't run. Move or resize it like any layer.";
   const btns = document.createElement("div");
   btns.className = "btn-row";
   btns.append(
@@ -1862,7 +1876,7 @@ function modelBlock(el: Element): HTMLElement | null {
   head.querySelector("span")!.textContent = `Your 3D model: ${el.getAttribute("data-sl-model") || "model"}`;
   const p = document.createElement("p");
   p.className = "sec-hint";
-  p.textContent = "Shown turnable in Preview and in every export (Google's model-viewer, loaded from a CDN). Here on the canvas its poster — the scene's picture — stands in.";
+  p.textContent = "Shown turnable in Preview and in every export (Google's model-viewer, loaded from a CDN). Here on the canvas its poster, a picture of the scene, stands in.";
   const toggles = document.createElement("div");
   toggles.className = "btn-row";
   const flag = (attr: string, on: string, off: string) =>
@@ -1878,7 +1892,7 @@ function modelBlock(el: Element): HTMLElement | null {
   live.append(miniBtn(liveModels.has(id) ? "Stop playing on the canvas" : "Play live on the canvas", () => { if (liveModels.has(id)) liveModels.delete(id); else liveModels.add(id); syncLiveModels(); renderProps(); }, false, "sparkles"));
   const liveHint = document.createElement("p");
   liveHint.className = "sec-hint";
-  liveHint.textContent = liveModels.has(id) ? "Running over the canvas — clicks still select and edit what's underneath. Hold Alt (⌥) to turn it with the mouse." : "Shows the model running right here, over its picture, while you edit around it (nothing in the page changes).";
+  liveHint.textContent = liveModels.has(id) ? "Running over the canvas. Clicks still select and edit what's underneath. Hold Alt (⌥) to turn it with the mouse." : "Shows the model running right here, over its picture, while you edit around it (nothing in the page changes).";
   box.append(head, p, toggles, btns, live, liveHint);
   return box;
 }
@@ -1956,8 +1970,8 @@ function replaceWithModel(): void {
   input.onchange = () => {
     const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 60_000_000) return toast("That model is over 60 MB — too big for a web page. Export a lighter version (.glb, compressed textures).", true);
-    if (/\.gltf$/i.test(file.name)) toast("A .gltf that points at separate .bin / texture files can't come along — a single .glb (everything inside) is best.");
+    if (file.size > 60_000_000) return toast("That model is over 60 MB, too big for a web page. Export a lighter version (.glb, compressed textures).", true);
+    if (/\.gltf$/i.test(file.name)) toast("A .gltf that points at separate .bin / texture files can't come along. A single .glb (everything inside) is best.");
     const fr = new FileReader();
     fr.onload = () => {
       const data = String(fr.result).replace(/^data:[^;,]*/, /\.gltf$/i.test(file.name) ? "data:model/gltf+json" : "data:model/gltf-binary");
@@ -2013,7 +2027,7 @@ function replaceWithModel(): void {
       commit(true);
       renderProps();
       renderLayers();
-      toast(`${file.name} is in — turnable in Preview and in every export.`);
+      toast(`${file.name} is in. It turns in Preview and in every export.`);
     };
     fr.readAsDataURL(file);
   };
@@ -2319,7 +2333,7 @@ function artboardSection(): HTMLElement {
   const wv = document.createElement("span");
   wv.className = "ro";
   wv.textContent = `${w} px`;
-  width.dataset.tip = `${label} is always ${w} px wide — the other sizes have their own artboards`;
+  width.dataset.tip = `${label} is always ${w} px wide. The other sizes have their own artboards`;
   width.appendChild(wv);
   sec.append(width, num("Height", h, HEIGHT_RANGE, "The screen height (what 100vh means here). Longer pages still show in full.", (v) => setArtboardSize(sc, v)));
   const acts = document.createElement("div");
@@ -2361,7 +2375,7 @@ function boxModelField(cs: CSSStyleDeclaration): HTMLElement {
     i.className = `bm-in bm-${side.toLowerCase()}` + (S.edits[S.sel!]?.[S.scope]?.[prop] !== undefined ? " edited" : "");
     i.value = unitless(effectiveEdit(S.edits, S.sel!, S.scope, prop) || "");
     i.placeholder = unitless(computedOf(cs, prop)) || "0";
-    i.dataset.tip = `${kind[0].toUpperCase() + kind.slice(1)} ${side.toLowerCase()} — ↑ ↓ to nudge (⇧ ×10)`;
+    i.dataset.tip = `${kind[0].toUpperCase() + kind.slice(1)} ${side.toLowerCase()}: ↑ ↓ to nudge (⇧ ×10)`;
     i.setAttribute("aria-label", `${kind} ${side.toLowerCase()}`);
     i.addEventListener("change", () => setStyle(prop, withPx(i.value)));
     i.addEventListener("keydown", (e) => {
@@ -2425,7 +2439,7 @@ function tile(ic: IconName, label: string, tip: string, fn: () => void, key = ""
 // choices that read better as pictures than as words in a dropdown
 const SEGMENTS: Record<string, [string, IconName, string][]> = {
   textAlign: [["left", "alignLeft", "Align left"], ["center", "alignCenter", "Align center"], ["right", "alignRight", "Align right"], ["justify", "alignJustify", "Justify"]],
-  flexDirection: [["row", "arrowRight", "Row — left to right"], ["column", "arrowDown", "Column — top to bottom"], ["row-reverse", "arrowLeft", "Row, reversed"], ["column-reverse", "arrowUp", "Column, reversed"]],
+  flexDirection: [["row", "arrowRight", "Row, left to right"], ["column", "arrowDown", "Column, top to bottom"], ["row-reverse", "arrowLeft", "Row, reversed"], ["column-reverse", "arrowUp", "Column, reversed"]],
 };
 function segField(label: string, prop: string, segs: [string, IconName, string][], cs: CSSStyleDeclaration): HTMLElement {
   const { row } = fieldShell(label, prop);
@@ -2464,7 +2478,7 @@ function fieldShell(label: string, prop: string | null): { row: HTMLDivElement }
   row.className = "field" + (prop && S.sel && S.edits[S.sel]?.[S.scope]?.[prop] !== undefined ? " edited" : "");
   const l = document.createElement("label");
   l.textContent = label;
-  l.title = prop ? `${label} — ${S.scope === "base" ? "Desktop" : S.scope} value` : label;
+  l.title = prop ? `${label}: ${S.scope === "base" ? "Desktop" : S.scope} value` : label;
   row.appendChild(l);
   return { row };
 }
@@ -2530,7 +2544,7 @@ function selectField(label: string, prop: string, options: string[], cs: CSSStyl
   const s = document.createElement("select");
   const cur = effectiveEdit(S.edits, S.sel!, S.scope, prop);
   const computed = computedOf(cs, prop);
-  s.innerHTML = `<option value="">${computed ? computed + " (current)" : "—"}</option>` + options.map((o) => `<option${o === cur ? " selected" : ""}>${o}</option>`).join("");
+  s.innerHTML = `<option value="">${computed ? computed + " (current)" : "Default"}</option>` + options.map((o) => `<option${o === cur ? " selected" : ""}>${o}</option>`).join("");
   s.addEventListener("change", () => setStyle(prop, s.value));
   row.appendChild(s);
   return row;
@@ -2565,7 +2579,7 @@ function colorField(label: string, prop: string, cs: CSSStyleDeclaration): HTMLE
       const b = document.createElement("button");
       b.type = "button";
       b.style.background = c;
-      b.dataset.tip = `${c} — used on this page`;
+      b.dataset.tip = `${c}, used on this page`;
       b.setAttribute("aria-label", `Use ${c}`);
       b.addEventListener("click", () => {
         txt.value = c;
@@ -2794,7 +2808,7 @@ async function exportAs(kind: string): Promise<void> {
       return "site";
     }
   })();
-  toast("Building your export — downloading assets…");
+  toast("Building your export: downloading assets…");
   try {
     if (kind === "single") {
       const out = await inlineForOffline(html, url, { fetchText, fetchData: makeDataFetcher() });
@@ -2811,7 +2825,7 @@ async function exportAs(kind: string): Promise<void> {
       for (const e of b.entries) zip[e.name] = e.data;
       const tag = size.id === "base" ? "" : `.${size.id}`;
       downloadZip(zip, `${host}${tag}.figma.zip`);
-      toast(`Exported for Figma: ${b.snap.stats.nodes} layers at ${size.label} size${b.picturesMissing ? ` (${b.picturesMissing} picture(s) couldn't be packed)` : ""}. Open it with the StyleLift plugin — README.txt inside says how.`);
+      toast(`Exported for Figma: ${b.snap.stats.nodes} layers at ${size.label} size${b.picturesMissing ? ` (${b.picturesMissing} picture(s) couldn't be packed)` : ""}. Open it with the StyleLift plugin. README.txt inside says how.`);
       return;
     } else {
       const r = { fetchText, fetchBytes: makeByteFetcher() };
@@ -2836,7 +2850,7 @@ async function exportSite(kind: "site-html" | "site-next"): Promise<void> {
   const p = S.project;
   if (!p?.pageList || !S.doc) return;
   await saveNow();
-  toast(`Building the whole site (${p.pageList.length} pages) — downloading assets…`);
+  toast(`Building the whole site (${p.pageList.length} pages): downloading assets…`);
   try {
     const pages = [];
     for (let i = 0; i < p.pageList.length; i++) {
@@ -2887,7 +2901,7 @@ function toggleLock(id: string): void {
   renderLayers();
   refreshOverlays(); // a locked layer loses its resize handles at once
   if (id === S.sel) renderProps();
-  toast(was ? "Unlocked — it can be clicked on the canvas again." : "Locked — clicks on the canvas go to what's around it. Unlock it from the Layers panel.");
+  toast(was ? "Unlocked. It can be clicked on the canvas again." : "Locked. Clicks on the canvas go to what's around it. Unlock it from the Layers panel.");
 }
 /** The layer in clean HTML: no editor attributes, ids kept only where a style edit needs them. */
 function cleanHtml(el: Element, keepEdited = false): string {
@@ -3035,7 +3049,7 @@ function copyAs(id: string, kind: "html" | "css" | "jsx"): void {
       if (p === "opacity" && v === "1") continue;
       lines.push(`  ${p}: ${v};`);
     }
-    out = `/* ${layerName(el)} — as it looks on ${scopeLabel()} */\n.${(layerName(el).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "layer")} {\n${lines.join("\n")}\n}`;
+    out = `/* ${layerName(el)}, as it looks on ${scopeLabel()} */\n.${(layerName(el).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "layer")} {\n${lines.join("\n")}\n}`;
   }
   navigator.clipboard
     .writeText(out)
@@ -3473,16 +3487,16 @@ function openLayerMenu(x: number, y: number, id: string, under: string[] = []): 
 type Tool = "move" | "hand" | "frame" | "rect" | "ellipse" | "line" | "arrow" | "pen" | "pencil" | "text" | "image";
 const TOOL_INFO: Record<Tool, { label: string; icon: IconName; key: string }> = {
   move: { label: "Move", icon: "cursor", key: "V" },
-  hand: { label: "Hand — drag to pan (or hold Space)", icon: "hand", key: "H" },
+  hand: { label: "Hand: drag to pan (or hold Space)", icon: "hand", key: "H" },
   frame: { label: "Frame", icon: "frame", key: "F" },
   rect: { label: "Rectangle", icon: "box", key: "R" },
   ellipse: { label: "Ellipse", icon: "ellipse", key: "O" },
   line: { label: "Line", icon: "line", key: "L" },
   arrow: { label: "Arrow", icon: "arrowDiag", key: "⇧L" },
-  pen: { label: "Pen — click points, double-click or Enter to finish", icon: "pen", key: "P" },
-  pencil: { label: "Pencil — draw freehand", icon: "pencil", key: "⇧P" },
-  text: { label: "Text — click to type, drag for a fixed width", icon: "type", key: "T" },
-  image: { label: "Image — drag a box, then pick a file", icon: "image", key: "I" },
+  pen: { label: "Pen: click points, double click or Enter to finish", icon: "pen", key: "P" },
+  pencil: { label: "Pencil: draw freehand", icon: "pencil", key: "⇧P" },
+  text: { label: "Text: click to type, drag for a fixed width", icon: "type", key: "T" },
+  image: { label: "Image: drag a box, then pick a file", icon: "image", key: "I" },
 };
 let tool: Tool = "move";
 let spaceFrom: Tool | null = null; // the tool to return to when Space (pan) is released
@@ -3526,7 +3540,7 @@ function renderToolbar(): void {
     more.setAttribute("aria-label", "More tools");
     more.addEventListener("click", () => {
       const r = more.getBoundingClientRect();
-      openMenu(r.left - 10, r.top - 8, choices.map((c): MenuEntry => ({ label: TOOL_INFO[c].label.split(" — ")[0], icon: TOOL_INFO[c].icon, key: TOOL_INFO[c].key, run: () => setTool(c) })), undefined, true);
+      openMenu(r.left - 10, r.top - 8, choices.map((c): MenuEntry => ({ label: TOOL_INFO[c].label.split(": ")[0], icon: TOOL_INFO[c].icon, key: TOOL_INFO[c].key, run: () => setTool(c) })), undefined, true);
     });
     g.append(main, more);
     return g;
@@ -3804,7 +3818,7 @@ function placeImage(d: Document, sc: Scope, x: number, y: number, src: string, w
   const height = Math.round((width / Math.max(1, w)) * h);
   const dr: Draw = { tool: "image", d, sc, x0: x, y0: y, x, y, shift: false, pts: [] };
   createDrawn(dr, { left: Math.max(0, x - width / 2), top: Math.max(0, y - height / 2), width, height }, `<img data-name="Image" alt="" src="${src.replace(/"/g, "&quot;")}">`, { objectFit: "cover" });
-  toast("Image added — drag it into place, or resize it from its corners.");
+  toast("Image added. Drag it into place, or resize it from its corners.");
 }
 /** Where a pasted image goes: on the selected layer, else the middle of the active artboard's visible part. */
 function pastePoint(): { d: Document; sc: Scope; x: number; y: number } | null {
@@ -3842,7 +3856,7 @@ interface Widget {
 }
 const WIDGETS: Widget[] = [
   { label: "Heading", icon: "heading", html: `<h2 data-name="Heading">Your heading</h2>`, style: { margin: "0 0 12px" } },
-  { label: "Paragraph", icon: "paragraph", html: `<p data-name="Paragraph">Write something here. Double-click to edit this text.</p>`, style: { margin: "0 0 12px" } },
+  { label: "Paragraph", icon: "paragraph", html: `<p data-name="Paragraph">Write something here. Double click to edit this text.</p>`, style: { margin: "0 0 12px" } },
   { label: "Button", icon: "button", html: `<a data-name="Button" href="#">Get started</a>`, style: { display: "inline-block", padding: "12px 22px", backgroundColor: "#111111", color: "#ffffff", borderRadius: "999px", textDecoration: "none", fontWeight: "600" } },
   { label: "Link", icon: "link", html: `<a data-name="Link" href="#">Learn more</a>`, style: { textDecoration: "underline" } },
   { label: "Image", icon: "image", html: () => new Promise((res) => pickImage((src) => res(`<img data-name="Image" alt="" src="${src.replace(/"/g, "&quot;")}">`))), style: { display: "block", maxWidth: "100%", height: "auto" } },
@@ -3858,7 +3872,7 @@ const WIDGETS: Widget[] = [
   { label: "Divider", icon: "divider", html: `<hr data-name="Divider">`, style: { border: "0", borderTop: "1px solid #e5e5e5", margin: "24px 0" } },
   { label: "Spacer", icon: "spacer", html: `<div data-name="Spacer"></div>`, style: { height: "48px" } },
   { label: "Embed HTML", icon: "code", html: async () => {
-    const code = await ask("Embed your own HTML", "Paste HTML — a form, a map, a widget. It runs in the exported site.", true);
+    const code = await ask("Embed your own HTML", "Paste HTML: a form, a map, a widget. It runs in the exported site.", true);
     return code ? `<div data-name="Embed">${code}</div>` : null;
   } },
 ];
@@ -3893,7 +3907,7 @@ async function insertWidget(w: Widget): Promise<void> {
   commit(true);
   select(nid);
   renderLayers();
-  toast(`${w.label} added${target ? " after the selection" : " at the end of the page"} — double-click text to edit it.`);
+  toast(`${w.label} added${target ? " after the selection" : " at the end of the page"}. Double click text to edit it.`);
 }
 /** A small dialog asking for one value (a link, a piece of code). */
 function ask(title: string, hint: string, multiline = false): Promise<string | null> {
@@ -4191,7 +4205,7 @@ function codeBlock(title: string, lang: "html" | "css" | "jsx", code: string, no
 }
 function renderInspect(): void {
   if (!S.sel || !S.doc) {
-    propsEl.innerHTML = `<div class="empty-props"><span class="empty-ico">${icon("code", 22)}</span><strong>Inspect a layer</strong><span>Select anything to see its HTML and CSS — exactly what the exports will contain for it, your changes included.</span></div>`;
+    propsEl.innerHTML = `<div class="empty-props"><span class="empty-ico">${icon("code", 22)}</span><strong>Inspect a layer</strong><span>Select anything to see its HTML and CSS, exactly what the exports will contain for it, your changes included.</span></div>`;
     return;
   }
   const el = byId(S.doc, S.sel);
@@ -4208,16 +4222,16 @@ function renderInspect(): void {
   const changes = editsToCss(edits);
   wrap.appendChild(
     changes
-      ? codeBlock("Your changes (CSS)", "css", changes, "Added to the exported stylesheet as written — Tablet and Phone changes inside their media queries.")
+      ? codeBlock("Your changes (CSS)", "css", changes, "Added to the exported stylesheet as written, with Tablet and Phone changes inside their media queries.")
       : (() => {
           const s = document.createElement("div");
           s.className = "sec";
-          s.innerHTML = `<h4>${icon("braces", 14)}<span>Your changes (CSS)</span></h4><div class="hint">None yet — this layer exports exactly as it was captured.</div>`;
+          s.innerHTML = `<h4>${icon("braces", 14)}<span>Your changes (CSS)</span></h4><div class="hint">None yet. This layer exports exactly as it was captured.</div>`;
           return s;
         })(),
   );
   wrap.appendChild(codeBlock("HTML", "html", prettyHtml(cleanHtml(el, true)), "The element as exported (ids kept only where a change needs them)."));
-  wrap.appendChild(codeBlock(`How it looks on ${scopeLabel()} (CSS)`, "css", computedCss(S.sel), "Measured from the artboard — handy to reuse elsewhere."));
+  wrap.appendChild(codeBlock(`How it looks on ${scopeLabel()} (CSS)`, "css", computedCss(S.sel), "Measured from the artboard, handy to reuse elsewhere."));
   let jsx = "";
   try {
     jsx = htmlToJsx(cleanHtml(el), "Layer");
@@ -4298,7 +4312,7 @@ async function showHome(): Promise<void> {
   homeEl.hidden = false;
   stage.hidden = true;
   const list = await listProjects();
-  homeEl.innerHTML = `<h1>${icon("grid", 20)}Your captures</h1><p>${list.length ? "Open a project to edit it in the canvas." : 'Nothing here yet. Open any website, then choose <b>Edit in Studio</b> in the StyleLift panel — or open a design from Figma.'}</p><div class="home-actions"></div><div class="cards"></div>`;
+  homeEl.innerHTML = `<h1>${icon("grid", 20)}Your captures</h1><p>${list.length ? "Open a project to edit it in the canvas." : 'Nothing here yet. Open any website, then choose <b>Edit in Studio</b> in the StyleLift panel, or open a design from Figma.'}</p><div class="home-actions"></div><div class="cards"></div>`;
   // a design from Figma (saved by the StyleLift plugin's "Figma → StyleLift"): a project like any capture
   {
     const input = document.createElement("input");
@@ -4315,7 +4329,7 @@ async function showHome(): Promise<void> {
         const id = newProjectId();
         const now = Date.now();
         if (d.pages.length === 1) await saveProject({ id, url: d.url, title: d.title, html: d.pages[0].html, edits: {}, createdAt: now, updatedAt: now });
-        else await createSiteProject({ id, url: d.url, title: `${d.title} — ${d.pages.length} pages`, createdAt: now, updatedAt: now }, d.pages.map((p) => ({ url: p.url, path: p.path, title: p.title, html: p.html })));
+        else await createSiteProject({ id, url: d.url, title: `${d.title} · ${d.pages.length} pages`, createdAt: now, updatedAt: now }, d.pages.map((p) => ({ url: p.url, path: p.path, title: p.title, html: p.html })));
         location.search = `?id=${encodeURIComponent(id)}`;
       } catch (e) {
         toast(e instanceof Error ? e.message : String(e), true);
@@ -4434,7 +4448,7 @@ async function boot(): Promise<void> {
         try {
           await startPreview({ "index.html": addIslandTag(html), ...scenes }, proj.url, "/", () => {});
         } catch (e) {
-          toast("The 3D preview couldn't start (" + (e instanceof Error ? e.message : String(e)) + ") — showing the pictures instead.", true);
+          toast("The 3D preview couldn't start (" + (e instanceof Error ? e.message : String(e)) + "), so it shows the pictures instead.", true);
           openSandboxPreview(html);
         }
       });
@@ -4445,7 +4459,7 @@ async function boot(): Promise<void> {
   function openSandboxPreview(html: string): void {
     const w = window.open(chrome.runtime.getURL("sl-preview.html"), "_blank");
     if (!w) {
-      toast("The preview couldn't open a new tab — allow pop-ups for StyleLift and try again.", true);
+      toast("The preview couldn't open a new tab. Allow pop ups for StyleLift and try again.", true);
       return;
     }
     // its fonts come embedded: a private origin can't load a font from the site's domain unless that
@@ -4627,7 +4641,7 @@ async function boot(): Promise<void> {
     return showHome();
   }
   S.project = p;
-  document.title = `${p.title || p.url} — StyleLift Studio`;
+  document.title = `${p.title || p.url} · StyleLift Studio`;
   $<HTMLSpanElement>("#project-title").textContent = p.title || p.url;
   let html = p.html, edits = p.edits || {};
   if (isSite()) {

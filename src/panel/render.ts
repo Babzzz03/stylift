@@ -60,7 +60,7 @@ function defaultColorName(c: ColorToken): string {
 
 function defaultColorRole(c: ColorToken, isTop: boolean): string {
   const label = ROLE_LABELS[dominantProp(c)] || "Accent";
-  return isTop ? `${label} · most-used` : label;
+  return isTop ? `${label} · most used` : label;
 }
 
 // ── name resolution that prefers enrichment, then heuristics ───────────────────
@@ -228,7 +228,7 @@ export function renderDesignMd(
 ): string {
   const md: string[] = [];
   const title = tokens.meta.title || tokens.meta.url || "Design Reference";
-  md.push(`# ${title} — Design Reference`, "");
+  md.push(`# ${title}: Design Reference`, "");
   const theme = enrichment?.theme || "A design system extracted directly from the rendered page.";
   md.push(`> ${theme}`, "");
   md.push(`*Source: ${tokens.meta.url}*  `);
@@ -253,10 +253,10 @@ export function renderDesignMd(
     md.push("## Typography", "");
     for (const f of fams) {
       md.push(`### ${f.family}`, "");
-      md.push(`- **Weights:** ${f.weights.join(", ") || "—"}`);
-      md.push(`- **Sizes:** ${f.sizes.join(", ") || "—"}`);
+      md.push(`- **Weights:** ${f.weights.join(", ") || "none"}`);
+      md.push(`- **Sizes:** ${f.sizes.join(", ") || "none"}`);
       const step = tokens.typography.scale.find((s) => s.family === f.family);
-      md.push(`- **Line height:** ${step?.lineHeight || "—"}`);
+      md.push(`- **Line height:** ${step?.lineHeight || "normal"}`);
       md.push(`- **Letter spacing:** ${step?.letterSpacing || "0"}`);
       md.push(`- **Role:** ${fontRole(f, enrichment)}`);
       if (enrichment) {
@@ -279,7 +279,7 @@ export function renderDesignMd(
   if (tokens.shadows.length) {
     md.push("## Shadows", "");
     for (const s of density === "compact" ? tokens.shadows.slice(0, 6) : tokens.shadows) {
-      md.push(`- \`${s.value}\` — blur ${s.blur}px, spread ${s.spread}px, opacity ${s.opacity}`);
+      md.push(`- \`${s.value}\`: blur ${s.blur}px, spread ${s.spread}px, opacity ${s.opacity}`);
     }
     md.push("");
   }
@@ -303,7 +303,7 @@ export function renderDesignMd(
 
 function defaultDos(tokens: DesignTokens, colors: ResolvedColor[]): string[] {
   const out: string[] = [];
-  if (colors[0]) out.push(`Use ${colors[0].name} (\`${colors[0].value}\`) for primary surfaces — it is the most-used color on the page.`);
+  if (colors[0]) out.push(`Use ${colors[0].name} (\`${colors[0].value}\`) for primary surfaces. It is the most used color on the page.`);
   if (tokens.typography.families[0]) {
     out.push(`Set body text in ${tokens.typography.families[0].family}.`);
   }
@@ -318,7 +318,7 @@ function defaultDonts(_tokens: DesignTokens, colors: ResolvedColor[]): string[] 
     const tok = c.role.toLowerCase();
     return tok.includes("icon") || tok.includes("fill");
   });
-  if (fillOnly) out.push(`Don't use ${fillOnly.name} for interactive UI — it appears only as decorative fill.`);
+  if (fillOnly) out.push(`Don't use ${fillOnly.name} for interactive UI. It appears only as decorative fill.`);
   out.push("Don't introduce off-scale colors, type sizes, or radii not present above.");
   out.push("Don't rename or restyle tokens whose values were measured from the page.");
   return out;

@@ -46,7 +46,12 @@ h2 {
   color: var(--accent);
 }
 .mark {
-  color: var(--accent);
+  display: inline-grid;
+  vertical-align: -6px;
+  margin-right: 4px;
+}
+.mark svg {
+  display: block;
 }
 .lede {
   color: var(--dim);

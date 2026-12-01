@@ -34,7 +34,7 @@ export async function importFigmaDesign(file: File): Promise<ImportedDesign> {
   const json = files.get("design.json");
   if (!json) {
     if (files.has("figma.json")) throw new Error("This is a page exported FOR Figma (open it with the StyleLift plugin in Figma). A design from Figma is saved by the plugin's “Figma → StyleLift” tab.");
-    throw new Error("No design.json in this .zip — save it from Figma with the StyleLift plugin (Figma → StyleLift).");
+    throw new Error("No design.json in this .zip. Save it from Figma with the StyleLift plugin (Figma → StyleLift).");
   }
   const design = JSON.parse(new TextDecoder().decode(json)) as { v: number; kind: string; file: string; pages: FigmaSnapshot[] };
   if (design.kind !== "figma-design" || !Array.isArray(design.pages)) throw new Error("This .zip isn't a StyleLift design.");

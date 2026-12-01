@@ -12,7 +12,7 @@
 //   eval {t, expr}                        evaluate in a tab (t: "site" | "panel" | "studio" | a target id)
 //   size {t, w, h, dpr}                   the tab's viewport
 //   shot {t, out, clip?, q?}              a screenshot (PNG, or JPEG when out ends in .jpg)
-//   activate {t} · mouse {t, type, x, y, button?, clicks?, deltaY?} · type {t, text} · key {t, key}
+//   activate {t} · mouse {t, type, x, y, button?, clicks?, deltaY?, modifiers?} · type {t, text} · key {t, key}
 //   record {t, out, start: true} … record {t, stop: true}    a screencast of the tab → MP4 (30 fps, H.264)
 //   quit
 import { spawn, execFileSync } from "node:child_process";
@@ -132,12 +132,12 @@ async function order(o) {
     }
     case "mouse": {
       const { c } = await target(o.t);
-      const base = { x: o.x, y: o.y, button: o.button || "none", clickCount: o.clicks || 0 };
+      const base = { x: o.x, y: o.y, button: o.button || "none", clickCount: o.clicks || 0, modifiers: o.modifiers || 0 }; // modifiers: 1 Alt, 2 Ctrl, 4 ⌘, 8 Shift
       if (o.type === "click") {
         await c.send("Input.dispatchMouseEvent", { ...base, type: "mouseMoved" });
         await c.send("Input.dispatchMouseEvent", { ...base, type: "mousePressed", button: "left", clickCount: o.clicks || 1 });
         await c.send("Input.dispatchMouseEvent", { ...base, type: "mouseReleased", button: "left", clickCount: o.clicks || 1 });
-      } else if (o.type === "wheel") await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: o.x, y: o.y, deltaX: o.deltaX || 0, deltaY: o.deltaY || 0 });
+      } else if (o.type === "wheel") await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: o.x, y: o.y, deltaX: o.deltaX || 0, deltaY: o.deltaY || 0, modifiers: o.modifiers || 0 }); // Ctrl + wheel = a pinch zoom
       else await c.send("Input.dispatchMouseEvent", { ...base, type: o.type || "mouseMoved" });
       return true;
     }

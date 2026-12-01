@@ -21,7 +21,7 @@ async function open(file: File): Promise<void> {
     say(`Reading ${file.name}…`, "busy");
     const files = await unzip(new Uint8Array(await file.arrayBuffer()));
     const json = files.get("figma.json") || Array.from(files.entries()).find(([k]) => k.endsWith("/figma.json"))?.[1];
-    if (!json) throw new Error("No figma.json in this .zip — export the page with StyleLift → Figma.");
+    if (!json) throw new Error("No figma.json in this .zip. Export the page with StyleLift → Figma.");
     const snap = JSON.parse(new TextDecoder().decode(json)) as FigmaSnapshot;
     if (snap.v !== 1 || !snap.root) throw new Error("This bundle is from a newer StyleLift: update the plugin.");
     const prefix = json === files.get("figma.json") ? "" : Array.from(files.keys()).find((k) => k.endsWith("/figma.json"))!.slice(0, -"figma.json".length);

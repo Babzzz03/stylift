@@ -65,7 +65,7 @@ export const PAGE_FORMATS = {
   nextjs: { label: "Next.js (.zip)", done: /^Exported/i },
   elementor: { label: "Elementor (.json)", done: /Exported an Elementor template/i },
   figma: { label: "Figma (.zip)", done: /Exported for Figma/i },
-  "single-file": { label: "1-file HTML", done: /Exported a self-contained single-file page/i },
+  "single-file": { label: "HTML file", done: /Exported a self-contained single-file page/i },
   "live-mirror": { label: "Live mirror (.zip)", done: /Live mirror downloaded|^Exported/i },
 };
 export const SITE_FORMATS = {

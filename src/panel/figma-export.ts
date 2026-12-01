@@ -24,7 +24,7 @@ export async function buildFigmaBundle(
   fetchBytes: (url: string) => Promise<Uint8Array | null>,
   say: Say,
 ): Promise<FigmaBundle> {
-  say("Opening the copy to measure it for Figma (a tab opens for a moment — keep it in front)…");
+  say("Opening the copy to measure it for Figma (a tab opens for a moment, keep it in front)…");
   const session = await startPreview(files, sourceUrl, "index.html", () => {}, {
     media: [{ name: "prefers-reduced-motion", value: "reduce" }],
     viewport,
@@ -169,7 +169,7 @@ async function pluginFiles(): Promise<ZipEntry[]> {
 function readme(snap: FigmaSnapshot): string {
   const fonts = Array.from(new Set(snap.fonts.map((f) => f.family))).filter((f) => !/^(serif|sans-serif|monospace|system-ui|cursive|fantasy|ui-.*)$/.test(f));
   return [
-    `${snap.title || snap.url} — for Figma, exported by StyleLift`,
+    `${snap.title || snap.url}: for Figma, exported by StyleLift`,
     "",
     "Open it in Figma:",
     "  1. The first time only: unzip this file, then in the Figma desktop app choose",
@@ -180,7 +180,7 @@ function readme(snap: FigmaSnapshot): string {
     "     variables and the type as text styles.",
     "",
     `The page: ${snap.width} × ${snap.height} px, ${snap.stats.nodes} layers (${snap.stats.texts} texts, ${snap.stats.images} pictures, ${snap.stats.svgs} vectors, ${snap.stats.autoLayout} Auto Layout frames).`,
-    fonts.length ? `Its fonts: ${fonts.join(", ")}. Install them on this computer before importing to see the page's own type — Figma shows Inter for any it doesn't have.` : "",
+    fonts.length ? `Its fonts: ${fonts.join(", ")}. Install them on this computer before importing to see the page's own type. Figma shows Inter for any it doesn't have.` : "",
     "",
     "figma.json is what the plugin reads; images/ holds the pictures.",
     "",

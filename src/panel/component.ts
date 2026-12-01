@@ -23,11 +23,11 @@ export function renderComponentMd(
   // Architecture
   md.push("## Architecture", "");
   if (ex?.techniques?.length) {
-    for (const t of ex.techniques) md.push(`- **${t.title}** — ${t.detail}`);
+    for (const t of ex.techniques) md.push(`- **${t.title}**: ${t.detail}`);
   } else if (bp.techniques.length) {
     for (const t of bp.techniques) md.push(`- ${t}`);
   } else {
-    md.push("- Static layout — no animations, transforms, or layered positioning detected.");
+    md.push("- Static layout: no animations, transforms or layered positioning detected.");
   }
   md.push("");
 
@@ -39,14 +39,14 @@ export function renderComponentMd(
       for (const a of bp.animations) {
         const tag =
           a.source === "script"
-            ? " — _JS / Web Animations API_"
+            ? " · _JS / Web Animations API_"
             : a.source === "hover"
-              ? " — _starts on hover/focus_"
+              ? " · _starts on hover or focus_"
               : "";
         const timing = [a.duration, a.timingFunction].filter((x) => x && x !== "0s").join(" ");
         const iter = a.iterationCount && a.iterationCount !== "1" ? `, ${a.iterationCount}×` : "";
         const delay = a.delay && a.delay !== "0s" && a.delay !== "0ms" ? `, delay ${a.delay}` : "";
-        md.push(`- \`${a.name}\` on \`${a.selector}\`${timing ? ` — ${timing}` : ""}${iter}${delay}${tag}`);
+        md.push(`- \`${a.name}\` on \`${a.selector}\`${timing ? ` · ${timing}` : ""}${iter}${delay}${tag}`);
       }
       md.push("");
     }
@@ -87,7 +87,7 @@ export function renderComponentMd(
   const a = bp.assets;
   if (a.svgs.length || a.images.length || a.videos.length) {
     md.push("## Assets", "");
-    if (a.svgs.length) md.push(`- **Inline SVGs:** ${a.svgs.length} (${a.svgs.map((s) => s.label).slice(0, 6).join(", ")}) — copy the markup from the **Code** tab.`);
+    if (a.svgs.length) md.push(`- **Inline SVGs:** ${a.svgs.length} (${a.svgs.map((s) => s.label).slice(0, 6).join(", ")}). Copy the markup from the **Code** tab.`);
     if (a.images.length) md.push(`- **Images:** ${a.images.length}${a.images.some((i) => i.type === "svg") ? " (incl. SVG files)" : ""}`);
     if (a.videos.length) md.push(`- **Videos:** ${a.videos.length}`);
     md.push("");
@@ -121,7 +121,7 @@ function defaultSteps(bp: ComponentBlueprint): string[] {
   if (bp.tokens.shadows.length) visual.push("box-shadow");
   if (visual.length) steps.push(`Apply the surface styling: ${visual.join(", ")}.`);
   if (bp.keyframes.length) {
-    steps.push(`Add the \`@keyframes\` block(s) — ${bp.keyframes.map((k) => `\`${k.name}\``).join(", ")} — and attach the matching \`animation\` shorthand.`);
+    steps.push(`Add the \`@keyframes\` block(s) (${bp.keyframes.map((k) => `\`${k.name}\``).join(", ")}) and attach the matching \`animation\` shorthand.`);
   }
   if (bp.transitions.length || bp.triggers.length) {
     steps.push("Wire interaction motion: add the `transition` declarations and the `:hover`/`:focus` rules from the Code tab.");
@@ -130,7 +130,7 @@ function defaultSteps(bp: ComponentBlueprint): string[] {
   if (bp.assets.svgs.length) media.push(`${bp.assets.svgs.length} inline SVG icon(s)`);
   if (bp.assets.images.length) media.push(`${bp.assets.images.length} image(s)`);
   if (bp.assets.videos.length) media.push(`${bp.assets.videos.length} video(s)`);
-  if (media.length) steps.push(`Drop in the media — ${media.join(", ")} (in the Code tab).`);
+  if (media.length) steps.push(`Drop in the media: ${media.join(", ")} (in the Code tab).`);
   steps.push("Swap measured values for your own design tokens where appropriate.");
   return steps;
 }
@@ -174,7 +174,7 @@ export function renderAnimations(bp: ComponentBlueprint): string {
     out.push("/* ── Animations ── */");
     for (const a of bp.animations) {
       const src = a.source === "script" ? "JS / Web Animations API" : a.source === "hover" ? "starts on hover/focus" : "CSS @keyframes";
-      out.push(`/* ${a.selector}  —  ${src} */`);
+      out.push(`/* ${a.selector} · ${src} */`);
       const parts = [a.name, a.duration, a.timingFunction, a.delay, a.iterationCount, a.direction, a.fillMode]
         .filter((x) => x && x !== "0s" && x !== "0ms" && x !== "normal" && x !== "none");
       out.push(`animation: ${parts.join(" ")};`, "");
@@ -203,7 +203,7 @@ export function renderAnimations(bp: ComponentBlueprint): string {
 export function renderComponentCode(bp: ComponentBlueprint): string {
   const out: string[] = [];
   out.push("<!-- ═══ HTML ═══ -->", bp.html, "");
-  out.push("/* ═══ CSS (curated computed styles — denoised) ═══ */");
+  out.push("/* ═══ CSS (curated computed styles, denoised) ═══ */");
   if (bp.keyframes.length) {
     for (const k of bp.keyframes) out.push(k.css);
     out.push("");

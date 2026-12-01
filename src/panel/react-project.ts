@@ -614,7 +614,7 @@ function writeNextScaffold(files: FileMap, host: string, comps: ComponentFile[],
   files[".gitignore"] = GITIGNORE;
   files["README.md"] = readme(
     host,
-    site ? `Next.js (App Router) — ${pageCount} page(s)` : "Next.js (App Router)",
+    site ? `Next.js (App Router), ${pageCount} page(s)` : "Next.js (App Router)",
     comps,
     site
       ? [
@@ -636,12 +636,12 @@ function writeNextScaffold(files: FileMap, host: string, comps: ComponentFile[],
 }
 function readme(host: string, kind: string, comps: ComponentFile[], tree: string[], run: string): string {
   return (
-    `# ${host} — ${kind}\n\nExported by StyleLift from the live page, with your edits baked in.\n\n` +
+    `# ${host}: ${kind}\n\nExported by StyleLift from the live page, with your edits baked in.\n\n` +
     "## Run\n\n```bash\n" + run + "\n```\n\n## Structure\n\n```\n" + tree.join("\n") + "\n```\n\n" +
     `## Components (${comps.length})\n\n` +
-    comps.map((c) => `- \`${compPath(c)}\`${c.client ? " — client component (re-attaches shadow DOM)" : ""}`).join("\n") +
+    comps.map((c) => `- \`${compPath(c)}\`${c.client ? " (client component, attaches its shadow DOM again)" : ""}`).join("\n") +
     "\n\nComponent names come from the page itself (Framer layer names, aria-labels, ids, landmarks,\n" +
-    "headings). Rename freely — they are plain React components with no props.\n"
+    "headings). Rename freely: they are plain React components with no props.\n"
   );
 }
 /** Append a "missing assets" note to README.md when some downloads failed. */

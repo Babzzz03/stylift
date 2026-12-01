@@ -10,7 +10,7 @@
     <div id="app">
       <header class="topbar">
         <div class="tb-left">
-          <span class="brand" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></svg></span>
+          <span class="brand" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect x="1.5" y="1.5" width="97" height="97" rx="23" fill="#171a21" stroke="#ffffff" stroke-opacity=".16" stroke-width="3"/><path d="M50 21 79 50 50 79 21 50Z" fill="#6e8bff"/></svg></span>
           <button id="home-btn" class="tb-btn" data-icon="grid" data-tip="All your captures">Projects</button>
           <span class="crumb-sep" aria-hidden="true">/</span>
           <span id="project-title" class="project-title"></span>
@@ -18,11 +18,11 @@
         <div class="tb-mid seg" id="scope-tabs" role="tablist" aria-label="Breakpoint you are editing"></div>
         <div class="tb-right">
           <div class="tb-group" role="group" aria-label="Canvas tools">
-            <button id="mode-reorder" class="tb-icon" data-icon="reorder" data-tip="Reorder — drag elements to a new place in the page's layout" data-key="M" aria-label="Reorder mode" aria-pressed="true"></button>
-            <button id="mode-free" class="tb-icon" data-icon="move" data-tip="Free move — drag anywhere, snapping to other elements and the grid (⇧ locks the axis)" data-key="M" aria-label="Free move mode" aria-pressed="false"></button>
+            <button id="mode-reorder" class="tb-icon" data-icon="reorder" data-tip="Reorder: drag elements to a new place in the page's layout" data-key="M" aria-label="Reorder mode" aria-pressed="true"></button>
+            <button id="mode-free" class="tb-icon" data-icon="move" data-tip="Free move: drag anywhere, snapping to other elements and the grid (⇧ locks the axis)" data-key="M" aria-label="Free move mode" aria-pressed="false"></button>
             <span class="tb-div" aria-hidden="true"></span>
             <button id="grid-btn" class="tb-icon" data-icon="columns" data-tip="Layout grid" data-key="G" aria-label="Show the layout grid" aria-pressed="false"></button>
-            <button id="snap-btn" class="tb-icon" data-icon="magnet" data-tip="Snapping — hold ⌘ while dragging to place freely" aria-label="Snap while moving" aria-pressed="true"></button>
+            <button id="snap-btn" class="tb-icon" data-icon="magnet" data-tip="Snapping: hold ⌘ while dragging to place freely" aria-label="Snap while moving" aria-pressed="true"></button>
           </div>
           <div class="tb-group" role="group" aria-label="History">
             <button id="undo-btn" class="tb-icon" data-icon="undo" data-tip="Undo" data-key="⌘Z" aria-label="Undo"></button>
@@ -84,7 +84,7 @@
       <aside class="right" aria-label="Properties">
         <div id="panel-tabs" class="panel-tabs" role="tablist" aria-label="Panel">
           <button data-tab="design" role="tab" class="on" aria-selected="true">Design</button>
-          <button data-tab="inspect" role="tab" aria-selected="false" data-tip="The selected layer's code — exactly what the exports contain">Inspect</button>
+          <button data-tab="inspect" role="tab" aria-selected="false" data-tip="The selected layer's code, exactly what the exports contain">Inspect</button>
         </div>
         <div id="props" class="props"></div>
       </aside>

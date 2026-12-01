@@ -66,11 +66,14 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
   font-weight: 600;
 }
 .brand-mark {
-  color: var(--accent);
+  display: grid;
+}
+.brand-mark svg {
+  display: block;
 }
 .top-actions {
   display: flex;
@@ -274,6 +277,10 @@ body {
 }
 .copy-fab.done {
   background: var(--good);
+}
+/* a rendered DESIGN.md or guide: its title makes room for the Copy button floating over the top right */
+.md-wrap .md > :first-child {
+  padding-right: 64px;
 }
 .copy-fab.inline-copy {
   position: static;
