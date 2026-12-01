@@ -159,10 +159,11 @@ export function layerName(el: Element): string {
 
 // ── export ────────────────────────────────────────────────────────────────────
 const EDITOR_ATTRS = ["data-sl-sel", "data-sl-hover", "contenteditable", "spellcheck"];
-/** Final page HTML: the canonical document with the edit stylesheet, ids kept only where styles need them. */
-export function buildExportHtml(doc: Document, edits: StyleEdits): string {
+/** Final page HTML: the canonical document with the edit stylesheet, ids kept only where styles need them
+ *  (the edits, and `alsoKeep`: the layers a brand kit's styles point at). */
+export function buildExportHtml(doc: Document, edits: StyleEdits, alsoKeep: string[] = []): string {
   const clone = doc.documentElement.cloneNode(true) as HTMLElement;
-  const keep = new Set(Object.keys(edits));
+  const keep = new Set([...Object.keys(edits), ...alsoKeep]);
   clone.querySelectorAll(`[${ID_ATTR}]`).forEach((el) => {
     if (!keep.has(el.getAttribute(ID_ATTR) || "")) el.removeAttribute(ID_ATTR);
   });

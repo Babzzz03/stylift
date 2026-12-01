@@ -730,8 +730,13 @@ try {
     await fetch(`http://127.0.0.1:${port}/json/activate/${siteTarget.id}`);
     await sleep(300);
     const seen = new Set((await getJSON("/json/list")).map((t) => t.id));
+    // the capture window's size all along: too small, and what a page shows as you scroll to it is captured hidden
+    await ev(`(window.__wins = [], window.__winT = setInterval(() => chrome.windows.getAll({ windowTypes: ["popup"] }).then((ws) => ws.forEach((w) => w.state !== "minimized" && window.__wins.push([w.width, w.height]))), 150), true)`);
     await clickText("Edit site in Studio");
     st = await waitStatus(/Opened \d+ pages in StyleLift Studio|error/i, 150000);
+    const wins = JSON.parse(await ev(`(clearInterval(window.__winT), JSON.stringify(window.__wins))`));
+    const least = [Math.min(...wins.map((w) => w[0])), Math.min(...wins.map((w) => w[1]))];
+    ok(wins.length > 5 && least[0] >= 1000 && least[1] >= 600, `the capture window stays full size while a site is captured (never below ${least.join(" × ")}, looked at ${wins.length} times)`);
     ok(/Opened 3 pages in StyleLift Studio/.test(st), `Edit site in Studio opened all 3 pages (${st.slice(0, 80)})`);
     let t = null;
     for (let i = 0; i < 60 && !t; i++) { t = (await getJSON("/json/list")).find((x) => !seen.has(x.id) && x.url.includes("/src/studio/index.html?id=")); if (!t) await sleep(250); }
@@ -770,6 +775,37 @@ try {
         const homeAll = readFileSync(join(dir, "index.html"), "utf8") + (existsSync(join(dir, "styles/index.css")) ? readFileSync(join(dir, "styles/index.css"), "utf8") : "");
         ok(/rgb\(1, 2, 3\)|#010203/i.test(homeAll), "the Home page carries its style edit");
         ok(/href="about\/index\.html"/.test(readFileSync(join(dir, "index.html"), "utf8")), "links between the pages still work in the Studio export");
+      }
+      // Brand Kit: every page at once, in the artboards and the export; switched off or removed, nothing is different
+      {
+        const exp = `window.__studio.exportHtml(window.__studio.S.doc, window.__studio.S.edits)`;
+        const idle = async () => { for (let i = 0; i < 120; i++) { await sleep(250); if (!(await sv(`window.__studio.brandPanel.state().busy`))) return; } };
+        await sv(`(window.__plain = ${exp}, window.__saved = window.__studio.S.html, window.__studio.setPanelTab("brand"), true)`);
+        await sleep(500); await idle();
+        await sv(`(window.__studio.brandPanel.set({ name: "Harvest", primary: "#e4572e", text: "#2a1c14", background: "#fff8ee" }), true)`);
+        await sleep(200);
+        ok(await sv(`/^Use on all 3 pages$/.test(document.querySelector(".bk-go").textContent)`), "the Brand tab offers to brand every page");
+        await sv(`(document.querySelector(".bk-go").click(), true)`); await idle(); await sleep(1500);
+        const br = JSON.parse(await sv(`JSON.stringify({ pages: Object.keys(window.__studio.S.project.brand.pages).length, html: ${exp} !== window.__plain, kept: window.__studio.S.html === window.__saved, toast: document.querySelector("#toast").textContent })`));
+        ok(br.pages === 3 && br.html && br.kept && /all 3 pages/.test(br.toast), `Brand Kit goes on all 3 pages, and the saved page isn't rewritten (${br.toast})`);
+        let bg = "";
+        for (let i = 0; i < 40 && bg !== "rgb(255, 248, 238)"; i++) { await sleep(250); bg = await sv(`(() => { const d = window.__studio.S.frames.get("base").contentDocument; return d && d.documentElement ? d.defaultView.getComputedStyle(d.documentElement).backgroundColor : ""; })()`); }
+        ok(bg === "rgb(255, 248, 238)", `the artboards show it, even on a page with no background of its own (${bg})`);
+        before = new Set(readdirSync(downloads));
+        await sv(`(window.__studio.exportAs("site-html"), true)`);
+        files = await waitDownload(before, 120000);
+        const bz = files.find((f) => /studio-site.*\.zip$/.test(f));
+        if (bz) {
+          const dir = unzip(bz);
+          const all = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(join(d, e.name)) : /\.(css|html)$/.test(e.name) ? [join(d, e.name)] : []));
+          const texts = all(dir).map((f) => [f.slice(dir.length + 1), readFileSync(f, "utf8")]);
+          const branded = ["index", "about", "pricing"].filter((n) => texts.some(([f, t]) => f.includes(n) && /#fff8ee|rgb\(255, ?248, ?238\)/i.test(t)));
+          ok(branded.length === 3 || texts.filter(([f, t]) => f.endsWith(".css") && /#fff8ee/i.test(t)).length >= 1, `the exported site is in the brand (${branded.join(", ") || "shared stylesheet"})`);
+        } else ok(false, "the branded site exports");
+        await sv(`([...document.querySelectorAll(".bk-foot .mini")].find((b) => /Show original/.test(b.textContent)).click(), true)`); await sleep(1200);
+        ok(await sv(`${exp} === window.__plain`), "Show original: the export is identical to before");
+        await sv(`([...document.querySelectorAll(".bk-foot .mini")].find((b) => /Remove/.test(b.textContent)).click(), true)`); await sleep(1200);
+        ok(await sv(`!window.__studio.S.project.brand && ${exp} === window.__plain`), "Remove: the same, and the project has no brand");
       }
       c.close(); await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {});
     }

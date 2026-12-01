@@ -41,6 +41,8 @@ import { buildElementorTemplate } from "../panel/elementor";
 import { inlineFontFaces, inlineForOffline } from "../panel/offline";
 import { downloadBlob, downloadZip, fetchText, makeByteFetcher, makeDataFetcher } from "../panel/export-helpers";
 import { icon, type IconName } from "../shared/icons";
+import { applyBrand, brandIds, inBrand, placeLogos, type BrandUse } from "./brand";
+import { createBrandPanel } from "./brand-panel";
 import { closeMenu, menuOpen, openMenu, type MenuEntry } from "./menu";
 import { htmlToJsx } from "../panel/jsx";
 import { EASES, ENTER_FX, HOVER_FX, LOOP_FX, MOTION_KEYS, TRIGGERS, defaultMotion, effectsFor, isMotionProp, motionToProps, readMotion, splitWords, type Motion, type MotionOn } from "./motion";
@@ -295,10 +297,62 @@ function artboardHtml(html: string, w: number, h: number): string {
   );
   return resolveViewportUnitsInHtml(shown, w, h);
 }
+// ── the brand kit (brand.ts): on top of the page, on the way to the artboards and the exports ─────
+let shown: { html: string; use: BrandUse; page: number; out: string } | null = null;
+/** The open page as the artboards show it: in the project's brand, when it has one and it's on. */
+function shownHtml(): string {
+  const use = S.project?.brand;
+  if (!use?.on || !S.doc) return S.html;
+  if (shown?.html !== S.html || shown.use !== use || shown.page !== S.page) {
+    const d = S.doc.cloneNode(true) as Document;
+    placeLogos(d, use, S.page);
+    shown = { html: S.html, use, page: S.page, out: applyBrand(serialize(d), use, S.page) };
+  }
+  return shown.out;
+}
+/** A page's final HTML, what Preview and every export start from: your edits, and the brand when it's on. */
+function exportHtml(doc: Document, edits: StyleEdits, page = S.page): string {
+  const use = S.project?.brand;
+  if (!use?.on) return buildExportHtml(doc, edits);
+  const d = doc.cloneNode(true) as Document;
+  placeLogos(d, use, page);
+  return applyBrand(buildExportHtml(d, edits, brandIds(use, page)), use, page);
+}
+const brandPanel = createBrandPanel({
+  el: propsEl,
+  project: () => S.project?.id || "",
+  pages: () => S.project?.pageList?.length || 1,
+  url: (i) => S.project?.pageList?.[i]?.url || S.project?.url || "",
+  async pageHtml(i) {
+    let doc = S.doc;
+    let edits = S.edits;
+    if (S.project && isSite() && i !== S.page) {
+      const d = await getPage(S.project.id, i);
+      if (!d) return null;
+      doc = new DOMParser().parseFromString(d.html, "text/html");
+      assignIds(doc);
+      edits = d.edits;
+    }
+    if (!doc) return null;
+    const css = editsToCss(edits);
+    return css ? serialize(doc).replace(/<\/head\s*>/i, () => `<style data-stylelift="studio-edits">${css}</style></head>`) : serialize(doc);
+  },
+  brand: () => S.project?.brand,
+  async setBrand(use) {
+    if (!S.project) return;
+    S.project = { ...S.project, brand: use };
+    pageColors = null;
+    renderFrames();
+    renderLayers();
+    await saveNow();
+  },
+  toast,
+  readImage: (file, done) => readImage(file, done),
+});
 function renderFrames(): void {
   stage.replaceChildren();
   S.frames.clear();
-  const html = S.html;
+  const html = shownHtml();
   for (const sc of SCOPES) {
     const ab = document.createElement("div");
     ab.className = "artboard" + (sc.id === S.scope ? " active" : "");
@@ -1473,6 +1527,10 @@ function setStyle(prop: string, value: string, record = true): void {
   commit(false);
 }
 function renderProps(): void {
+  if (panelTab === "brand" && S.doc) {
+    if (!propsEl.querySelector(".bk")) void brandPanel.show(); // it draws itself; selecting a layer doesn't redraw it
+    return;
+  }
   if (panelTab === "inspect") return renderInspect();
   if (isMulti() && S.doc) return renderMultiProps();
   if (!S.sel || !S.doc) {
@@ -1784,7 +1842,7 @@ async function toggleLiveScene(id: string): Promise<void> {
     return;
   }
   if (!sceneSession) {
-    const files = S.doc ? await sceneFiles(buildExportHtml(S.doc, S.edits)) : null;
+    const files = S.doc ? await sceneFiles(exportHtml(S.doc, S.edits)) : null;
     if (!files || !S.project) return toast("This project has no live scene files (export it again with \u201cKeep 3D scenes live\u201d on).", true);
     try {
       sceneSession = await startFrameInterception(files, S.project.url, () => {
@@ -2570,8 +2628,10 @@ function colorField(label: string, prop: string, cs: CSSStyleDeclaration): HTMLE
   txt.addEventListener("change", () => setStyle(prop, txt.value));
   wrap.append(pick, txt);
   row.appendChild(wrap);
-  // the page's own colours, one click away
-  const colors = collectPageColors();
+  // your brand's colours, then the page's own, one click away
+  const kit = S.project?.brand?.on ? S.project.brand.kit : null;
+  const own = kit ? [kit.primary, kit.second, kit.accent, kit.text, kit.background].filter((c): c is string => !!c).map(toHex) : [];
+  const colors = Array.from(new Set([...own, ...collectPageColors()]));
   if (colors.length) {
     const sw = document.createElement("div");
     sw.className = "swatches";
@@ -2579,7 +2639,7 @@ function colorField(label: string, prop: string, cs: CSSStyleDeclaration): HTMLE
       const b = document.createElement("button");
       b.type = "button";
       b.style.background = c;
-      b.dataset.tip = `${c}, used on this page`;
+      b.dataset.tip = own.includes(c) ? `${c}, from your brand` : `${c}, used on this page`;
       b.setAttribute("aria-label", `Use ${c}`);
       b.addEventListener("click", () => {
         txt.value = c;
@@ -2810,7 +2870,7 @@ const previewFonts = makeDataFetcher(4_000_000);
 async function exportAs(kind: string): Promise<void> {
   if (!S.project || !S.doc) return;
   if (kind === "site-html" || kind === "site-next") return exportSite(kind);
-  const html = buildExportHtml(S.doc, S.edits);
+  const html = exportHtml(S.doc, S.edits);
   const url = S.project.url;
   const host = (() => {
     try {
@@ -2867,13 +2927,13 @@ async function exportSite(kind: "site-html" | "site-next"): Promise<void> {
     for (let i = 0; i < p.pageList.length; i++) {
       const ref = p.pageList[i];
       let html: string;
-      if (i === S.page) html = buildExportHtml(S.doc, S.edits);
+      if (i === S.page) html = exportHtml(S.doc, S.edits);
       else {
         const d = await getPage(p.id, i);
         if (!d) continue;
         const doc = new DOMParser().parseFromString(d.html, "text/html");
         assignIds(doc);
-        html = buildExportHtml(doc, d.edits);
+        html = exportHtml(doc, d.edits, i);
       }
       pages.push({ url: ref.url, path: ref.path, title: ref.title, html });
     }
@@ -4114,7 +4174,8 @@ function endResizeEl(): void {
 
 // ── Inspect: the selected layer's code — exactly what the exports contain for it ──────────────────
 // (the idea of Penpot's Inspect mode; written for StyleLift's own model: the saved page + edit sheet)
-let panelTab: "design" | "inspect" = "design";
+type PanelTab = "design" | "inspect" | "brand";
+let panelTab: PanelTab = "design";
 function renderPanelTabs(): void {
   const tabs = document.getElementById("panel-tabs");
   if (!tabs) return;
@@ -4124,8 +4185,9 @@ function renderPanelTabs(): void {
     b.setAttribute("aria-selected", String(on));
   });
 }
-function setPanelTab(t: "design" | "inspect"): void {
+function setPanelTab(t: PanelTab): void {
   panelTab = t;
+  propsEl.replaceChildren();
   renderPanelTabs();
   renderProps();
 }
@@ -4241,11 +4303,13 @@ function renderInspect(): void {
           return s;
         })(),
   );
-  wrap.appendChild(codeBlock("HTML", "html", prettyHtml(cleanHtml(el, true)), "The element as exported (ids kept only where a change needs them)."));
+  // the code as it exports: in the brand, when the project has one
+  const code = (html: string) => (S.project?.brand?.on ? inBrand(html, S.project.brand) : html);
+  wrap.appendChild(codeBlock("HTML", "html", prettyHtml(code(cleanHtml(el, true))), "The element as exported (ids kept only where a change needs them)."));
   wrap.appendChild(codeBlock(`How it looks on ${scopeLabel()} (CSS)`, "css", computedCss(S.sel), "Measured from the artboard, handy to reuse elsewhere."));
   let jsx = "";
   try {
-    jsx = htmlToJsx(cleanHtml(el), "Layer");
+    jsx = htmlToJsx(code(cleanHtml(el)), "Layer");
   } catch {
     jsx = "";
   }
@@ -4430,7 +4494,7 @@ async function boot(): Promise<void> {
   });
   renderToolbar();
   placeToolbar();
-  document.querySelectorAll<HTMLButtonElement>("#panel-tabs button").forEach((b) => b.addEventListener("click", () => setPanelTab(b.dataset.tab as "design" | "inspect")));
+  document.querySelectorAll<HTMLButtonElement>("#panel-tabs button").forEach((b) => b.addEventListener("click", () => setPanelTab(b.dataset.tab as PanelTab)));
   window.addEventListener("resize", placeToolbar);
   renderScopeTabs();
   renderProps();
@@ -4449,7 +4513,7 @@ async function boot(): Promise<void> {
     // exactly what the exports start from: your edits, live animations, real scrolling — and the same code:
     // it opens in a sandboxed page (no extension access, its own origin) where the page's scripts run like
     // they do in the exports (the scroll-in trigger, Lottie / Rive, scripts kept at capture)
-    const html = buildExportHtml(S.doc, S.edits);
+    const html = exportHtml(S.doc, S.edits);
     // live 3D scenes need a real address (their frames load the site's own page and files): the private
     // https://<site>.stylelift.test preview, answered from your edited page + the scenes' files
     if (hasIslands(html) && S.project) {
@@ -4667,7 +4731,7 @@ async function boot(): Promise<void> {
   if (changed) scheduleSave();
   else setSaveState("saved");
   // test hook
-  (window as unknown as { __studio: unknown }).__studio = { S, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
+  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
 }
 /** Show a document on the canvas (the project's page, or one page of a site). True if ids were added. */
 function openDoc(html: string, edits: StyleEdits): boolean {

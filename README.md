@@ -243,6 +243,12 @@ Everything you changed in the visual editor is baked into every export.
   show / hide, lock / unlock, rename, flip, delete — each with Figma's shortcut.
 - **Inspect tab** — the selected layer's code: your changes as CSS (exactly as the exports write them,
   breakpoints in their media queries), its HTML as exported, how it looks now as CSS, and React (JSX).
+- **Brand tab (Brand Kit)**: the whole project in your own colours, fonts and logo, every page at once. The page's
+  colours are grouped into families, each family's main colour becomes the brand colour you choose, and its shades
+  keep their place around it. Greys can follow your text and background colours, headings and text take your fonts
+  (from Google Fonts or an uploaded file), and the header and footer logos are swapped, with a second logo for dark
+  backgrounds. Text that would get hard to read is adjusted. The saved page is never rewritten: "Show original" and
+  "Remove" give back the same export as before. Kits can be saved and used in other projects.
 - **Smaller touches** — pinch or ⌘-scroll zooms around the pointer, also over the artboards; page colours
   as one-click swatches under every colour field; a CSS Grid section (columns, rows, gaps); **?** lists
   every shortcut. Everything above is saved in the page or its edit stylesheet, so every export carries it.
@@ -689,6 +695,7 @@ npm run test:tokens
 npm run test:component
 npm run test:site                                  # jsdom: crawl + site project + Elementor (40 checks)
 npm run test:studio                                # jsdom: Studio model — ids, breakpoint CSS, export (16 checks)
+npm run test:brand                                 # Brand Kit: colours, families, contrast, fonts, logos (61 checks)
 node scripts/verify-variants.mjs                   # jsdom: responsive layout merge (10 checks)
 npm run test:live              [url …]            # real headless Chrome: page extraction
 npm run test:live-capture      [--no-real] [url …] # real headless Chrome: capture engine (synthetic page

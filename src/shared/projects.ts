@@ -5,6 +5,7 @@
 // A project is one page (html + edits on the project itself) or a whole site: then `pageList` names its
 // pages and each page's html + edits live in their own record ("pages" store), so an autosave writes only
 // the page being edited, not every page of the site.
+import type { BrandUse } from "../studio/brand";
 import type { StyleEdits } from "../studio/model";
 
 export interface StudioPageRef {
@@ -31,6 +32,8 @@ export interface StudioProject {
   locked?: string[];
   /** layout grid per breakpoint (columns, gutter, side margin) */
   grids?: Partial<Record<"base" | "tablet" | "phone", { columns: number; gutter: number; margin: number }>>;
+  /** the brand kit on this project (every page of it): applied to the artboards and exports, never written into them */
+  brand?: BrandUse;
 }
 export interface StudioPageData {
   html: string;
