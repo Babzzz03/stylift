@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL, type Settings } from "../shared/types";
+import { currentModel, type Settings } from "../shared/types";
 import { loadWp, saveWp, wpConfigured, wpStatus } from "../shared/wordpress";
 import { loadPublishSettings, savePublishSettings, whoAmI } from "../shared/publish";
 
@@ -19,13 +19,13 @@ async function load(): Promise<void> {
     "deepseekModel",
   ])) as Partial<Settings>;
   keyInput.value = s.deepseekApiKey || "";
-  modelSelect.value = s.deepseekModel || DEFAULT_MODEL;
+  modelSelect.value = currentModel(s.deepseekModel);
 }
 
 saveBtn.addEventListener("click", async () => {
   const settings: Settings = {
     deepseekApiKey: keyInput.value.trim(),
-    deepseekModel: modelSelect.value || DEFAULT_MODEL,
+    deepseekModel: currentModel(modelSelect.value),
   };
   await chrome.storage.local.set(settings);
   setStatus(

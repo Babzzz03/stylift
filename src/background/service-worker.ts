@@ -1,5 +1,5 @@
 import {
-  DEFAULT_MODEL,
+  currentModel,
   OVERRIDES_KEY,
   STRUCT_KEY,
   type ComponentBlueprint,
@@ -107,7 +107,7 @@ interface AiEditRequest {
 async function aiEdit(req: AiEditRequest): Promise<{ props?: Record<string, string>; text?: string }> {
   const s = (await chrome.storage.local.get(["deepseekApiKey", "deepseekModel"])) as Partial<Settings>;
   if (!s.deepseekApiKey) throw new Error("No DeepSeek API key set.");
-  const model = s.deepseekModel || DEFAULT_MODEL;
+  const model = currentModel(s.deepseekModel);
   const system =
     "You are a CSS/UX assistant inside a visual web editor. Given one element (its tag, its " +
     "current computed styles, and its text) and a plain-English instruction, return ONLY the " +
@@ -150,7 +150,7 @@ async function polish(tokens: DesignTokens): Promise<Enrichment> {
   if (!s.deepseekApiKey) {
     throw new Error("No DeepSeek API key set. Open settings to add one.");
   }
-  const model = s.deepseekModel || DEFAULT_MODEL;
+  const model = currentModel(s.deepseekModel);
 
   const payload = compactForPrompt(tokens);
   const system =
@@ -185,31 +185,43 @@ async function chatJSON(
   apiKey: string,
   model: string,
 ): Promise<string> {
-  const resp = await fetch("https://api.deepseek.com/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      temperature: 0.6,
-      response_format: { type: "json_object" },
-      stream: false,
-    }),
-  });
-  if (!resp.ok) {
-    const body = await resp.text().catch(() => "");
-    throw new Error(`DeepSeek ${resp.status}: ${body.slice(0, 200) || resp.statusText}`);
+  // JSON mode can come back blank now and then (DeepSeek's own note: handle it and ask again), so one more try
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const resp = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        // thinking is on unless it's turned off: slower, more output to pay for, and it ignores the temperature
+        thinking: { type: "disabled" },
+        temperature: 0.6,
+        response_format: { type: "json_object" },
+        stream: false,
+      }),
+    });
+    if (!resp.ok) {
+      const why: Record<number, string> = {
+        401: "DeepSeek didn't accept the API key. Check it in Settings.",
+        402: "Your DeepSeek account is out of balance. Top it up, then try again.",
+        429: "DeepSeek is getting too many requests. Wait a moment, then try again.",
+        500: "DeepSeek had a problem. Wait a moment, then try again.",
+        503: "DeepSeek is busy. Wait a moment, then try again.",
+      };
+      const body = await resp.text().catch(() => "");
+      throw new Error(why[resp.status] || `DeepSeek ${resp.status}: ${body.slice(0, 200) || resp.statusText}`);
+    }
+    const data = await resp.json();
+    const content: string = data?.choices?.[0]?.message?.content ?? "";
+    if (content.trim()) return content;
   }
-  const data = await resp.json();
-  const content: string = data?.choices?.[0]?.message?.content ?? "";
-  if (!content) throw new Error("DeepSeek returned an empty response.");
-  return content;
+  throw new Error("DeepSeek returned an empty response. Try again.");
 }
 
 // ── Component explanation ──────────────────────────────────────────────────────
@@ -222,7 +234,7 @@ async function explainComponent(bp: ComponentBlueprint): Promise<ComponentExplan
   if (!s.deepseekApiKey) {
     throw new Error("No DeepSeek API key set. Open settings to add one.");
   }
-  const model = s.deepseekModel || DEFAULT_MODEL;
+  const model = currentModel(s.deepseekModel);
 
   const system =
     "You are a senior front-end engineer explaining how a UI component is built. You are " +

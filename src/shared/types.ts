@@ -272,4 +272,8 @@ export interface Settings {
   deepseekModel: string;
 }
 
-export const DEFAULT_MODEL = "deepseek-chat";
+export const DEFAULT_MODEL = "deepseek-flash";
+/** The models DeepSeek serves today (api-docs.deepseek.com/quick_start/pricing, checked 2026-12-01). */
+export const MODELS = ["deepseek-flash", "deepseek-v4-pro"];
+/** A saved model that DeepSeek has since retired (deepseek-chat and deepseek-reasoner ended on 2026-07-24) → the default. */
+export const currentModel = (saved?: string): string => (saved && MODELS.includes(saved) ? saved : DEFAULT_MODEL);
