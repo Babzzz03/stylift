@@ -2,7 +2,7 @@
 // Each comment is pinned to a layer (Studio's layer ids), so Studio can show exactly what it's about. Only the one
 // who shared it (with the key Studio keeps) can update the page, mark comments done or stop sharing.
 //
-//   POST   /api/review                      { title, url, pages: [{ name, html }] } → { id, key, link, expires }
+//   POST   /api/review                      (a Pro or Team account) { title, url, pages: [{ name, html }] } → { id, key, link, expires }
 //   PUT    /api/review/<id>                  (owner) a new version of the pages; the comments stay
 //   DELETE /api/review/<id>                  (owner) stop sharing: the page and its comments are wiped
 //   GET    /api/review/<id>                  { title, version, updated, expires, pages, comments }
@@ -92,7 +92,7 @@ function withPicker(html) {
 }
 
 /** Answers /api/review/… and /r/… requests. `send`, `readBody`, `page(…)` (the review page, icons filled in) and `headers` (the site's own page headers) come from the server. */
-export function createReviews({ send, readBody, page, headers = {}, settings = reviewSettings(), now = Date.now, log = (m) => console.error(m) }) {
+export function createReviews({ send, readBody, page, accounts = null, headers = {}, settings = reviewSettings(), now = Date.now, log = (m) => console.error(m) }) {
   const store = new Store({ ...settings, now });
   const seen = new Map();
   const limit = (key, most, ms) => {
@@ -150,6 +150,11 @@ export function createReviews({ send, readBody, page, headers = {}, settings = r
     if (!path.startsWith("/api/review")) return false;
     try {
       if (path === "/api/review" && req.method === "POST") {
+        // review links come with the paid plans: the account's token comes with the request
+        if (!accounts?.on()) throw problem(503, "Review links aren't set up on this server.", { code: "off" });
+        const account = accounts.find(req);
+        if (!account) throw problem(401, "This account isn't known here.", { code: "account" });
+        if (!["pro", "team"].includes(accounts.planOf(account))) throw problem(402, "Review links come with Pro and Team.", { code: "plan" });
         if (!limit("new:" + ip, 20, DAY)) throw problem(429, "That's a lot of review links today. Try again tomorrow.");
         const b = await body(req, LIMITS.body);
         const pages = readPages(b);

@@ -43,6 +43,7 @@ export function aiSettings() {
     daily: money(env.STYLELIFT_AI_DAILY_USD, 5),
     freeDaily: money(env.STYLELIFT_AI_FREE_DAILY_USD, 1), // free accounts' share, so they can't use up what paying customers need
     dir: env.STYLELIFT_DATA_DIR || join(here, ".data"),
+    admin: (env.STYLELIFT_ADMIN_KEY || "").length >= 24 ? env.STYLELIFT_ADMIN_KEY : "", // sets plans until payments do
   };
 }
 
@@ -249,13 +250,74 @@ async function ask(edit, account, set, log, wait) {
   throw fail(502, "The AI's answer didn't make sense. No credits were used. Please try again.");
 }
 
+// ── accounts: free, Pro or Team (AI credits, and review links on the paid plans) ───────────
+/** The accounts file, or null when it can't be opened (then nothing that needs an account works). */
+export function openLedger(settings = aiSettings(), now = Date.now, log = (m) => console.error(m)) {
+  try { return new Ledger({ ...settings, now }); } catch (e) { log("Accounts are off: " + (e instanceof Error ? e.message : e)); return null; }
+}
+/**
+ * /api/account: a new account (POST) and its plan and credits (GET, with its token). /api/admin/plan: set an account's
+ * plan, with STYLELIFT_ADMIN_KEY (for now by hand; a payment provider's webhook will call the same thing).
+ */
+export function createAccounts({ send, readBody, ledger, adminKey = "", now = Date.now, log = (m) => console.error(m) }) {
+  const seen = new Map();
+  const limit = (key, most, ms) => {
+    const t = (seen.get(key) || []).filter((x) => now() - x < ms);
+    seen.set(key, t);
+    if (t.length >= most) return false;
+    t.push(now());
+    return true;
+  };
+  setInterval(() => { for (const [k, t] of seen) if (t.every((x) => now() - x > DAY)) seen.delete(k); }, 3600000).unref();
+  const tokenOf = (req) => /^Bearer (\S{20,100})$/.exec(req.headers.authorization || "")?.[1];
+  const api = {
+    on: () => !!ledger,
+    create(ip) {
+      if (!limit("new:" + ip, 3, DAY)) throw problem(429, "Too many new accounts from this connection today. Try again tomorrow.");
+      const made = ledger.create();
+      return { token: made.token, ...ledger.view(made.id) };
+    },
+    /** The account a request's token belongs to (null: none, or not one of ours). */
+    find: (req) => (ledger ? ledger.find(tokenOf(req)) : null),
+    planOf: (id) => ledger.account(id).plan,
+    async handle(req, res, path, ip) {
+      if (path !== "/api/account" && path !== "/api/admin/plan") return false;
+      const reply = (status, body) => send(res, status, body, undefined, { "cache-control": "no-store" });
+      try {
+        if (!ledger) throw problem(503, "Accounts aren't set up on this server.", { code: "off" });
+        if (req.method === "POST" && !/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
+        if (path === "/api/admin/plan") {
+          const key = tokenOf(req) || "";
+          if (!adminKey) throw problem(404, "Not found.");
+          if (key.length !== adminKey.length || !timingSafeEqual(Buffer.from(key), Buffer.from(adminKey))) throw problem(403, "Not allowed.");
+          if (req.method !== "POST") throw problem(405, "Not allowed.");
+          let b;
+          try { b = JSON.parse(await readBody(req, 2000)); } catch { throw problem(400, "Bad request."); }
+          const id = String(b.account || "").split(".")[0];
+          if (!Object.hasOwn(ledger.data.accounts, id)) throw problem(404, "No such account.");
+          try { ledger.setPlan(id, String(b.plan)); } catch (e) { throw problem(400, e.message); }
+          log(`Plan set: ${id} is now ${b.plan}`);
+          reply(200, ledger.view(id));
+        } else if (req.method === "POST") reply(201, api.create(ip));
+        else if (req.method === "GET") {
+          const id = api.find(req);
+          if (!id) throw problem(401, "This account isn't known here.", { code: "account" });
+          reply(200, { id, ...ledger.view(id) });
+        } else throw problem(405, "Not allowed.");
+      } catch (e) {
+        if (!e?.status) log("Account request failed: " + (e?.stack || e));
+        reply(e?.status || 500, { error: e?.status ? e.message : "Something went wrong. Please try again.", ...(e?.extra || {}) });
+      }
+      return true;
+    },
+  };
+  return api;
+}
+
 // ── the routes ────────────────────────────────────────────────────────────────
 /** Answers /api/ai/… requests. `send(res, status, body)` and `readBody(req, max)` are the server's own. */
-export function createAi({ send, readBody, settings = aiSettings(), now = Date.now, log = (m) => console.error(m), wait = 75000 }) {
-  let ledger = null;
-  if (settings.key) {
-    try { ledger = new Ledger({ ...settings, now }); } catch (e) { log("AI edits are off: " + (e instanceof Error ? e.message : e)); }
-  }
+export function createAi({ send, readBody, settings = aiSettings(), ledger = settings.key ? openLedger(settings) : null, accounts = createAccounts({ send, readBody, ledger }), now = Date.now, log = (m) => console.error(m), wait = 75000 }) {
+  if (!settings.key) ledger = null; // no AI service to ask: the AI routes say so (accounts still work on their own)
   const seen = new Map(); // key → the times of its recent requests
   const limit = (key, most, ms) => {
     const t = (seen.get(key) || []).filter((x) => now() - x < ms);
@@ -311,9 +373,7 @@ export function createAi({ send, readBody, settings = aiSettings(), now = Date.n
         // only json: another website can't send that from a visitor's browser without our say (and we never give it)
         if (req.method === "POST" && !/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
         if (req.method === "POST" && path === "/api/ai/account") {
-          if (!limit("new:" + ip, 3, DAY)) throw problem(429, "Too many new accounts from this connection today. Try again tomorrow.");
-          const made = ledger.create();
-          reply(201, { token: made.token, ...ledger.view(made.id) });
+          reply(201, accounts.create(ip)); // the same accounts (and the same limit on new ones) as /api/account
           return true;
         }
         const id = ledger.find(/^Bearer (\S{20,100})$/.exec(req.headers.authorization || "")?.[1]);

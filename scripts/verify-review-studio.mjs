@@ -1,5 +1,5 @@
-// Review links through the REAL extension and StyleLift's own server (web/server.mjs): share the open page from
-// Studio's Review tab, open the link as a client would, click the heading inside the shared page and comment; the
+// Review links through the REAL extension and StyleLift's own server (web/server.mjs): a free account is shown the
+// plans; upgraded (with the admin key, as a payment would), it shares the open page from Studio's Review tab, open the link as a client would, click the heading inside the shared page and comment; the
 // comment shows in Studio and selects its layer; mark it done; send a new version (the comment stays); stop sharing
 // (the link stops working). Run `npm run build` first.
 //   node scripts/verify-review-studio.mjs
@@ -28,8 +28,9 @@ const origin = createServer((req, res) => { picHits++; res.writeHead(200, { "con
 await new Promise((r) => origin.listen(0, "127.0.0.1", r));
 const PIC = `http://127.0.0.1:${origin.address().port}/pic.png`;
 
+const ADMIN = "admin-key-for-tests-0123456789";
 const sitePort = 8300 + Math.floor(Math.random() * 90);
-const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: "ignore", env: { ...process.env, DEEPSEEK_API_KEY: "", STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-review-data-")) } });
+const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: "ignore", env: { ...process.env, DEEPSEEK_API_KEY: "", STYLELIFT_ADMIN_KEY: ADMIN, STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-review-data-")) } });
 children.push(site);
 const server = `http://127.0.0.1:${sitePort}`;
 for (let i = 0; i < 60; i++) { try { await fetch(server + "/"); break; } catch { await sleep(150); } }
@@ -65,7 +66,7 @@ ok(!!sw, "extension loaded");
 
 const PAGE = `<!doctype html><html><head><title>Lumi</title><style>body{margin:0;font:16px/1.5 Georgia,serif}.hero{padding:64px;background:#f4f1ea}.hero h1{font-size:52px;margin:0}</style></head><body>
 <section class="hero"><h1>Pay like <em>a local</em>.</h1><p>Spend in 150 currencies.</p><img src="${PIC}" width="40" height="40" alt="Lumi card"></section><footer>Footer text</footer></body></html>`;
-await sw.ev(`chrome.storage.local.set({ aiServer: ${JSON.stringify(server)} })`);
+await sw.ev(`chrome.storage.local.set({ aiServer: ${JSON.stringify(server)}, aiAccount: {} })`);
 await sw.ev(`chrome.tabs.create({ url: chrome.runtime.getURL("src/studio/index.html") })`);
 let tab = null;
 for (let i = 0; i < 50 && !tab; i++) { tab = (await getJSON("/json/list")).find((t) => t.type === "page" && t.url.includes("/src/studio/index.html")); if (!tab) await sleep(200); }
@@ -82,7 +83,12 @@ ok(await waitFor(st, `(() => { const s = window.__studio && window.__studio.S; r
 // ── share ──
 ok(await waitFor(st, `!${q('#panel-tabs [data-tab="review"]')}.hidden`), "the Review tab is there");
 await st.ev(`${q('#panel-tabs [data-tab="review"]')}.click()`);
-ok(await waitFor(st, `/Share this page for review/.test(${q(".rv-intro")}?.textContent || "") && /30 days/.test(${q(".rv-intro")}.textContent) && /Anyone with the link/.test(${q(".rv-intro")}.textContent)`), "it says what sharing means before anything is sent");
+// a free account: the plans, and its code
+ok(await waitFor(st, `/Review links come with Pro and Team/.test(${q(".rv-upgrade")}?.textContent || "") && /\\/pricing$/.test(${q(".rv-plans")}.href) && /Your account code: [\\w-]{12}/.test(${q(".rv-upgrade")}.textContent)`), "a free account is shown that review links come with Pro and Team, with the plans and its account code");
+const token = await sw.ev(`chrome.storage.local.get("aiAccount").then((s) => s.aiAccount.token)`);
+await fetch(`${server}/api/admin/plan`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${ADMIN}` }, body: JSON.stringify({ account: token.split(".")[0], plan: "pro" }) });
+await st.ev(`${q(".rv-check")}.click()`);
+ok(await waitFor(st, `/Share this page for review/.test(${q(".rv-intro")}?.textContent || "") && /30 days/.test(${q(".rv-intro")}.textContent) && /Anyone with the link/.test(${q(".rv-intro")}.textContent)`), "upgraded to Pro and checked again: it says what sharing means before anything is sent");
 const hitsBefore = picHits;
 await st.ev(`[...document.querySelectorAll(".rv-intro button")].find((b) => /Create review link/.test(b.textContent)).click()`);
 ok(await waitFor(st, `/\\/r\\/[\\w-]{22}$/.test(${q(".rv-url")}?.textContent || "")`, 30000), "a review link is made");

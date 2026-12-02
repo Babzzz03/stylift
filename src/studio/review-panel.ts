@@ -3,6 +3,7 @@
 // The link's key stays in this project: only you can update the page, mark comments done or stop sharing.
 import { icon, type IconName } from "../shared/icons";
 import { aiServer } from "./ai-panel";
+import { accountView, paidPlan, type AccountView } from "./account";
 
 export interface ReviewRef { server: string; id: string; key: string; link: string; version: number; at: number; expires: number }
 export interface ReviewComment { id: string; n: number; at: number; version: number; page: number; name: string; text: string; layer: string; label: string; width: number; done: boolean }
@@ -32,6 +33,8 @@ export function createReviewPanel(host: ReviewHost) {
   let loaded = "";
   let showDone = false;
   let timer = 0;
+  let account: { token: string; view: AccountView } | null = null; // review links come with Pro and Team
+  let checking = false;
   const saving = new Map<string, boolean>(); // done or not, still on its way to the server (a check that crosses it doesn't undo it)
   const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
     const e = document.createElement(tag);
@@ -99,18 +102,35 @@ export function createReviewPanel(host: ReviewHost) {
         await host.keep({ ...ref, version: Number(d.version), at: Date.now(), expires: Number(d.expires) });
         host.toast("Your latest changes are on the review link.");
       } else {
-        const d = await api("/api/review", "POST", body);
+        account ||= await accountView(server);
+        const d = await api("/api/review", "POST", body, account.token);
         await host.keep({ server, id: String(d.id), key: String(d.key), link: String(d.link), version: 1, at: Date.now(), expires: Number(d.expires) });
         host.toast("Review link ready. Copy it and send it to your client.");
       }
     } catch (e) {
       const f = e as Failure;
       if (update && (f.status === 404 || f.status === 403)) await host.keep(undefined);
-      problem = f.message;
+      if (f.code === "plan") void checkPlan(); // (the card that offers the plans says it better)
+      else problem = f.message;
     } finally {
       busy = "";
     }
     await refresh();
+  }
+
+  /** The account's plan (once per opening, and again when asked). */
+  async function checkPlan(): Promise<void> {
+    if (checking || !server) return;
+    checking = true;
+    try {
+      account = await accountView(server);
+      if (account.view.plan === "free") problem = "";
+    } catch (e) {
+      problem = (e as Error).message;
+    } finally {
+      checking = false;
+    }
+    render();
   }
 
   async function stop(): Promise<void> {
@@ -181,7 +201,20 @@ export function createReviewPanel(host: ReviewHost) {
       return host.el.replaceChildren(root);
     }
     const ref = mine();
-    if (!ref) {
+    if (!ref && account && !paidPlan(account.view.plan)) {
+      const card = h("div", "ai-intro rv-intro rv-upgrade");
+      card.innerHTML = `<span class="ai-intro-ico">${icon("message", 22)}</span><strong>Review links come with Pro and Team</strong>
+<p>Send your client a link. They click anything on the page and say what they think, and their comments show up here, each one on the layer it's about.</p>`;
+      const plans = h("a", "tb-primary ai-wide rv-plans", "See the plans");
+      plans.href = `${server}/pricing`;
+      plans.target = "_blank";
+      plans.rel = "noreferrer";
+      card.append(plans, btn(checking ? "Checking…" : "I've upgraded: check again", null, "mini ai-wide rv-check", () => void checkPlan()));
+      const code = h("p", "ai-small", `Your account code: ${account.view.id || ""}`);
+      code.title = "If you've paid and it doesn't show, send us this code";
+      card.append(code);
+      root.append(card);
+    } else if (!ref) {
       const card = h("div", "ai-intro rv-intro");
       card.innerHTML = `<span class="ai-intro-ico">${icon("message", 22)}</span><strong>Share this page for review</strong>
 <p>Send your client a link. They click anything on the page and say what they think, and their comments show up here, each one on the layer it's about.</p>
@@ -254,6 +287,7 @@ export function createReviewPanel(host: ReviewHost) {
       if (mine()?.id !== loaded) { comments = []; version = 0; }
       render();
       if (mine()) void refresh();
+      else if (server && !account) void checkPlan();
       clearInterval(timer);
       timer = window.setInterval(() => { if (host.active() && !document.hidden && mine() && !busy) void refresh(); else if (!host.active()) clearInterval(timer); }, 30000);
     },

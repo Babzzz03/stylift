@@ -638,14 +638,18 @@ Page content and instructions are never stored or logged.
   `STYLELIFT_AI_FREE_DAILY_USD` (1), `STYLELIFT_DATA_DIR`, and `STYLELIFT_BEHIND_PROXY=1` behind a proxy.
 - The extension finds the server from `VITE_STYLELIFT_API` at build time (an https address). Without it the AI tab
   is hidden; for testing, Settings accepts a local server (`http://localhost:8787`).
-- Accounts are one file (`web/.data/ai-accounts.json`, git-ignored): fine for one server process. Payments will set
-  an account's plan (`Ledger.setPlan`).
+- Accounts are one file (`web/.data/ai-accounts.json`, git-ignored): fine for one server process. They work without
+  an AI key too (review links need them): `POST /api/account` makes one, `GET /api/account` gives its plan and credits.
+- Plans: Free 15 AI credits a month, Pro 300, Team 1,500 (shared). Until payments are connected, set a plan with
+  `STYLELIFT_ADMIN_KEY` (24+ characters): `POST /api/admin/plan {"account": "<id>", "plan": "pro"}` with
+  `Authorization: Bearer <admin key>`. A payment provider's webhook will call the same thing. Studio shows a free
+  account its code in the Review tab, for support.
 
 ### Review links server (`web/review.mjs`)
 The review page (`/r/<id>`, `web/site/assets/review.js` and `review.css`) shows the shared page in a sandbox of its
 own (`/r/<id>/<n>`: `sandbox allow-scripts`, no network, only this site may show it), with `review-frame.js` added for
-picking layers and placing pins. Anyone with the link can read and comment; only the key Studio keeps can update the
-page, mark comments done or stop sharing. Reviews are kept until 30 days after the last update
+picking layers and placing pins. Anyone with the link can read and comment; making a link needs a Pro or Team account, and only the key
+Studio keeps can update the page, mark comments done or stop sharing. Reviews are kept until 30 days after the last update
 (`STYLELIFT_REVIEW_DAYS`), then wiped: the files are overwritten, nothing of the page or its comments is left. New
 links and comments are limited per connection. Like the AI accounts, it's files in `STYLELIFT_DATA_DIR`, for one
 server process.

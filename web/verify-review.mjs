@@ -1,4 +1,4 @@
-// Review links, the server half (web/review.mjs), run for real: sharing a page, the review page and the shared page
+// Review links, the server half (web/review.mjs), run for real: sharing a page (Pro and Team only), the review page and the shared page
 // in its sandbox, comments from anyone with the link, what only the owner can do, a new version, stopping, and expiry.
 // After a review is stopped or expires, nothing of the page or its comments is left on disk.
 //   node web/verify-review.mjs
@@ -16,7 +16,7 @@ const servers = [];
 async function start(env = {}) {
   const port = 8500 + Math.floor(Math.random() * 90) + servers.length * 100;
   const dir = mkdtempSync(join(tmpdir(), "sl-review-data-"));
-  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: "ignore", env: { ...process.env, STYLELIFT_DATA_DIR: dir, ...env } });
+  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: "ignore", env: { ...process.env, STYLELIFT_DATA_DIR: dir, STYLELIFT_ADMIN_KEY: ADMIN, ...env } });
   servers.push(p);
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 60; i++) { try { await fetch(base + "/"); break; } catch { await sleep(150); } }
@@ -30,12 +30,27 @@ const call = async (base, path, { method = "GET", body, key, type = "application
   return { status: r.status, headers: r.headers, text, json };
 };
 const MARK = "sl-unique-content-7f3a";
+const ADMIN = "admin-key-for-tests-0123456789";
+/** A Pro account (made, then upgraded with the admin key, as a payment would). */
+const proAccount = async (base) => {
+  const token = (await call(base, "/api/account", { method: "POST", body: {} })).json.token;
+  await call(base, "/api/admin/plan", { method: "POST", body: { account: token.split(".")[0], plan: "pro" }, key: ADMIN });
+  return token;
+};
 const page = (h1) => `<!doctype html><html><head><title>Lumi</title></head><body><section data-sl-id="2"><h1 data-sl-id="3">${h1}</h1><p data-sl-id="4">${MARK}</p></section></body></html>`;
 
 try {
   const s = await start();
-  ok((await call(s.base, "/api/review", { method: "POST", body: "x", type: "text/plain" })).status === 415 && (await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: "not a page" }] } })).status === 400 && (await call(s.base, "/api/review", { method: "POST", body: { pages: [] } })).status === 400, "only json, and only real pages, are shared");
-  const made = await call(s.base, "/api/review", { method: "POST", body: { title: `Lumi <script>alert(1)</script>`, url: "https://lumi.example/", pages: [{ name: "Home", html: page("Pay like a local.") }, { name: "About", html: page("About us") }] } });
+  // review links come with Pro and Team
+  const free = (await call(s.base, "/api/account", { method: "POST", body: {} })).json?.token;
+  const asFree = await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: page("x") }] }, key: free });
+  ok((await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: page("x") }] } })).status === 401 && asFree.status === 402 && asFree.json?.code === "plan" && /Pro and Team/.test(asFree.json.error), "sharing needs an account on Pro or Team: a free one is told where review links are");
+  ok((await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "pro" }, key: "x".repeat(30) })).status === 403 && (await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "gold" }, key: ADMIN })).status === 400, "only the admin key sets a plan, and only to a real one");
+  const up = await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "pro" }, key: ADMIN });
+  ok(up.status === 200 && up.json.plan === "pro" && up.json.total === 300 && (await call(s.base, "/api/account", { key: free })).json?.plan === "pro", "upgraded to Pro: 300 AI credits, and the account says so");
+  const pro = free;
+  ok((await call(s.base, "/api/review", { method: "POST", body: "x", type: "text/plain", key: pro })).status === 415 && (await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: "not a page" }] }, key: pro })).status === 400 && (await call(s.base, "/api/review", { method: "POST", body: { pages: [] }, key: pro })).status === 400, "only json, and only real pages, are shared");
+  const made = await call(s.base, "/api/review", { method: "POST", key: pro, body: { title: `Lumi <script>alert(1)</script>`, url: "https://lumi.example/", pages: [{ name: "Home", html: page("Pay like a local.") }, { name: "About", html: page("About us") }] } });
   const { id, key, link } = made.json || {};
   ok(made.status === 201 && /^[\w-]{22}$/.test(id || "") && /^[\w-]{32}$/.test(key || "") && link === `${s.base}/r/${id}`, "sharing gives a link nobody can guess, and a key that stays with the one who shared it");
 
@@ -79,15 +94,19 @@ try {
 
   // expiry
   const e = await start({ STYLELIFT_REVIEW_KEEP_MS: "1500" });
-  const short = (await call(e.base, "/api/review", { method: "POST", body: { pages: [{ html: page("Short") }] } })).json;
+  const ePro = await proAccount(e.base);
+  const short = (await call(e.base, "/api/review", { method: "POST", key: ePro, body: { pages: [{ html: page("Short") }] } })).json;
   const fresh = (await call(e.base, `/r/${short.id}`)).status;
   await sleep(1800);
   ok(fresh === 200 && (await call(e.base, `/r/${short.id}`)).status === 404 && !readdirSync(e.dir).map((f) => readFileSync(join(e.dir, f), "utf8")).join("").includes(MARK), "after its time the link expires and the page is wiped");
 
   // limits
   let last = 0;
-  for (let i = 0; i < 41; i++) last = (await call(e.base, `/api/review/${(await call(e.base, "/api/review", { method: "POST", body: { pages: [{ html: page("L") }] } })).json?.id || "x".repeat(22)}/comments`, { method: "POST", body: { text: "hi" } })).status;
+  for (let i = 0; i < 41; i++) last = (await call(e.base, `/api/review/${(await call(e.base, "/api/review", { method: "POST", key: ePro, body: { pages: [{ html: page("L") }] } })).json?.id || "x".repeat(22)}/comments`, { method: "POST", body: { text: "hi" } })).status;
   ok(last === 404 || last === 429, "sharing and commenting are limited per connection");
+  // without an admin key on the server, there's no way to set a plan
+  const plain = await start({ STYLELIFT_ADMIN_KEY: "" });
+  ok((await call(plain.base, "/api/admin/plan", { method: "POST", body: { account: "x", plan: "pro" }, key: ADMIN })).status === 404, "without STYLELIFT_ADMIN_KEY there's no way to set a plan");
 } finally {
   for (const p of servers) p.kill();
 }

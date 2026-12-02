@@ -7,7 +7,7 @@
 //   node web/server.mjs --static <dir>    write the pages + assets as plain files (any static host; no live demo there)
 // Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed),
 // STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs;
-// review links: see review.mjs.
+// review links: see review.mjs. STYLELIFT_ADMIN_KEY (24+ characters) turns on /api/admin/plan to set an account's plan.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -17,7 +17,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
-import { createAi } from "./ai.mjs";
+import { aiSettings, createAccounts, createAi, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -135,8 +135,11 @@ function readBody(req, max = 4096) {
 // whatever the visitor wrote, so they can't be used to get round the limits)
 const BEHIND_PROXY = /^(1|true|yes)$/i.test(process.env.STYLELIFT_BEHIND_PROXY || "");
 const clientIp = (req) => (BEHIND_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean).pop()) || req.socket.remoteAddress || "";
-const ai = createAi({ send, readBody });
-const reviews = createReviews({ send, readBody, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
+const aiSet = aiSettings();
+const ledger = openLedger(aiSet); // the accounts: free, Pro or Team (AI credits, and review links on the paid plans)
+const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin });
+const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts });
+const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -144,6 +147,7 @@ const server = createServer(async (req, res) => {
   const ip = clientIp(req);
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
+    if (await accounts.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
     if (await reviews.handle(req, res, path, ip)) return;
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named

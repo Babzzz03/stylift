@@ -528,3 +528,6 @@ pre.code { margin: 0; max-height: 300px; overflow: auto; background: #141417; bo
 .rv-item p { margin: 0; color: var(--ink); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rv-item small { overflow: hidden; color: var(--dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .rv-empty { padding: 14px 4px; color: var(--muted); line-height: 1.5; }
+.rv-upgrade .rv-plans { justify-content: center; text-decoration: none; }
+.rv-upgrade .rv-check { justify-content: center; }
+.rv-upgrade .ai-small { margin-top: 2px; user-select: all; }
