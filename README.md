@@ -261,6 +261,11 @@ Everything you changed in the visual editor is baked into every export.
   and text the change made hard to read is nudged until it reads well. It's one undo step (⌘Z), and each answer's card
   can undo or redo just what the AI changed. Credits and the AI service's key live on StyleLift's server
   (`web/ai.mjs`); see *AI edits server* below.
+- **Review tab (review links)**: share the open page at a link nobody can guess. Your client opens it on StyleLift's
+  site, presses Comment (or C), clicks anything on the page and writes; each comment is pinned to the layer it's about,
+  at Desktop, Tablet or Phone size. Comments show up here with a count on the tab, and clicking one selects its layer.
+  Mark comments done, **Send my latest changes** (same link, comments kept, a new version) or **Stop sharing** (the
+  page and its comments are wiped). The page goes as one file with its pictures and fonts, every layer id kept.
 - **Smaller touches** — pinch or ⌘-scroll zooms around the pointer, also over the artboards; page colours
   as one-click swatches under every colour field; a CSS Grid section (columns, rows, gaps); **?** lists
   every shortcut. Everything above is saved in the page or its edit stylesheet, so every export carries it.
@@ -636,6 +641,15 @@ Page content and instructions are never stored or logged.
 - Accounts are one file (`web/.data/ai-accounts.json`, git-ignored): fine for one server process. Payments will set
   an account's plan (`Ledger.setPlan`).
 
+### Review links server (`web/review.mjs`)
+The review page (`/r/<id>`, `web/site/assets/review.js` and `review.css`) shows the shared page in a sandbox of its
+own (`/r/<id>/<n>`: `sandbox allow-scripts`, no network, only this site may show it), with `review-frame.js` added for
+picking layers and placing pins. Anyone with the link can read and comment; only the key Studio keeps can update the
+page, mark comments done or stop sharing. Reviews are kept until 30 days after the last update
+(`STYLELIFT_REVIEW_DAYS`), then wiped: the files are overwritten, nothing of the page or its comments is left. New
+links and comments are limited per connection. Like the AI accounts, it's files in `STYLELIFT_DATA_DIR`, for one
+server process.
+
 ### DeepSeek enrichment (optional)
 Add a key in **Settings (⚙)**. Then:
 - **Polish with DeepSeek** (page mode) fills DESIGN.md with evocative color names, grounded
@@ -725,8 +739,9 @@ npm run test:site                                  # jsdom: crawl + site project
 npm run test:studio                                # jsdom: Studio model — ids, breakpoint CSS, export (16 checks)
 npm run test:brand                                 # Brand Kit: colours, families, contrast, fonts, logos (61 checks)
 node scripts/verify-ai.mjs                         # AI edits in Studio: what's sent, the price, what a reply may change
-npm run test:web                                   # the website, and the AI edits server against a stand-in AI service
+npm run test:web                                   # the website, the AI edits server (stand-in AI service) and review links
 npm run test:ai-studio                             # Studio's AI tab through the real extension, server and a stand-in AI
+npm run test:review-studio                         # share from Studio, a client comments, back in Studio, through the real extension
 node scripts/verify-variants.mjs                   # jsdom: responsive layout merge (10 checks)
 npm run test:live              [url …]            # real headless Chrome: page extraction
 npm run test:live-capture      [--no-real] [url …] # real headless Chrome: capture engine (synthetic page

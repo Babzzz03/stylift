@@ -58,7 +58,7 @@ if (!AI_SERVER) {
     const v = input.value.trim().replace(/\/+$/, "");
     if (!LOCAL_SERVER.test(v)) return say("Use a local address, like http://localhost:8787.", "error");
     await chrome.storage.local.set({ aiServer: v });
-    say("Saved. Reopen Studio to see the AI tab.", "ok");
+    say("Saved. Reopen Studio to see the AI and Review tabs.", "ok");
   });
   (document.getElementById("ai-clear") as HTMLButtonElement).addEventListener("click", async () => {
     await chrome.storage.local.remove("aiServer");

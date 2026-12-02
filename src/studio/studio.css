@@ -358,8 +358,8 @@ body.panning, body.panning * { cursor: grabbing !important; user-select: none !i
 .mini.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* Design | Inspect */
-.panel-tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
-.panel-tabs button { background: transparent; border: 0; padding: 7px 10px 9px; color: var(--muted); font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.panel-tabs { display: flex; gap: 0; padding: 8px 6px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.panel-tabs button { flex: none; white-space: nowrap; background: transparent; border: 0; padding: 7px 7px 9px; color: var(--muted); font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .panel-tabs button:hover { color: var(--ink); }
 .panel-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
 .code-sec h4 { justify-content: flex-start; }
@@ -496,3 +496,35 @@ pre.code { margin: 0; max-height: 300px; overflow: auto; background: #141417; bo
 .ai-acts { display: flex; gap: 6px; }
 .ai-foot { margin: auto 0 0; padding-top: 6px; color: var(--dim); font-size: 11px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .ai-entry { animation: none; } }
+
+/* ── Review links (review-panel.ts) ── */
+#panel-tabs button[data-count]:not([data-count=""])::after { content: attr(data-count); display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; line-height: 1; vertical-align: 1px; }
+.rv { display: flex; flex-direction: column; gap: 12px; min-height: 100%; padding: 14px 12px 16px; }
+.rv-intro .ai-intro-ico { background: linear-gradient(135deg, #3b82f6, #22c3a6); box-shadow: 0 8px 20px -8px rgba(34, 195, 166, 0.7); }
+.rv-link { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+.rv-link-row { display: flex; gap: 6px; }
+.rv-url { padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); font: 11px/1.45 var(--mono); word-break: break-all; user-select: all; }
+.rv-link-row .mini { flex: 1; justify-content: center; }
+.rv-link .btn-row .mini { flex: 1 1 100%; justify-content: center; }
+.rv-link small { color: var(--dim); font-size: 11px; }
+.rv-open span:empty, .rv-refresh span:empty { display: none; }
+.rv-head { display: flex; align-items: center; gap: 7px; margin-top: 4px; }
+.rv-head b { font-size: 12.5px; font-weight: 600; }
+.rv-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: #bcd3ff; font-size: 10.5px; font-weight: 600; }
+.rv-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.rv-refresh { padding: 4px 6px; }
+.rv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rv-item { display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; }
+.rv-item:hover { border-color: #3d3d45; }
+.rv-item.done { opacity: 0.55; }
+.rv-item-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.rv-n { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50% 50% 50% 3px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; }
+.rv-item.done .rv-n { background: var(--dim); }
+.rv-item-head b { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.rv-item-head time { margin-left: auto; color: var(--dim); font-size: 11px; white-space: nowrap; }
+.rv-done { flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); cursor: pointer; }
+.rv-done:hover { border-color: var(--good); color: var(--good); }
+.rv-done.on { border-color: var(--good); background: rgba(74, 222, 128, 0.15); color: var(--good); }
+.rv-item p { margin: 0; color: var(--ink); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-item small { overflow: hidden; color: var(--dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.rv-empty { padding: 14px 4px; color: var(--muted); line-height: 1.5; }

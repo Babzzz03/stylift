@@ -21,6 +21,7 @@
     "test:fidelity": "node scripts/verify-fidelity.mjs",
     "test:frameworks": "node scripts/verify-frameworks.mjs",
     "test:ai-studio": "node scripts/verify-ai-studio.mjs",
+    "test:review-studio": "node scripts/verify-review-studio.mjs",
     "test:studio": "node scripts/verify-studio-model.mjs",
     "test:brand": "node scripts/verify-brand.mjs",
     "test:mirror": "node scripts/verify-mirror.mjs",
@@ -42,7 +43,7 @@
     "test:3d-compare": "node scripts/verify-3d-compare.mjs",
     "test:figma": "node scripts/verify-figma.mjs",
     "test:mcp": "cd mcp-server && STYLELIFT_DIST=../dist-test node verify.mjs",
-    "test:web": "node web/verify.mjs --no-live && node web/verify-ai.mjs"
+    "test:web": "node web/verify.mjs --no-live && node web/verify-ai.mjs && node web/verify-review.mjs"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.143.0",

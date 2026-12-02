@@ -6,7 +6,8 @@
 //   node web/server.mjs [--port 8787]
 //   node web/server.mjs --static <dir>    write the pages + assets as plain files (any static host; no live demo there)
 // Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed),
-// STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs.
+// STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs;
+// review links: see review.mjs.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
 import { createAi } from "./ai.mjs";
+import { createReviews, reviewPage } from "./review.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -43,8 +45,9 @@ function renderPage(route) {
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
     .replace(/\{\{email\}\}/g, fill.email);
   const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
-  return page.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
+  return withIcons(page);
 }
+const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
 
 // Icons written into the page: {{icon:name}} — a Lucide icon or a brand logo in the text colour; {{brand:name}} — a
 // brand logo in its own colour (light on this dark site when the brand's colour is black).
@@ -133,6 +136,7 @@ function readBody(req, max = 4096) {
 const BEHIND_PROXY = /^(1|true|yes)$/i.test(process.env.STYLELIFT_BEHIND_PROXY || "");
 const clientIp = (req) => (BEHIND_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean).pop()) || req.socket.remoteAddress || "";
 const ai = createAi({ send, readBody });
+const reviews = createReviews({ send, readBody, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -141,6 +145,7 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
     if (await ai.handle(req, res, path, ip)) return;
+    if (await reviews.handle(req, res, path, ip)) return;
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
     const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);

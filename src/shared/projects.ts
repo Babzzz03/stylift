@@ -6,6 +6,7 @@
 // pages and each page's html + edits live in their own record ("pages" store), so an autosave writes only
 // the page being edited, not every page of the site.
 import type { BrandUse } from "../studio/brand";
+import type { ReviewRef } from "../studio/review-panel";
 import type { StyleEdits } from "../studio/model";
 
 export interface StudioPageRef {
@@ -34,6 +35,8 @@ export interface StudioProject {
   grids?: Partial<Record<"base" | "tablet" | "phone", { columns: number; gutter: number; margin: number }>>;
   /** the brand kit on this project (every page of it): applied to the artboards and exports, never written into them */
   brand?: BrandUse;
+  /** review links, one per page that's shared ("0" for a one page project): the key that runs each one stays here */
+  reviews?: Record<string, ReviewRef>;
 }
 export interface StudioPageData {
   html: string;

@@ -46,6 +46,7 @@ import { createBrandPanel } from "./brand-panel";
 import { describePart, markedText, safeCss, safeWords, setWords, type AiPlan, type AiReply } from "./ai";
 import { textKind } from "./ai";
 import { createAiPanel, type AiDone } from "./ai-panel";
+import { createReviewPanel } from "./review-panel";
 import { harderToRead, lookAtDocument } from "./brand-measure";
 import { contrast as ratioOf, hex as rgbHex, parseColor as readColor, readableOn, type BrandKit } from "./brand";
 import { closeMenu, menuOpen, openMenu, type MenuEntry } from "./menu";
@@ -371,6 +372,45 @@ const aiPanel = createAiPanel({
   apply: applyAi,
   select: (id) => select(id),
   toast,
+});
+// ── review links (review-panel.ts, web/review.mjs): the open page shared at a link, clients' comments back here ──────
+const reviewPanel = createReviewPanel({
+  el: propsEl,
+  active: () => panelTab === "review",
+  current: () => S.project?.reviews?.[String(S.page)],
+  async keep(ref) {
+    if (!S.project) return;
+    const reviews = { ...(S.project.reviews || {}) };
+    if (ref) reviews[String(S.page)] = ref;
+    else delete reviews[String(S.page)];
+    S.project = { ...S.project, reviews };
+    await saveNow();
+  },
+  async page(say) {
+    if (!S.project || !S.doc) throw new Error("Open a page first.");
+    await saveNow();
+    // the page as the exports make it, every layer id kept (comments are pinned to layers), pictures and fonts in it
+    const use = S.project.brand;
+    const d = S.doc.cloneNode(true) as Document;
+    if (use?.on) placeLogos(d, use, S.page);
+    const ids = Array.from(d.querySelectorAll(`[${ID_ATTR}]`)).map((e) => e.getAttribute(ID_ATTR)!);
+    let html = buildExportHtml(d, S.edits, ids);
+    if (use?.on) html = applyBrand(html, use, S.page);
+    say("Packing the page with its pictures and fonts…");
+    const out = await inlineForOffline(html, S.project.url, { fetchText, fetchData: makeDataFetcher() });
+    const name = S.project.pageList?.[S.page]?.title || S.project.title || "Page";
+    return { title: S.project.title || name, url: S.project.pageList?.[S.page]?.url || S.project.url, name, html: out };
+  },
+  show(layer) {
+    if (!S.doc || !byId(S.doc, layer)) return false;
+    select(layer);
+    return true;
+  },
+  toast,
+  count(n) {
+    const tab = document.querySelector<HTMLElement>('#panel-tabs [data-tab="review"]');
+    if (tab) tab.dataset.count = n ? String(n) : "";
+  },
 });
 /** The selected part as it's seen on the artboard being edited, ready to send. */
 function aiPlan(): AiPlan | null | "big" {
@@ -1652,6 +1692,10 @@ function renderProps(): void {
   }
   if (panelTab === "inspect") return renderInspect();
   if (panelTab === "ai") return void aiPanel.show();
+  if (panelTab === "review") {
+    if (!propsEl.querySelector(".rv")) void reviewPanel.show(); // it draws itself; selecting a layer doesn't redraw it
+    return;
+  }
   if (isMulti() && S.doc) return renderMultiProps();
   if (!S.sel || !S.doc) {
     propsEl.innerHTML = `${S.doc ? `<div class="sec ab-sec"></div>` : ""}<div class="empty-props"><span class="empty-ico">${icon("cursor", 22)}</span><strong>Select a layer</strong><span>Click anything on a canvas or in the Layers panel. Double click text to edit it in place.</span>
@@ -4295,7 +4339,7 @@ function endResizeEl(): void {
 
 // ── Inspect: the selected layer's code — exactly what the exports contain for it ──────────────────
 // (the idea of Penpot's Inspect mode; written for StyleLift's own model: the saved page + edit sheet)
-type PanelTab = "design" | "inspect" | "brand" | "ai";
+type PanelTab = "design" | "inspect" | "brand" | "ai" | "review";
 let panelTab: PanelTab = "design";
 let aiOn = false; // there's an AI server to ask (the build's, or a local one set in Settings)
 /** The AI tab, for this layer, ready to type. */
@@ -4626,6 +4670,7 @@ async function boot(): Promise<void> {
   void aiPanel.available().then((on) => {
     aiOn = on;
     document.querySelector<HTMLElement>('#panel-tabs [data-tab="ai"]')!.hidden = !on;
+    document.querySelector<HTMLElement>('#panel-tabs [data-tab="review"]')!.hidden = !on;
   });
   window.addEventListener("resize", placeToolbar);
   renderScopeTabs();
@@ -4865,10 +4910,11 @@ async function boot(): Promise<void> {
   }
   const changed = openDoc(html, edits);
   renderPages();
+  void reviewPanel.reload();
   if (changed) scheduleSave();
   else setSaveState("saved");
   // test hook
-  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, aiPanel, aiPlan, applyAi, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
+  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, aiPanel, aiPlan, applyAi, reviewPanel, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
 }
 /** Show a document on the canvas (the project's page, or one page of a site). True if ids were added. */
 function openDoc(html: string, edits: StyleEdits): boolean {
@@ -4905,6 +4951,7 @@ async function openPage(i: number): Promise<void> {
   S.future = h?.future || [];
   const changed = openDoc(d?.html || "<!doctype html><html><body></body></html>", d?.edits || {});
   renderPages();
+  void reviewPanel.reload(); // each page has its own link and comments
   if (changed) scheduleSave();
   else void saveNow(); // remember which page is open
 }
