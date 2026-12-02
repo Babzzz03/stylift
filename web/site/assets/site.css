@@ -824,9 +824,6 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 .use .via { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .use .via span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
 .use .via .i { width: 13px; height: 13px; }
-.notice { margin-top: 20px; display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; border-radius: 18px; border: 1px solid #f1dfb8; background: #fff8ea; font-size: 14.5px; color: #5e4a1f; }
-.notice > .i { width: 18px; height: 18px; color: var(--warn); margin-top: 2px; }
-.notice a { color: #3e2f0c; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- AI ---------- */
 .ai { display: grid; grid-template-columns: 1fr 1.05fr; gap: 52px; align-items: center; }
