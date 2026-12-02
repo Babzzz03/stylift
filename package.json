@@ -9,7 +9,7 @@
     "build": "node scripts/build-wp-plugin.mjs && node scripts/build-runtime.mjs && node scripts/build-figma-plugin.mjs && tsc --noEmit && tsc -p figma-plugin && vite build",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/make-icons.mjs",
-    "test": "node scripts/verify.mjs && node scripts/verify-component.mjs && node scripts/verify-edit.mjs && node scripts/verify-jsx.mjs && node scripts/verify-offline.mjs && node scripts/verify-project.mjs && node scripts/verify-site.mjs && node scripts/verify-studio-model.mjs && node scripts/verify-brand.mjs && node scripts/verify-variants.mjs && node scripts/verify-wordpress.mjs && node scripts/verify-mirror.mjs && node scripts/verify-preview.mjs && node scripts/verify-publish.mjs && node scripts/verify-report.mjs && node scripts/verify-align.mjs && node scripts/verify-motion.mjs",
+    "test": "node scripts/verify.mjs && node scripts/verify-component.mjs && node scripts/verify-edit.mjs && node scripts/verify-jsx.mjs && node scripts/verify-offline.mjs && node scripts/verify-project.mjs && node scripts/verify-site.mjs && node scripts/verify-studio-model.mjs && node scripts/verify-brand.mjs && node scripts/verify-ai.mjs && node scripts/verify-variants.mjs && node scripts/verify-wordpress.mjs && node scripts/verify-mirror.mjs && node scripts/verify-preview.mjs && node scripts/verify-publish.mjs && node scripts/verify-report.mjs && node scripts/verify-align.mjs && node scripts/verify-motion.mjs",
     "test:tokens": "node scripts/verify.mjs",
     "test:component": "node scripts/verify-component.mjs",
     "test:edit": "node scripts/verify-edit.mjs",
@@ -20,6 +20,7 @@
     "test:e2e": "node scripts/verify-e2e.mjs",
     "test:fidelity": "node scripts/verify-fidelity.mjs",
     "test:frameworks": "node scripts/verify-frameworks.mjs",
+    "test:ai-studio": "node scripts/verify-ai-studio.mjs",
     "test:studio": "node scripts/verify-studio-model.mjs",
     "test:brand": "node scripts/verify-brand.mjs",
     "test:mirror": "node scripts/verify-mirror.mjs",
@@ -41,7 +42,7 @@
     "test:3d-compare": "node scripts/verify-3d-compare.mjs",
     "test:figma": "node scripts/verify-figma.mjs",
     "test:mcp": "cd mcp-server && STYLELIFT_DIST=../dist-test node verify.mjs",
-    "test:web": "node web/verify.mjs --no-live"
+    "test:web": "node web/verify.mjs --no-live && node web/verify-ai.mjs"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.143.0",

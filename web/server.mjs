@@ -5,7 +5,8 @@
 // visitor's browser.
 //   node web/server.mjs [--port 8787]
 //   node web/server.mjs --static <dir>    write the pages + assets as plain files (any static host; no live demo there)
-// Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed).
+// Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed),
+// STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
+import { createAi } from "./ai.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -116,21 +118,29 @@ function send(res, code, body, type = "application/json; charset=utf-8", extra =
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
+// the bytes are put together before they're read as text: a letter can be split between two pieces
 function readBody(req, max = 4096) {
   return new Promise((res, rej) => {
-    let b = "";
-    req.on("data", (c) => { b += c; if (b.length > max) { rej(new Error("too large")); req.destroy(); } });
-    req.on("end", () => res(b));
+    const parts = [];
+    let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > max) { rej(new Error("too large")); req.destroy(); } else parts.push(c); });
+    req.on("end", () => res(Buffer.concat(parts).toString("utf8")));
     req.on("error", rej);
   });
 }
+// who's asking: the connection itself, unless a proxy in front says (the last address it adds; the earlier ones are
+// whatever the visitor wrote, so they can't be used to get round the limits)
+const BEHIND_PROXY = /^(1|true|yes)$/i.test(process.env.STYLELIFT_BEHIND_PROXY || "");
+const clientIp = (req) => (BEHIND_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean).pop()) || req.socket.remoteAddress || "";
+const ai = createAi({ send, readBody });
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
 const server = createServer(async (req, res) => {
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  const ip = clientIp(req);
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
+    if (await ai.handle(req, res, path, ip)) return;
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
     const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
@@ -203,4 +213,4 @@ const server = createServer(async (req, res) => {
     return send(res, 500, { error: "Something went wrong." });
   }
 });
-server.listen(PORT, () => console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"})`));
+server.listen(PORT, () => console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`));

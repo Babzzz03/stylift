@@ -1,6 +1,7 @@
 import { currentModel, type Settings } from "../shared/types";
 import { loadWp, saveWp, wpConfigured, wpStatus } from "../shared/wordpress";
 import { loadPublishSettings, savePublishSettings, whoAmI } from "../shared/publish";
+import { AI_SERVER, LOCAL_SERVER } from "../studio/ai";
 
 const keyInput = document.getElementById("key") as HTMLInputElement;
 const modelSelect = document.getElementById("model") as HTMLSelectElement;
@@ -41,6 +42,30 @@ clearBtn.addEventListener("click", async () => {
 });
 
 load();
+
+// ── AI edits: a local test server (only in versions without their own) ──────────
+if (!AI_SERVER) {
+  const card = document.getElementById("ai-card") as HTMLElement;
+  const input = document.getElementById("ai-server") as HTMLInputElement;
+  const status = document.getElementById("ai-status") as HTMLDivElement;
+  const say = (msg: string, kind: "ok" | "error" | "" = "") => {
+    status.textContent = msg;
+    status.className = "status" + (kind ? " " + kind : "");
+  };
+  card.hidden = false;
+  void chrome.storage.local.get("aiServer").then((s) => (input.value = String(s.aiServer || "")));
+  (document.getElementById("ai-save") as HTMLButtonElement).addEventListener("click", async () => {
+    const v = input.value.trim().replace(/\/+$/, "");
+    if (!LOCAL_SERVER.test(v)) return say("Use a local address, like http://localhost:8787.", "error");
+    await chrome.storage.local.set({ aiServer: v });
+    say("Saved. Reopen Studio to see the AI tab.", "ok");
+  });
+  (document.getElementById("ai-clear") as HTMLButtonElement).addEventListener("click", async () => {
+    await chrome.storage.local.remove("aiServer");
+    input.value = "";
+    say("Cleared.", "ok");
+  });
+}
 
 // ── WordPress connection ──────────────────────────────────────────────────────
 const wpSite = document.getElementById("wp-site") as HTMLInputElement;

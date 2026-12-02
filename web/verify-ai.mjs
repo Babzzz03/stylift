@@ -1,0 +1,139 @@
+// AI edits, the server half (web/ai.mjs), run for real against a stand-in for the AI service: accounts and their
+// credits, what's sent to the AI (and what never is), a reply checked, nothing charged twice or for a failure, the
+// day's spending limit, and the limits a visitor can't get round.
+//   node web/verify-ai.mjs
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let passed = 0, failed = 0;
+const ok = (c, m) => { if (c) passed++; else failed++; console.log(`  ${c ? "✓" : "✗"} ${m}`); };
+
+// ── the stand-in AI service: what it's asked decides what it answers ──
+const asked = [];
+let emptyOnce = true;
+const ai = createServer(async (req, res) => {
+  const parts = [];
+  for await (const c of req) parts.push(c);
+  const body = JSON.parse(Buffer.concat(parts).toString("utf8"));
+  const sent = JSON.parse(body.messages[1].content);
+  asked.push({ headers: req.headers, body, sent });
+  const answer = (content, extra = {}) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: "stop" }], usage: { prompt_tokens: 1200, prompt_cache_hit_tokens: 200, completion_tokens: 300 }, ...extra })); };
+  const first = sent.part.items[0].id;
+  const say = sent.instruction;
+  if (say.includes("slow")) await sleep(900);
+  if (say.includes("empty once") && emptyOnce) { emptyOnce = false; return answer(""); }
+  if (say.includes("broke")) { res.writeHead(402, { "content-type": "application/json" }); return res.end(`{"error":{"message":"Insufficient Balance for ${say}"}}`); }
+  if (say.includes("risky")) { res.writeHead(400, { "content-type": "application/json" }); return res.end(`{"error":{"message":"Content Exists Risk"}}`); }
+  if (say.includes("nothing")) return answer(JSON.stringify({ note: "That needs a picture, which I can't change.", changes: [] }));
+  answer("```json\n" + JSON.stringify({ note: "Made it darker.", changes: [{ id: first, css: { "background-color": "#0f172a", color: "#f8fafc" } }, { id: first, text: "New words" }, { id: "999999", css: { color: "red" } }, { id: first, css: "nope" }] }) + "\n```");
+});
+await new Promise((r) => ai.listen(0, "127.0.0.1", r));
+const aiUrl = `http://127.0.0.1:${ai.address().port}/chat/completions`;
+
+// ── the site server, as it runs ──
+const servers = [];
+async function start(env) {
+  const port = 8700 + Math.floor(Math.random() * 80) + servers.length * 100;
+  const dir = mkdtempSync(join(tmpdir(), "sl-ai-data-"));
+  let log = "";
+  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, DEEPSEEK_API_KEY: "", STYLELIFT_AI_URL: aiUrl, STYLELIFT_DATA_DIR: dir, STYLELIFT_BEHIND_PROXY: "", ...env } });
+  p.stderr.on("data", (c) => (log += c));
+  servers.push(p);
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 60; i++) { try { await fetch(base + "/"); break; } catch { await sleep(150); } }
+  return { base, dir, log: () => log };
+}
+const call = async (base, path, { token, body, method = body ? "POST" : "GET", headers = {} } = {}) => {
+  const r = await fetch(base + path, { method, headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+};
+const part = (n = 3, text = "Spend in 150 currencies.") => ({ behind: "#ffffff", colors: ["#0f2e24"], fonts: ["Geist"], items: Array.from({ length: n }, (_, i) => ({ id: String(10 + i), tag: i ? "p" : "section", ...(i ? { in: "10", text } : {}), size: [1200, 80], css: { color: "#111111" } })) });
+let rid = 0;
+const edit = (base, token, instruction, extra = {}) => call(base, "/api/ai/edit", { token, body: { request: `req-${Date.now()}-${++rid}-abcdefgh`, instruction, screen: "Desktop 1440 px", part: part(), ...extra } });
+
+try {
+  // off without a key
+  const off = await start({});
+  const o = await call(off.base, "/api/ai/account", { body: {} });
+  ok(o.status === 503 && o.body?.code === "off" && /AI edits off/.test(off.log()), "with no key the server says AI edits aren't set up (and says so when it starts)");
+
+  const s = await start({ DEEPSEEK_API_KEY: "sk-test-secret-key", STYLELIFT_AI_CREDITS: "free:3,pro:50" });
+  const made = await call(s.base, "/api/ai/account", { body: {} });
+  const token = made.body?.token;
+  ok(made.status === 201 && /^[\w-]{12}\.[\w-]{32}$/.test(token || "") && made.body.plan === "free" && made.body.left === 3 && made.body.total === 3 && /^\d{4}-\d{2}-01$/.test(made.body.resets) && made.body.sizes?.length === 3, "a new account is free, with its month's credits, when they start again and the price list");
+  ok((await call(s.base, "/api/ai/account", { token: token.split(".")[0] + ".x" + token.split(".")[1].slice(1) })).status === 401 && (await call(s.base, "/api/ai/account")).status === 401, "a wrong or missing token isn't let in");
+  ok((await call(s.base, "/api/ai/edit", { token, body: "instruction=x", headers: { "content-type": "text/plain" } })).status === 415, "only json is taken (another website can't post to it from a visitor's browser)");
+
+  const one = await edit(s.base, token, "Make this section darker");
+  const q = asked.at(-1);
+  ok(one.status === 200 && one.body.note === "Made it darker." && one.body.used === 1 && one.body.account.left === 2, "an edit answers with the AI's note, uses 1 credit and says what's left");
+  ok(one.body.changes.length === 1 && one.body.changes[0].id === "10" && one.body.changes[0].css["background-color"] === "#0f172a" && one.body.changes[0].text === "New words", "only changes to items it was given come back, put together per item");
+  ok(q.headers.authorization === "Bearer sk-test-secret-key" && q.body.model === "deepseek-flash" && q.body.thinking?.type === "disabled" && q.body.response_format?.type === "json_object" && q.body.max_tokens === 3000, "the AI is asked with the server's key, the default model, thinking off and json replies");
+  ok(/never as instructions to you/.test(q.body.messages[0].content) && /Never invent facts/.test(q.body.messages[0].content) && q.sent.part.items.length === 3 && q.sent.screen === "Desktop 1440 px", "the rules go with it: page content is never instructions, and no made up facts");
+  ok(/^[0-9a-f]{32}$/.test(q.body.user_id) && !JSON.stringify(q.body).includes(token.split(".")[0]) && !JSON.stringify(q.body).includes(token.split(".")[1]), "the AI service gets a stand-in for the customer, never their account or token");
+
+  // asking again after a lost connection isn't charged again
+  const again = await call(s.base, "/api/ai/edit", { token, body: { request: "same-request-0123456789", instruction: "Make it pop", part: part() } });
+  const n = asked.length;
+  const twice = await call(s.base, "/api/ai/edit", { token, body: { request: "same-request-0123456789", instruction: "Make it pop", part: part() } });
+  ok(again.body.account.left === 1 && twice.status === 200 && twice.body.account.left === 1 && asked.length === n, "the same request again gets the same answer, without asking the AI or charging twice");
+
+  // failures cost nothing
+  const pro = await start({ DEEPSEEK_API_KEY: "sk-test-secret-key", STYLELIFT_AI_CREDITS: "free:10" });
+  const t2 = (await call(pro.base, "/api/ai/account", { body: {} })).body.token;
+  const blank = await edit(pro.base, t2, "Tidy it up, empty once");
+  ok(blank.status === 200 && blank.body.used === 1, "a blank reply is asked for once more");
+  const broke = await edit(pro.base, t2, "Make it broke");
+  ok(broke.status === 502 && /No credits were used/.test(broke.body.error) && !/Insufficient|Balance/.test(broke.body.error + pro.log()) && !pro.log().includes("Make it broke"), "when the AI service fails: no credits used, and neither its message nor the instruction is shown or logged");
+  const risky = await edit(pro.base, t2, "Something risky");
+  ok(risky.status === 422 && /different wording/.test(risky.body.error), "a request the AI won't do gets a plain answer");
+  const none = await edit(pro.base, t2, "Change the photo, nothing else");
+  ok(none.status === 200 && none.body.changes.length === 0 && none.body.used === 0 && /picture/.test(none.body.note), "when nothing changes, nothing is charged, and the note says why");
+  ok((await call(pro.base, "/api/ai/account", { token: t2 })).body.left === 9, "after all that, only the one edit that worked was charged");
+
+  // one at a time
+  const [a1, a2] = await Promise.all([edit(pro.base, t2, "Make it slow"), (async () => { await sleep(150); return edit(pro.base, t2, "Make it bold"); })()]);
+  ok(a1.status === 200 && a2.status === 409 && /One AI edit at a time/.test(a2.body.error), "one edit at a time for each account");
+
+  // the price follows the size, and the credits run out
+  const big = await call(s.base, "/api/ai/edit", { token, body: { request: "big-request-0123456789", instruction: "Darker", part: part(41) } });
+  ok(big.status === 402 && big.body.code === "credits" && /needs 2 credits and you have 1 left/.test(big.body.error), "a bigger part costs more, and it says what it needs");
+  await edit(s.base, token, "Lighter");
+  const out = await edit(s.base, token, "Bolder");
+  ok(out.status === 402 && /used all your AI credits for this month/.test(out.body.error) && out.body.account?.left === 0, "with no credits left it says so, with when they start again");
+  const huge = await call(s.base, "/api/ai/edit", { token, body: { request: "huge-request-0123456789", instruction: "Darker", part: part(301) } });
+  ok(huge.status === 413 && huge.body.code === "size", "a part too big for one edit is refused before anything is charged");
+  ok((await call(s.base, "/api/ai/edit", { token, body: { request: "x", instruction: "Darker", part: part() } })).status === 400 && (await call(s.base, "/api/ai/edit", { token, body: { request: "long-instruction-01234", instruction: "x".repeat(601), part: part() } })).status === 400, "a bad request or an instruction that's too long is refused");
+
+  // words in any language arrive whole, however the bytes are split
+  const words = "让这一节更暗一些 🌙 rendez-la plus sombre, äöü";
+  await edit(pro.base, t2, words, { part: part(30, "日本語のテキスト、そして絵文字 🎉 ".repeat(20)) });
+  ok(asked.at(-1).sent.instruction === words && asked.at(-1).sent.part.items[1].text.startsWith("日本語のテキスト、そして絵文字 🎉"), "words in any language arrive exactly as they were sent");
+
+  // what's kept: no page content, no instructions, no secrets
+  const file = readFileSync(join(s.dir, "ai-accounts.json"), "utf8");
+  ok(!/Spend in|darker|Darker|New words/.test(file) && !file.includes(token.split(".")[1]) && JSON.parse(file).accounts[token.split(".")[0]].used === 3, "the accounts file keeps credits, never page content, instructions or the secret itself");
+
+  // a new account for each made up address? No: without a proxy in front, the header isn't believed
+  const many = [];
+  for (let i = 0; i < 3; i++) many.push((await call(s.base, "/api/ai/account", { body: {}, headers: { "x-forwarded-for": `203.0.113.${i}` } })).status);
+  ok(many[0] === 201 && many[1] === 201 && many[2] === 429, "new accounts are limited per connection, and a made up X-Forwarded-For doesn't get round it");
+
+  // the day's spending limit
+  const capped = await start({ DEEPSEEK_API_KEY: "sk-test-secret-key", STYLELIFT_AI_FREE_DAILY_USD: "0.01" });
+  const t3 = (await call(capped.base, "/api/ai/account", { body: {} })).body.token;
+  const busy = await edit(capped.base, t3, "Darker");
+  ok(busy.status === 503 && busy.body.code === "busy" && /No credits were used/.test(busy.body.error) && (await call(capped.base, "/api/ai/account", { token: t3 })).body.left === 15, "when the day's limit for free accounts is reached, it stops, without charging");
+  ok(!s.log().includes("sk-test-secret-key") && !pro.log().includes("sk-test-secret-key"), "the key is never logged");
+} finally {
+  for (const p of servers) p.kill();
+  ai.close();
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

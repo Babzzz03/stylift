@@ -58,6 +58,9 @@ export async function lookAt(html: string, url = ""): Promise<PageLook> {
   }
 }
 
+/** Look at a page that's already laid out (an artboard), without loading it again. */
+export const lookAtDocument = (d: Document): PageLook => read(d, "", "");
+
 function read(d: Document, html: string, url: string): PageLook {
   const win = d.defaultView!;
   const weights = new Map<string, number>();

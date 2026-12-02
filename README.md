@@ -84,6 +84,9 @@ The page is split into real, named components instead of one giant file:
   (`Header`, `Navigation`, `Footer`, `Newsletter`), then headings. Utility classes (Tailwind,
   Bootstrap, Webflow helpers) and code-like text never become names;
 - a section that is most of the page is split again, recursively; tiny empty elements are inlined;
+- a `<main>` (or a wrapper near the top) whose children are mostly sections is opened up, so each section becomes its
+  own component; known section names (Hero, Features, Pricing, Stats, Cta…) are used before headings, and "Footer"
+  only near the end of the page;
 - Framer pages that ship separate desktop / tablet / phone copies get `desktop/`, `tablet/`,
   `phone/` folders, labelled from Framer's own breakpoint data;
 - components are plain React with no props. In Next.js they stay Server Components unless they
@@ -249,6 +252,15 @@ Everything you changed in the visual editor is baked into every export.
   (from Google Fonts or an uploaded file), and the header and footer logos are swapped, with a second logo for dark
   backgrounds. Text that would get hard to read is adjusted. The saved page is never rewritten: "Show original" and
   "Remove" give back the same export as before. Kits can be saved and used in other projects.
+- **AI tab (AI edits)**: pick a section or some text and say what to change ("make this section darker", "rewrite
+  this for dentists"); ⌘K or the layer menu's **Ask AI** opens it. Only the picked part goes, as data: its items,
+  their own styles and their words, with styled words marked (`Pay like <1>a local</1>.`) so a rewrite keeps them.
+  The reply is checked before anything is used: only looks (no addresses, positioning, variables or escapes, and a
+  background picture only as a gradient) and plain words, never markup. Hidden copies of the same words (other screen
+  sizes, a ticker's repeat) change with them, an icon's shapes take its new colour, split text is rebuilt word by word,
+  and text the change made hard to read is nudged until it reads well. It's one undo step (⌘Z), and each answer's card
+  can undo or redo just what the AI changed. Credits and the AI service's key live on StyleLift's server
+  (`web/ai.mjs`); see *AI edits server* below.
 - **Smaller touches** — pinch or ⌘-scroll zooms around the pointer, also over the artboards; page colours
   as one-click swatches under every colour field; a CSS Grid section (columns, rows, gaps); **?** lists
   every shortcut. Everything above is saved in the page or its edit stylesheet, so every export carries it.
@@ -608,6 +620,22 @@ blank page. Known gap: components that swap to a different *component* variant w
 width (e.g. a Framer navigation that becomes a menu button on phones) still show their desktop
 variant at that width.
 
+### AI edits server (`web/ai.mjs`)
+Studio's AI tab talks to StyleLift's own server, never to the AI service directly, so the key never ships in the
+extension. The server keeps each account's credits (free, Pro, Team; a bigger part costs more, by the price list it
+sends Studio), holds the most an edit could cost before asking and settles the real cost after, refunds anything that
+fails or changes nothing, answers the same request again without charging twice, allows one edit at a time per account,
+limits new accounts per connection, and stops for the day at a spending limit (with a smaller share for free accounts).
+Page content and instructions are never stored or logged.
+
+- Settings (environment or `.env.local`): `DEEPSEEK_API_KEY`, `STYLELIFT_AI_MODEL` (`deepseek-flash` by default,
+  or `deepseek-v4-pro`), `STYLELIFT_AI_CREDITS` (`free:15,pro:300,team:1500`), `STYLELIFT_AI_DAILY_USD` (5),
+  `STYLELIFT_AI_FREE_DAILY_USD` (1), `STYLELIFT_DATA_DIR`, and `STYLELIFT_BEHIND_PROXY=1` behind a proxy.
+- The extension finds the server from `VITE_STYLELIFT_API` at build time (an https address). Without it the AI tab
+  is hidden; for testing, Settings accepts a local server (`http://localhost:8787`).
+- Accounts are one file (`web/.data/ai-accounts.json`, git-ignored): fine for one server process. Payments will set
+  an account's plan (`Ledger.setPlan`).
+
 ### DeepSeek enrichment (optional)
 Add a key in **Settings (⚙)**. Then:
 - **Polish with DeepSeek** (page mode) fills DESIGN.md with evocative color names, grounded
@@ -696,6 +724,9 @@ npm run test:component
 npm run test:site                                  # jsdom: crawl + site project + Elementor (40 checks)
 npm run test:studio                                # jsdom: Studio model — ids, breakpoint CSS, export (16 checks)
 npm run test:brand                                 # Brand Kit: colours, families, contrast, fonts, logos (61 checks)
+node scripts/verify-ai.mjs                         # AI edits in Studio: what's sent, the price, what a reply may change
+npm run test:web                                   # the website, and the AI edits server against a stand-in AI service
+npm run test:ai-studio                             # Studio's AI tab through the real extension, server and a stand-in AI
 node scripts/verify-variants.mjs                   # jsdom: responsive layout merge (10 checks)
 npm run test:live              [url …]            # real headless Chrome: page extraction
 npm run test:live-capture      [--no-real] [url …] # real headless Chrome: capture engine (synthetic page

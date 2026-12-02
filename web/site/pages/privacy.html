@@ -3,7 +3,7 @@
 
 <section class="page-head">
   <div class="narrow">
-    <span class="chip plain" data-reveal>Last updated November 30, 2026</span>
+    <span class="chip plain" data-reveal>Last updated December 2, 2026</span>
     <h1 class="h1" data-reveal style="--d:.06s">Privacy</h1>
     <p class="lead" data-reveal style="--d:.12s">The short version: the extension works on your computer, we don't collect your browsing, and we don't sell anything about you.</p>
   </div>
@@ -12,7 +12,7 @@
 <article class="narrow prose legal" style="width:min(720px, 100% - 40px)">
   <h2>The Chrome extension</h2>
   <ul>
-    <li><strong>Captures run in your browser.</strong> When you click Capture, StyleLift reads the page you're on, including its layout, styles, pictures and how it moves, inside your own browser. The page and the project made from it aren't sent to us.</li>
+    <li><strong>Captures run in your browser.</strong> When you click Capture, StyleLift reads the page you're on, including its layout, styles, pictures and how it moves, inside your own browser. The page and the project made from it aren't sent to us, unless you use AI edits (below).</li>
     <li><strong>Your projects stay on your computer,</strong> in the extension's own storage, until you delete them or remove the extension.</li>
     <li><strong>No browsing history and no analytics.</strong> The extension doesn't record which sites you visit and doesn't send usage data to us.</li>
     <li><strong>Pictures and fonts</strong> are downloaded from the page's own servers when you export, so the project works offline.</li>
@@ -21,11 +21,20 @@
   </ul>
   <p>The extension asks Chrome for permission to read pages, open its side panel, save downloads and store projects. While a capture or preview runs on a tab, it also uses Chrome's debugging tools to lay the page out at tablet and phone sizes. It uses these only to turn the page you chose into a project.</p>
 
+  <h2>AI edits in Studio</h2>
+  <ul>
+    <li><strong>Only when you ask.</strong> AI edits are off until you turn them on in Studio's AI tab, and nothing is sent until you press Ask.</li>
+    <li><strong>What's sent:</strong> your instruction, the screen size you're editing, and the words, styles and sizes of the part of the page you picked. Not the rest of the page, not its pictures and not its address.</li>
+    <li><strong>Who gets it:</strong> our server passes it to DeepSeek, whose AI works out the changes. DeepSeek is based in China and processes and stores data there under its own privacy policy. It never gets your name, email or account: it gets a random code instead.</li>
+    <li><strong>What we keep:</strong> a random account code, your plan and how many credits you've used this month. We don't keep what you send or what comes back. Our server's own logs say that a request happened and whether it worked, never what was in it.</li>
+    <li><strong>Made by AI.</strong> The changes are written by AI and can be wrong, so check them before you publish. Every AI edit can be undone.</li>
+  </ul>
+
   <h2>This website</h2>
   <ul>
     <li><strong>No cookies and no tracking</strong> on these pages.</li>
     <li><strong>The web version.</strong> When you paste an address, our server checks that it's a public page and captures it in a hosted browser run by our provider, Browserless. The result is kept for one hour so you can preview and download it, then deleted.</li>
-    <li><strong>Limits.</strong> To stop abuse, the server counts captures per visitor using your IP address. That count is kept in memory for an hour and isn't stored or shared.</li>
+    <li><strong>Limits.</strong> To stop abuse, the server counts captures per visitor using your IP address. That count is kept in memory for an hour and isn't stored or shared. New AI edits accounts are limited the same way, counted for a day.</li>
     <li><strong>Server logs</strong> kept by our hosting provider may include IP addresses and requested pages, for security and reliability.</li>
   </ul>
 

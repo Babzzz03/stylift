@@ -15,6 +15,7 @@ figma-plugin/dist/
 scripts/.*.tmp.mjs
 
 # local settings and secrets
+web/.data/
 .env
 .env.*
 *.local

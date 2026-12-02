@@ -9,10 +9,15 @@ import { captureExpression, figmaExpression, renderDesign, tokensExpression } fr
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function settings() {
+/** The settings in the git-ignored .env.local (the environment's own values win over them). */
+export function localEnv() {
   const env = {};
   const f = join(root, ".env.local");
-  if (existsSync(f)) for (const line of readFileSync(f, "utf8").split("\n")) { const m = /^\s*([A-Z_]+)\s*=\s*(.*)\s*$/.exec(line); if (m) env[m[1]] = m[2]; }
+  if (existsSync(f)) for (const line of readFileSync(f, "utf8").split("\n")) { const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line); if (m) env[m[1]] = m[2]; }
+  return env;
+}
+export function settings() {
+  const env = localEnv();
   return { token: process.env.BROWSERLESS_TOKEN || env.BROWSERLESS_TOKEN || "", region: process.env.BROWSERLESS_REGION || env.BROWSERLESS_REGION || "production-sfo" };
 }
 

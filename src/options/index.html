@@ -40,6 +40,24 @@
       </p>
     </main>
 
+    <main class="card" id="ai-card" hidden>
+      <h2>AI edits server</h2>
+      <p class="lede">
+        For testing: Studio's AI tab can use a StyleLift server running on this computer. Enter its address,
+        like <code>http://localhost:8787</code>. Only local addresses are accepted. This setting isn't shown in
+        versions that come with their own AI server.
+      </p>
+      <label class="field">
+        <span>Local server</span>
+        <input id="ai-server" type="url" placeholder="http://localhost:8787" autocomplete="off" spellcheck="false" />
+      </label>
+      <div class="actions">
+        <button id="ai-save" class="btn primary">Save</button>
+        <button id="ai-clear" class="btn ghost">Clear</button>
+      </div>
+      <div id="ai-status" class="status" role="status"></div>
+    </main>
+
     <main class="card">
       <h2>WordPress</h2>
       <p class="lede">

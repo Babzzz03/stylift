@@ -43,6 +43,11 @@ import { downloadBlob, downloadZip, fetchText, makeByteFetcher, makeDataFetcher 
 import { icon, type IconName } from "../shared/icons";
 import { applyBrand, brandIds, inBrand, placeLogos, type BrandUse } from "./brand";
 import { createBrandPanel } from "./brand-panel";
+import { describePart, markedText, safeCss, safeWords, setWords, type AiPlan, type AiReply } from "./ai";
+import { textKind } from "./ai";
+import { createAiPanel, type AiDone } from "./ai-panel";
+import { harderToRead, lookAtDocument } from "./brand-measure";
+import { contrast as ratioOf, hex as rgbHex, parseColor as readColor, readableOn, type BrandKit } from "./brand";
 import { closeMenu, menuOpen, openMenu, type MenuEntry } from "./menu";
 import { htmlToJsx } from "../panel/jsx";
 import { EASES, ENTER_FX, HOVER_FX, LOOP_FX, MOTION_KEYS, TRIGGERS, defaultMotion, effectsFor, isMotionProp, motionToProps, readMotion, splitWords, type Motion, type MotionOn } from "./motion";
@@ -349,6 +354,120 @@ const brandPanel = createBrandPanel({
   toast,
   readImage: (file, done) => readImage(file, done),
 });
+// ── AI edits (ai.ts, ai-panel.ts): one part of the page sent as data, the changes back as one undo step ──────────
+const aiPanel = createAiPanel({
+  el: propsEl,
+  active: () => panelTab === "ai",
+  target() {
+    const el = S.sel && S.doc ? byId(S.doc, S.sel) : null;
+    if (!el || isMulti()) return null;
+    const kind = layerKind(el);
+    return { id: S.sel!, name: layerName(el), icon: KIND_ICON[kind], words: !!textKind(el) };
+  },
+  scope: () => scopeLabel(),
+  screen: () => `${scopeLabel()}, ${sizeOf(S.scope).w} px wide`,
+  plan: aiPlan,
+  where: () => `${S.project?.id || ""}:${S.page}`,
+  apply: applyAi,
+  select: (id) => select(id),
+  toast,
+});
+/** The selected part as it's seen on the artboard being edited, ready to send. */
+function aiPlan(): AiPlan | null | "big" {
+  const d = frameDoc(S.scope);
+  const el = S.sel && d ? byId(d, S.sel) : null;
+  if (!el || !d?.defaultView || isMulti()) return null;
+  const win = d.defaultView;
+  const fonts = [...new Set(["body", "h1", "h2"].map((s) => d.querySelector(s)).filter((e): e is Element => !!e).map((e) => win.getComputedStyle(e).fontFamily.split(",")[0].replace(/["']/g, "").trim()))];
+  return describePart(el, { style: (e) => win.getComputedStyle(e), box: (e) => e.getBoundingClientRect() }, { colors: collectPageColors(), fonts }) || "big";
+}
+/**
+ * Put the AI's changes on the page, after checking each one (ai.ts): looks on the breakpoint the part was read on,
+ * words on the page and every artboard. Text it made hard to read is nudged until it reads well. All one undo step;
+ * the panel's Undo and Redo only touch what the AI changed and you haven't changed since.
+ */
+async function applyAi(plan: AiPlan, reply: AiReply): Promise<AiDone> {
+  const scope = S.scope;
+  const d = frameDoc(scope);
+  const inPart = new Set(S.doc ? [plan.root, ...Array.from(byId(S.doc, plan.root)?.querySelectorAll(`[${ID_ATTR}]`) || []).map((e) => e.getAttribute(ID_ATTR)!)] : []);
+  const before = d ? lookAtDocument(d) : null;
+  const styles: { id: string; prop: string; was?: string; now: string }[] = [];
+  const words: { id: string; was: string; now: string }[] = [];
+  const layers = new Set<string>();
+  let texts = 0, fixed = 0, missing = 0;
+  const style = (id: string, props: Record<string, string>) => {
+    for (const [prop, now] of Object.entries(props)) {
+      styles.push({ id, prop, was: S.edits[id]?.[scope]?.[prop], now });
+      S.edits = setEdit(S.edits, id, scope, prop, now);
+    }
+  };
+  checkpoint();
+  let next = S.doc ? maxId(S.doc) : 0;
+  for (const ch of reply.changes) {
+    if (!S.doc || !inPart.has(ch.id) || !byId(S.doc, ch.id)) { missing++; continue; }
+    const props = safeCss(ch.css, (k, v) => CSS.supports(k, v));
+    if (Object.keys(props).length) {
+      layers.add(ch.id);
+      style(ch.id, props);
+      for (const t of plan.twins.get(ch.id) || []) if (t.css) style(t.id, props);
+      const p = plan.paints.get(ch.id);
+      if (p && props.fill) for (const s of p.fill) style(s, { fill: props.fill });
+      if (p && props.stroke) for (const s of p.stroke) style(s, { stroke: props.stroke });
+    }
+    const kind = plan.texts.get(ch.id);
+    const text = safeWords(ch.text);
+    if (!kind || !text) continue;
+    texts++;
+    const sent = plan.part.items.find((i) => i.id === ch.id)?.text;
+    for (const id of [ch.id, ...(plan.twins.get(ch.id) || []).map((t) => t.id)]) {
+      const c = byId(S.doc, id);
+      if (!c) continue;
+      const was = c.innerHTML;
+      // a copy keeps its styled words only when they're laid out the same way (else the marks would land on others)
+      const k = id === ch.id ? kind : kind !== "split" && markedText(c) === sent ? kind : "plain";
+      setWords(c, k, text, () => ++next);
+      forEachFrame((fd) => { const n = byId(fd, id); if (n) n.innerHTML = c.innerHTML; }); // the same words and layer ids everywhere
+      words.push({ id, was, now: c.innerHTML });
+    }
+  }
+  commit(true);
+  // what's now hard to read (and wasn't): its own colour when a small step lighter or darker reads well, else the
+  // page's own lightest or darkest colour (as Brand Kit does), so a rescued heading looks meant, not muddy
+  if (d && before) {
+    const win = d.defaultView!;
+    const tones = collectPageColors().map((c) => readColor(c)?.rgb).filter((c): c is [number, number, number] => !!c).sort((a, b) => ratioOf(a, [0, 0, 0]) - ratioOf(b, [0, 0, 0]));
+    const page = { id: "page", name: "page", primary: "#000000", updatedAt: 0, text: tones.length ? rgbHex(tones[0]) : undefined, background: tones.length ? rgbHex(tones[tones.length - 1]) : undefined } as BrandKit;
+    for (const t of harderToRead(before, lookAtDocument(d))) {
+      const el = byId(d, t.id);
+      if (!el || !inPart.has(t.id)) continue;
+      const fix = rgbHex(readableOn(t.grounds, page, t.need, t.ink));
+      const cs = win.getComputedStyle(el);
+      style(t.id, cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? { color: fix, WebkitTextFillColor: fix } : { color: fix });
+      fixed++;
+    }
+    if (fixed) commit(false);
+  }
+  renderLayers();
+  const swap = (on: boolean): string => {
+    checkpoint();
+    let kept = 0;
+    for (const s of on ? styles : [...styles].reverse()) {
+      const [from, to] = on ? [s.was, s.now] : [s.now, s.was];
+      if ((S.edits[s.id]?.[scope]?.[s.prop] ?? "") !== (from ?? "")) { kept++; continue; }
+      S.edits = setEdit(S.edits, s.id, scope, s.prop, to ?? "");
+    }
+    for (const w of on ? words : [...words].reverse()) {
+      const [from, to] = on ? [w.was, w.now] : [w.now, w.was];
+      const c = S.doc ? byId(S.doc, w.id) : null;
+      if (!c || c.innerHTML !== from) { kept++; continue; }
+      mirror((dd) => { const n = byId(dd, w.id); if (n) n.innerHTML = to; });
+    }
+    commit(true);
+    renderLayers();
+    return kept ? `${on ? "Redone" : "Undone"}, except ${kept} ${kept === 1 ? "change" : "changes"} you've made yourself since.` : "";
+  };
+  return { layers: layers.size, texts, fixed, missing, undo: () => swap(false), redo: () => swap(true) };
+}
 function renderFrames(): void {
   stage.replaceChildren();
   S.frames.clear();
@@ -1532,6 +1651,7 @@ function renderProps(): void {
     return;
   }
   if (panelTab === "inspect") return renderInspect();
+  if (panelTab === "ai") return void aiPanel.show();
   if (isMulti() && S.doc) return renderMultiProps();
   if (!S.sel || !S.doc) {
     propsEl.innerHTML = `${S.doc ? `<div class="sec ab-sec"></div>` : ""}<div class="empty-props"><span class="empty-ico">${icon("cursor", 22)}</span><strong>Select a layer</strong><span>Click anything on a canvas or in the Layers panel. Double click text to edit it in place.</span>
@@ -3502,6 +3622,7 @@ function openLayerMenu(x: number, y: number, id: string, under: string[] = []): 
   ];
   const pages = S.project?.pageList;
   const entries: MenuEntry[] = [
+    ...(aiOn ? [{ label: "Ask AI to change it…", icon: "sparkles", key: k("⌘", "K"), run: () => openAi(id) } as MenuEntry, "-" as MenuEntry] : []),
     { label: "Copy", icon: "copy", key: k("⌘", "C"), run: () => copyLayer(id) },
     { label: "Cut", key: k("⌘", "X"), run: () => copyLayer(id, true) },
     { label: "Paste after", icon: "paste", key: k("⌘", "V"), disabled: !clip, run: () => clip && pasteClip(clip, "after", id) },
@@ -4174,8 +4295,15 @@ function endResizeEl(): void {
 
 // ── Inspect: the selected layer's code — exactly what the exports contain for it ──────────────────
 // (the idea of Penpot's Inspect mode; written for StyleLift's own model: the saved page + edit sheet)
-type PanelTab = "design" | "inspect" | "brand";
+type PanelTab = "design" | "inspect" | "brand" | "ai";
 let panelTab: PanelTab = "design";
+let aiOn = false; // there's an AI server to ask (the build's, or a local one set in Settings)
+/** The AI tab, for this layer, ready to type. */
+function openAi(id: string | null): void {
+  if (id && id !== S.sel) select(id, false);
+  setPanelTab("ai");
+  setTimeout(() => aiPanel.focus(), 60);
+}
 function renderPanelTabs(): void {
   const tabs = document.getElementById("panel-tabs");
   if (!tabs) return;
@@ -4495,6 +4623,10 @@ async function boot(): Promise<void> {
   renderToolbar();
   placeToolbar();
   document.querySelectorAll<HTMLButtonElement>("#panel-tabs button").forEach((b) => b.addEventListener("click", () => setPanelTab(b.dataset.tab as PanelTab)));
+  void aiPanel.available().then((on) => {
+    aiOn = on;
+    document.querySelector<HTMLElement>('#panel-tabs [data-tab="ai"]')!.hidden = !on;
+  });
   window.addEventListener("resize", placeToolbar);
   renderScopeTabs();
   renderProps();
@@ -4665,6 +4797,11 @@ async function boot(): Promise<void> {
       if (mod && alt && !shift && code === "KeyC") return act(() => copyStyle(id));
       if (mod && alt && !shift && code === "KeyV") return act(() => pasteStyle(id));
     }
+    if (mod && !e.altKey && !e.shiftKey && e.code === "KeyK" && aiOn) {
+      e.preventDefault();
+      openAi(S.sel);
+      return;
+    }
     if (mod && e.key.toLowerCase() === "z") {
       if (typing) return;
       e.preventDefault();
@@ -4731,7 +4868,7 @@ async function boot(): Promise<void> {
   if (changed) scheduleSave();
   else setSaveState("saved");
   // test hook
-  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
+  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, aiPanel, aiPlan, applyAi, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
 }
 /** Show a document on the canvas (the project's page, or one page of a site). True if ids were added. */
 function openDoc(html: string, edits: StyleEdits): boolean {
