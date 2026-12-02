@@ -87,6 +87,18 @@ function roleName(el: Element, index: number, total: number): string {
 }
 // Framer variant names describe a *state* of a component, not what it is.
 const VARIANT_NAME = /^(Desktop|Tablet|Phone|Mobile|Default|Primary|Secondary|Light|Dark|Hover|Pressed|Active|Inactive|Open|Closed|Base|Variant\d*|Main|Container|Wrapper|Frame\d*|Stack\d*)$/;
+// Classes that say what a section is: better names than the first words of its heading ("Hero", not "PayLikeLocal").
+const SECTION_CLASS =
+  /^(hero|banner|intro|features?|benefits|services|pricing|plans|testimonials?|reviews|faqs?|contact|about|team|stats|metrics|cta|gallery|portfolio|showcase|projects|process|press|logos|clients|partners|integrations|blog|newsletter)$/i;
+function knownSection(el: Element): string {
+  const kids = contentChildren(el);
+  // its own class, or its only child's (<section class="wrap"><div class="stats">)
+  for (const e of kids.length === 1 ? [el, kids[0]] : [el]) {
+    const c = Array.from(e.classList).find((x) => SECTION_CLASS.test(x));
+    if (c) return c;
+  }
+  return "";
+}
 function nameFor(el: Element, index: number, total = 99): string {
   const tag = el.localName.toLowerCase();
   const tries: string[] = [];
@@ -99,6 +111,7 @@ function nameFor(el: Element, index: number, total = 99): string {
   const id = attr("id").replace(/^[_-]+/, "");
   if (id && !isHashy(id) && !/^(next|root|main|app|page)$/i.test(id)) tries.push(id);
   if (/^(header|nav|footer|aside)$/.test(tag)) tries.push(tag === "nav" ? "Navigation" : tag);
+  tries.push(knownSection(el));
   const heading = el.querySelector("h1, h2, h3, h4");
   if (heading) tries.push(phrase(heading.textContent || ""));
   tries.push(roleName(el, index, total));
@@ -168,6 +181,21 @@ function framerBreakpoints(doc: Document): Map<string, string> {
   return map;
 }
 
+/** A part of the page that's there to hold its sections (<main> between a header and a footer, a wrapper of
+ *  <section>s), however small the page: each section becomes its own file. An article's paragraphs, a row of cards
+ *  or anything else that reads as one piece stays together. */
+function holdsSections(el: Element, depth: number): boolean {
+  if (depth > 2 || el.namespaceURI !== HTML_NS || !/^(main|div)$/.test(el.localName)) return false;
+  if (el.querySelector(":scope > template[shadowrootmode]")) return false;
+  const kids = contentChildren(el);
+  const isSection = (k: Element) =>
+    /^(section|header|footer)$/.test(k.localName) ||
+    // in <main>, a sizeable block with a heading of its own counts too (pages built with <div>s)
+    (el.localName === "main" && k.localName === "div" && k.outerHTML.length > 800 && !!k.querySelector("h1, h2"));
+  const sections = kids.filter(isSection).length;
+  return sections >= 2 && sections >= kids.length * 0.6;
+}
+
 export interface PlanComponent extends ComponentPlan {
   folder: string; // "" or "desktop" / "tablet" / "phone"
   ident: string; // import identifier, unique within the page
@@ -177,7 +205,11 @@ export function planComponents(body: Element): { tree: PlanNode[]; wrappers: Ele
   const total = Math.max(1, root.innerHTML.length);
   const BIG = Math.max(40_000, total * 0.25);
   const breakpoints = framerBreakpoints(body.ownerDocument);
-  const totalTop = contentChildren(root).length;
+  // planned twice: names depend on where a component comes on the page ("Footer" only near its end), so on how many there are
+  const count = plan(99).components.length;
+  return { ...plan(count), wrappers: [...wrappers] };
+
+  function plan(totalTop: number): { tree: PlanNode[]; components: PlanComponent[] } {
   const components: PlanComponent[] = [];
   const usedIdent = new Set<string>();
   const usedFile = new Map<string, Set<string>>();
@@ -203,15 +235,14 @@ export function planComponents(body: Element): { tree: PlanNode[]; wrappers: Ele
     const variant = variantLabel(el, breakpoints);
     const f = variant || folder;
     const big = el.outerHTML.length > BIG || !!variant;
-    if (!big || depth > 5 || el.namespaceURI !== HTML_NS) return leaf(el, f);
+    if ((!big && !holdsSections(el, depth)) || depth > 5 || el.namespaceURI !== HTML_NS) return leaf(el, f);
     // descend through a single-child chain, then split at the first fan-out
     const kids = contentChildren(el);
     if (kids.length === 0) return leaf(el, f);
     return { kind: "wrapper", el, children: kids.map((k) => build(k, depth + 1, f)) };
   };
-  const top = contentChildren(root);
-  const tree = top.map((el) => build(el, 0, ""));
-  return { tree, wrappers: [...wrappers], components };
+  return { tree: contentChildren(root).map((el) => build(el, 0, "")), components };
+  }
 }
 
 // ── JSX emission ──────────────────────────────────────────────────────────────

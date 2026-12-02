@@ -39,6 +39,28 @@ const resolvers = {
   fetchBytes: async () => new Uint8Array([1, 2, 3, 4]),
 };
 
+// ── one component per section, on a page of any size ──
+{
+  const none = { fetchText: async () => null, fetchBytes: async () => null };
+  const files = async (body) => {
+    const out = await buildReactViteProject(`<html><body>${body}</body></html>`, "https://ex.com/", none, "ex.com");
+    return { names: Object.keys(out).filter((p) => p.startsWith("src/components/")).map((p) => p.split("/").pop().replace(".jsx", "")).sort().join(), app: out["src/App.jsx"], out };
+  };
+  const site = await files(`<header><nav><a href="/a">A</a></nav></header><main id="content"><section class="wrap hero"><h1>Pay like a local.</h1></section><section class="features"><h2>Everything you need</h2><div class="grid"><article><h3>One</h3></article><article><h3>Two</h3></article></div></section><section class="wrap"><div class="stats"><b>2M+</b></div></section><section class="cta"><h2>Start</h2></section></main><footer>© Lumi</footer>`);
+  ok(site.names === "Cta,Features,Footer,Header,Hero,Stats", `a small page still gets one file per section, named for what it is (${site.names})`);
+  const order = ["<Header />", '<main id="content">', "<Hero />", "<Features />", "<Stats />", "<Cta />", "</main>", "<Footer />"].map((t) => site.app.indexOf(t));
+  ok(order.every((at, i) => at > (i ? order[i - 1] : -1)), "…inside its <main>, in the page's order");
+  const article = await files(`<header>Top</header><main><h1>My post</h1>${"<p>Some words here.</p>".repeat(6)}<section><h2>Notes</h2></section><section><h2>More</h2></section></main><footer>End</footer>`);
+  ok(article.names.split(",").length === 3, `an article stays one piece (${article.names})`);
+  const cards = await files(`<header>Top</header><div class="grid">${'<div class="card"><h2>Card</h2><p>Text</p></div>'.repeat(3)}</div><footer>End</footer>`);
+  ok(cards.names.split(",").length === 3, `…and so does a row of cards (${cards.names})`);
+  const blocks = await files(`<header>Top</header><main>${["One", "Two", "Three"].map((t) => `<div><h2>${t} block</h2><p>${"words ".repeat(160)}</p></div>`).join("")}</main><footer>End</footer>`);
+  ok(blocks.names === "Footer,Header,OneBlock,ThreeBlock,TwoBlock", `a page built with <div>s splits too (${blocks.names})`);
+  const links = '<a href="/x">x</a>'.repeat(9);
+  const named = await files(`<header>Top</header><main><section><p>${links}</p></section>${'<section><h2>Part</h2></section>'.repeat(4)}</main><footer>End</footer>`);
+  ok((named.names.match(/Footer/g) || []).length === 1, `a section full of links near the top isn't named Footer (${named.names})`);
+}
+
 // ── addresses with no file ending: named by what the file is ──
 {
   const enc = (t) => new TextEncoder().encode(t);
