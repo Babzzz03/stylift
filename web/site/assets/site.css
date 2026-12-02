@@ -378,7 +378,9 @@ html.sd-lock { overflow: hidden; }
 .try input::placeholder { color: var(--dim); }
 .try-note { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 13.5px; color: var(--muted); }
 .try-note span { display: inline-flex; align-items: center; gap: 6px; }
-.try-note .i { width: 15px; height: 15px; color: var(--ok); stroke-width: 2.6; }
+.try-note .i { width: 19px; height: 19px; color: var(--accent); }
+.try-note .own { flex-basis: 100%; }
+.try-note .own .i { color: var(--ok); }
 .try-note a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .result { display: none; gap: 14px; margin-top: 22px; grid-column: 1 / -1; }
 .result.on { display: grid; }
