@@ -101,5 +101,9 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
   .rv-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(420px, 62vh) auto; }
   .rv-side { border-left: 0; border-top: 1px solid var(--line); }
   .rv-stage { padding: 10px; }
+  /* the comment form rises from the bottom of the screen, over the page, where the tap was made */
+  .rv-form { position: fixed; z-index: 20; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 -12px 40px -12px rgba(16, 24, 60, .35); animation: rv-up .3s cubic-bezier(.2, .8, .2, 1); }
+  .rv-hint { top: 18px; white-space: normal; width: max-content; max-width: calc(100% - 32px); text-align: center; }
 }
+@keyframes rv-up { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rv-pin, .rv-item { transition: none; } }
