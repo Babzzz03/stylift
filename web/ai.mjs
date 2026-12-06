@@ -80,7 +80,14 @@ export class Ledger {
   }
   account(id) {
     const a = this.data.accounts[id], m = month(this.now());
-    if (a.month !== m) Object.assign(a, { month: m, used: 0 }); // credits start again each month (UTC)
+    let changed = false;
+    if (a.month !== m) { Object.assign(a, { month: m, used: 0 }); changed = true; } // credits start again each month (UTC)
+    if (a.plan !== "free" && a.billing?.expiresAt && Date.parse(a.billing.expiresAt) <= this.now()) {
+      a.plan = "free";
+      a.billing.status = "expired";
+      changed = true;
+    }
+    if (changed) this.save();
     return a;
   }
   view(id) {
@@ -92,6 +99,13 @@ export class Ledger {
     if (!(plan in this.plans)) throw new Error("No such plan: " + plan);
     this.account(id).plan = plan;
     this.save();
+  }
+  findBillingEmail(email) {
+    const wanted = String(email || "").trim().toLowerCase();
+    return Object.entries(this.data.accounts).find(([, a]) => String(a.billing?.email || "").toLowerCase() === wanted)?.[0] || null;
+  }
+  findBillingSubscription(code) {
+    return Object.entries(this.data.accounts).find(([, a]) => a.billing?.subscriptionCode === code)?.[0] || null;
   }
   /** Take the credits, and hold the most it could cost, before asking. Returns how to settle it afterwards. */
   take(id, credits, most) {

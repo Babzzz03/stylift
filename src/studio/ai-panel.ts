@@ -28,6 +28,7 @@ interface Entry { ask: string; note: string; target: AiTarget; scope: string; do
 type Failure = Error & { status?: number; code?: string; account?: View };
 
 const ACCOUNT = "aiAccount", CONSENT = "aiConsent", LOCAL = "aiServer";
+const PAYSTACK_TEST_UI = import.meta.env.VITE_STYLELIFT_PAYSTACK_TEST === "1";
 const store = () => (globalThis as unknown as { chrome?: typeof chrome }).chrome?.storage?.local;
 
 /** Where the AI server is: the build's (an https address, or a local one), else a local test server set in Settings. */
@@ -44,6 +45,9 @@ export function createAiPanel(host: AiHost) {
   let consent = false;
   let view: View | null = null;
   let loading = false;
+  let billingTestAvailable = false;
+  let billingBusy = false;
+  let billingSubscription: { manageAvailable?: boolean; willCancel?: boolean; interval?: string } | null = null;
   let problem = "";
   let busy = "";
   let error: { text: string; plans?: boolean } | null = null;
@@ -105,6 +109,11 @@ export function createAiPanel(host: AiHost) {
         }
         try {
           view = (await api("/api/ai/account")) as unknown as View;
+          try {
+            const billing = await api("/api/billing/status");
+            billingTestAvailable = PAYSTACK_TEST_UI && billing.enabled === true && billing.mode === "test";
+            billingSubscription = billingTestAvailable ? (await api("/api/billing/subscription") as typeof billingSubscription) : null;
+          } catch { billingTestAvailable = false; }
           break;
         } catch (e) {
           if ((e as Failure).status !== 401) throw e;
@@ -115,6 +124,47 @@ export function createAiPanel(host: AiHost) {
       problem = e instanceof Error ? e.message : String(e);
     } finally {
       loading = false;
+      render();
+    }
+  }
+
+  window.addEventListener("focus", () => {
+    if (PAYSTACK_TEST_UI && server && consent && token && !loading) void connect();
+  });
+
+  async function testCheckout(interval: "monthly" | "annual"): Promise<void> {
+    if (!billingTestAvailable || billingBusy) return;
+    const email = window.prompt("Email for this Paystack test checkout (no live charge will be made):")?.trim();
+    if (!email) return;
+    billingBusy = true;
+    error = null;
+    render();
+    try {
+      const result = await api("/api/billing/checkout", { email, interval });
+      const url = new URL(String(result.url || ""));
+      if (url.origin !== "https://checkout.paystack.com") throw new Error("Paystack returned an unexpected checkout address.");
+      await chrome.tabs.create({ url: url.href, active: true });
+    } catch (e) {
+      error = { text: e instanceof Error ? e.message : "Paystack test checkout couldn't start.", plans: true };
+    } finally {
+      billingBusy = false;
+      render();
+    }
+  }
+
+  async function manageTestSubscription(): Promise<void> {
+    if (!billingTestAvailable || billingBusy) return;
+    billingBusy = true;
+    render();
+    try {
+      const result = await api("/api/billing/manage", {});
+      const url = new URL(String(result.url || ""));
+      if (url.origin !== "https://paystack.com") throw new Error("Paystack returned an unexpected management address.");
+      await chrome.tabs.create({ url: url.href, active: true });
+    } catch (e) {
+      error = { text: e instanceof Error ? e.message : "Couldn't open subscription management." };
+    } finally {
+      billingBusy = false;
       render();
     }
   }
@@ -207,6 +257,24 @@ export function createAiPanel(host: AiHost) {
       top.append(c);
     }
     root.append(top);
+    if (billingTestAvailable && view?.plan === "free") {
+      const test = h("div", "ai-note");
+      test.append(h("span", "", "Paystack sandbox only. These checkouts do not take real payments."));
+      const monthly = h("button", "ai-link", billingBusy ? "Opening test checkout…" : "Pro monthly · $9 test");
+      monthly.disabled = billingBusy;
+      monthly.addEventListener("click", () => void testCheckout("monthly"));
+      const annual = h("button", "ai-link", "Pro annual · $90 test");
+      annual.disabled = billingBusy;
+      annual.addEventListener("click", () => void testCheckout("annual"));
+      test.append(monthly, annual);
+      root.append(test);
+    }
+    if (billingTestAvailable && view?.plan === "pro" && billingSubscription?.manageAvailable) {
+      const manage = h("button", "ai-link", billingBusy ? "Opening Paystack…" : billingSubscription.willCancel ? "Manage test subscription · ending" : "Manage test subscription");
+      manage.disabled = billingBusy;
+      manage.addEventListener("click", () => void manageTestSubscription());
+      root.append(manage);
+    }
 
     if (!server) {
       root.append(note("AI edits aren't available in this version yet."));
@@ -275,11 +343,13 @@ export function createAiPanel(host: AiHost) {
     if (error) {
       const e = note(error.text, true);
       if (error.plans) {
-        const a = h("a", "ai-link", "See the plans");
-        a.href = `${server}/pricing`;
-        a.target = "_blank";
-        a.rel = "noreferrer";
-        e.append(a);
+        if (!billingTestAvailable) {
+          const a = h("a", "ai-link", "See the plans");
+          a.href = `${server}/pricing`;
+          a.target = "_blank";
+          a.rel = "noreferrer";
+          e.append(a);
+        }
       }
       root.append(e);
     }

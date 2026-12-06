@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
 import { aiSettings, createAccounts, createAi, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
+import { createPaystack } from "./paystack.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -140,6 +141,7 @@ const ledger = openLedger(aiSet); // the accounts: free, Pro or Team (AI credits
 const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin });
 const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts });
 const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
+const paystack = createPaystack({ send, readBody, ledger, accounts });
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -153,6 +155,11 @@ const server = createServer(async (req, res) => {
     if (await accounts.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
     if (await reviews.handle(req, res, path, ip)) return;
+    if (await paystack.handle(req, res, path, ip)) return;
+    if (req.method === "GET" && path === "/billing/complete") {
+      const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paystack checkout | StyleLift</title><body style="font:16px system-ui;max-width:38rem;margin:12vh auto;padding:0 1.25rem;color:#222"><h1>Checkout returned to StyleLift</h1><p>Paystack will notify StyleLift when this test payment is confirmed. Return to the StyleLift extension to refresh your plan.</p><p>This test checkout does not activate a live subscription.</p><a href="https://stylelift.org">Back to StyleLift</a></body></html>`;
+      return send(res, 200, html, "text/html; charset=utf-8", { ...PAGE_HEADERS, "cache-control": "no-store" });
+    }
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
     const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
