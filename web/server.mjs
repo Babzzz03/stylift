@@ -25,7 +25,7 @@ const args = process.argv.slice(2);
 const PORT = Number(args[args.indexOf("--port") + 1] || process.env.PORT || 8787);
 const PER_HOUR = Number(process.env.STYLELIFT_DEMO_PER_HOUR || 5); // captures per visitor per hour
 const KEEP_MS = 60 * 60000; // results kept an hour
-const EMAIL = process.env.STYLELIFT_CONTACT_EMAIL || "hello@example.com";
+const EMAIL = process.env.STYLELIFT_CONTACT_EMAIL || "stylelift01@gmail.com";
 const STORE = process.env.STYLELIFT_STORE_URL || "";
 const SITE = join(here, "site");
 
