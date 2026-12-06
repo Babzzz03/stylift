@@ -147,6 +147,9 @@ const server = createServer(async (req, res) => {
   const ip = clientIp(req);
   const path = new URL(req.url || "/", "http://x").pathname;
   try {
+    // Lightweight Render health check and optional external uptime ping. Keep this ahead of
+    // account/API handlers so a probe never creates state or starts an expensive capture.
+    if (req.method === "GET" && path === "/healthz") return send(res, 200, { status: "ok" });
     if (await accounts.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
     if (await reviews.handle(req, res, path, ip)) return;
