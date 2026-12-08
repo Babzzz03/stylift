@@ -11,13 +11,25 @@
 // Settings: DEEPSEEK_API_KEY, STYLELIFT_AI_MODEL, STYLELIFT_AI_CREDITS (free:15,pro:300,team:1500),
 // STYLELIFT_AI_DAILY_USD, STYLELIFT_AI_FREE_DAILY_USD, STYLELIFT_DATA_DIR. (STYLELIFT_AI_URL is for tests.)
 // One server process: the accounts are one file. Move them to a database before running more than one.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PostHog } from "posthog-node";
 import { localEnv } from "./browserless.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// PostHog AI Observability. Without POSTHOG_PROJECT_TOKEN and POSTHOG_HOST nothing is sent and the server runs as before.
+const phEnv = { ...localEnv(), ...process.env };
+const posthog = phEnv.POSTHOG_PROJECT_TOKEN && phEnv.POSTHOG_HOST ? new PostHog(phEnv.POSTHOG_PROJECT_TOKEN, { host: phEnv.POSTHOG_HOST }) : null;
+if (process.env.NODE_ENV !== "production") for (const v of ["POSTHOG_PROJECT_TOKEN", "POSTHOG_HOST"]) if (!phEnv[v]) console.warn(`${v} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${v} is configured`);
+const AI_SESSION = `stylelift-ai-${randomUUID()}`; // no conversation exists: one session per server run
+/** Sends what's left to PostHog before the server exits (called from the server's shutdown). Never throws, waits at most 3 s. */
+export const flushAnalytics = async () => { try { await posthog?.shutdown(3000); } catch { /* analytics must never stop a shutdown */ } };
+/** One $ai_generation. Never throws and never waits on PostHog. The prompt and reply are not sent: this file's rule is that page content isn't saved. */
+const track = (account, trace, props) => {
+  try { posthog?.captureAi({ distinctId: account, event: "$ai_generation", properties: { $ai_trace_id: trace, $ai_session_id: AI_SESSION, $ai_span_name: "stylelift_ai_edit", $ai_provider: "deepseek", $ai_stream: false, $ai_temperature: 0.4, ...props } }); } catch { /* analytics must never fail an edit */ }
+};
 /** What an edit costs, by how much of the page it covers (Studio shows the price before you ask). */
 export const SIZES = [
   { items: 40, chars: 16000, credits: 1, output: 3000 },
@@ -223,8 +235,11 @@ export const mostFor = (size, model) => (TRIES * ((size.chars + RULES.length + M
 async function ask(edit, account, set, log, wait) {
   let usd = 0;
   const fail = (status, message, extra) => Object.assign(problem(status, message, extra), { usd });
+  const trace = randomUUID(); // one trace per edit: its retry is another generation in the same trace
   for (let n = 0; n < TRIES; n++) {
     let res;
+    const began = Date.now();
+    const seen = (props) => { try { track(account, trace, { $ai_model: set.model, $ai_base_url: new URL(set.url).origin, $ai_max_tokens: edit.size.output, $ai_latency: (Date.now() - began) / 1000, ...props }); } catch { /* analytics must never fail an edit */ } };
     try {
       res = await fetch(set.url, {
         method: "POST",
@@ -243,12 +258,14 @@ async function ask(edit, account, set, log, wait) {
       });
     } catch (e) {
       log(`AI request failed: ${e?.name || "Error"}`);
+      seen({ $ai_is_error: true, $ai_error: e?.name || "Error" });
       usd = mostFor(edit.size, set.model); // it may have been answered (and charged for) anyway
       throw fail(504, "The AI took too long to answer. No credits were used. Please try again.");
     }
     if (!res.ok) {
       const text = (await res.text().catch(() => "")).slice(0, 300);
       log(`AI service answered ${res.status}`); // never its text: it can repeat what was sent
+      seen({ $ai_is_error: true, $ai_http_status: res.status, $ai_error: `HTTP ${res.status}` });
       if (res.status === 400 && /content exists risk/i.test(text)) throw fail(422, "The AI can't help with this one. Try different wording, or another part of the page. No credits were used.");
       if (res.status === 429 || res.status === 503) throw fail(503, "The AI is busy right now. No credits were used. Please try again in a minute.");
       throw fail(502, "AI edits aren't working right now. No credits were used. Please try again later.");
@@ -256,6 +273,7 @@ async function ask(edit, account, set, log, wait) {
     const data = await res.json().catch(() => null);
     usd += costOf(data?.usage, set.model);
     const choice = data?.choices?.[0];
+    seen({ $ai_http_status: res.status, $ai_is_error: !data, $ai_input_tokens: Number(data?.usage?.prompt_tokens) || 0, $ai_output_tokens: Number(data?.usage?.completion_tokens) || 0, $ai_cache_read_input_tokens: Number(data?.usage?.prompt_cache_hit_tokens) || 0, $ai_total_cost_usd: costOf(data?.usage, set.model), $ai_stop_reason: choice?.finish_reason });
     if (choice?.finish_reason === "length") throw fail(413, "That's too much to change in one go. Pick a smaller part. No credits were used.", { code: "size" });
     if (choice?.finish_reason === "content_filter") throw fail(422, "The AI can't help with this one. Try different wording, or another part of the page. No credits were used.");
     const reply = readReply(choice?.message?.content, edit.ids);

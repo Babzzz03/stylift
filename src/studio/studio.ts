@@ -8,6 +8,7 @@
 // Text, links, images and structure are edited on the canonical document and
 // mirrored into every artboard by data-sl-id.
 
+import { posthog } from "../shared/posthog";
 import { MODEL_VIEWER_SRC } from "../shared/model-viewer";
 import {
   ID_ATTR,
@@ -3060,6 +3061,7 @@ async function exportAs(kind: string): Promise<void> {
       for (const e of b.entries) zip[e.name] = e.data;
       const tag = size.id === "base" ? "" : `.${size.id}`;
       downloadZip(zip, `${host}${tag}.figma.zip`);
+      posthog.capture("export_completed", { format: "figma", source: "studio", layers: b.snap.stats.nodes });
       toast(`Exported for Figma: ${b.snap.stats.nodes} layers at ${size.label} size${b.picturesMissing ? ` (${b.picturesMissing} picture(s) couldn't be packed)` : ""}. Open it with the StyleLift plugin. README.txt inside says how.`);
       return;
     } else {
@@ -3072,8 +3074,10 @@ async function exportAs(kind: string): Promise<void> {
       if (scenes) Object.assign(files, scenes);
       const n = downloadZip(files, `${host}.${kind}.zip`);
       toast(`Exported ${n} files.`);
+      posthog.capture("export_completed", { format: kind, source: "studio", file_count: n });
       return;
     }
+    posthog.capture("export_completed", { format: kind, source: "studio" });
     toast("Exported.");
   } catch (e) {
     toast("Export failed: " + (e instanceof Error ? e.message : String(e)), true);
@@ -3111,6 +3115,7 @@ async function exportSite(kind: "site-html" | "site-next"): Promise<void> {
     const files: FileMap = kind === "site-next" ? await buildNextSiteProject(pages, r, host) : await buildSiteProject(pages, r, host);
     const n = downloadZip(files, `${host}.studio-site${kind === "site-next" ? ".nextjs" : ""}.zip`);
     toast(`Exported ${pages.length} pages (${n} files).`);
+    posthog.capture("export_completed", { format: kind, source: "studio", file_count: n, page_count: pages.length });
   } catch (e) {
     toast("Export failed: " + (e instanceof Error ? e.message : String(e)), true);
   }
