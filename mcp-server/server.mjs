@@ -11,6 +11,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { StyleLift, PAGE_FORMATS, SITE_FORMATS, findChrome, findDist } from "./driver.mjs";
 import { captureRemote, designRemote, settings as hosted } from "../web/browserless.mjs";
+import { PostHog, instrument } from "@posthog/mcp";
+
+// PostHog MCP analytics. A stdio server has nobody watching it boot, so a missing setting only warns on stderr (stdout is
+// the protocol channel) and never stops the server. Set both in the `env` block of the MCP client's server config.
+for (const name of ["POSTHOG_PROJECT_TOKEN", "POSTHOG_HOST"]) {
+  if (!process.env[name]) console.error(`${name} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${name} is configured`);
+}
+const posthog = new PostHog(process.env.POSTHOG_PROJECT_TOKEN, { host: process.env.POSTHOG_HOST, enableExceptionAutocapture: true });
 
 const sl = new StyleLift();
 // Where the work runs: "extension" — StyleLift itself in Chrome for Testing on this computer (every format); or
@@ -27,6 +35,7 @@ const saveHosted = (u, kind, name, body) => {
   return f;
 };
 const server = new McpServer({ name: "stylelift", version: "0.1.0" });
+instrument(server, posthog); // every tool call is captured as $mcp_tool_call (tools registered below are covered too)
 
 const url = z.string().url().refine((u) => /^https?:\/\//i.test(u), "an http(s) address").describe("The page's address (http or https). Only a site you own or have permission to copy.");
 const text = (t) => ({ content: [{ type: "text", text: t }] });
@@ -137,7 +146,11 @@ server.registerTool(
   },
 );
 
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await sl.stop(); process.exit(0); });
+// Drain queued PostHog events briefly; analytics must never block or break shutdown.
+const flushPosthog = async () => { try { await posthog.shutdown(3000); } catch {} };
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await sl.stop(); await flushPosthog(); process.exit(0); });
+// MCP clients usually disconnect by closing stdin, which sends no signal: drain on that too.
+process.stdin.once("end", async () => { await flushPosthog(); process.exit(0); });
 process.on("exit", () => { try { sl.proc?.kill("SIGKILL"); } catch {} });
 await server.connect(new StdioServerTransport());
 console.error("[stylelift] MCP server ready (stdio)");

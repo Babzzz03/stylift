@@ -17,9 +17,10 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { captureRemote, settings } from "./browserless.mjs";
-import { aiSettings, createAccounts, createAi, openLedger } from "./ai.mjs";
+import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
+import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -183,7 +184,7 @@ const server = createServer(async (req, res) => {
       const kind = body.kind === "figma" ? "figma" : "html";
       const check = await publicUrl(String(body.url || "").trim());
       if (check.error) return send(res, 400, { error: check.error });
-      if (!allowed(ip)) return send(res, 429, { error: `That's ${PER_HOUR} tries this hour — install the extension for unlimited captures.` });
+      if (!allowed(ip)) { log.warn("demo capture refused: hourly limit reached", { per_hour: PER_HOUR }); return send(res, 429, { error: `That's ${PER_HOUR} tries this hour — install the extension for unlimited captures.` }); }
       const id = randomUUID();
       const job = { state: "waiting", message: "Waiting for a free browser…", url: check.url, kind, ip, at: Date.now() };
       jobs.set(id, job);
@@ -194,7 +195,9 @@ const server = createServer(async (req, res) => {
           job.result = r;
           job.state = "done";
           job.message = kind === "figma" ? `Measured as ${r.snapshot.stats.nodes} Figma layers in ${r.seconds} s.` : `Captured in ${r.seconds} s.`;
+          log.info("demo capture finished", { kind, seconds: Number(r.seconds) });
         } catch (e) {
+          log.error("demo capture failed", { kind });
           job.state = "failed";
           job.error = e instanceof Error ? e.message : String(e);
         }
@@ -232,4 +235,8 @@ const server = createServer(async (req, res) => {
     return send(res, 500, { error: "Something went wrong." });
   }
 });
-server.listen(PORT, () => console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`));
+server.listen(PORT, () => {
+  console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`);
+  log.info("web server started", { port: PORT, live_demo: Boolean(settings().token), ai_edits: Boolean(ai.on()) });
+});
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s

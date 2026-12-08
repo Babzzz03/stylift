@@ -2,6 +2,8 @@
 // "rewrite this for dentists"); the changes land as one step you can undo here or with ⌘Z. Credits come from
 // StyleLift's server, which holds the AI service's key. Nothing is sent until you press Ask. See ai.ts.
 import { icon, type IconName } from "../shared/icons";
+import { posthog } from "../shared/posthog";
+import { identifyAccount } from "./account";
 import { AI_SERVER, LOCAL_SERVER, MAX_ASK, priceOf, type AiPlan, type AiReply, type AiSize } from "./ai";
 
 export interface AiTarget { id: string; name: string; icon: IconName; words: boolean }
@@ -109,6 +111,7 @@ export function createAiPanel(host: AiHost) {
         }
         try {
           view = (await api("/api/ai/account")) as unknown as View;
+          identifyAccount(token, view.plan);
           try {
             const billing = await api("/api/billing/status");
             billingTestAvailable = PAYSTACK_TEST_UI && billing.enabled === true && billing.mode === "test";
@@ -144,6 +147,7 @@ export function createAiPanel(host: AiHost) {
       const url = new URL(String(result.url || ""));
       if (url.origin !== "https://checkout.paystack.com") throw new Error("Paystack returned an unexpected checkout address.");
       await chrome.tabs.create({ url: url.href, active: true });
+      posthog.capture("checkout_started", { interval });
     } catch (e) {
       error = { text: e instanceof Error ? e.message : "Paystack test checkout couldn't start.", plans: true };
     } finally {
@@ -226,6 +230,7 @@ export function createAiPanel(host: AiHost) {
         return;
       }
       const done = r.changes.length ? await host.apply(plan, r) : null;
+      posthog.capture("ai_edit_completed", { credits: price.credits, changed: !!done, layers_changed: done?.layers ?? 0, texts_changed: done?.texts ?? 0 });
       log.unshift({ ask: words, note: r.note || (done ? "Done." : "Nothing changed."), target, scope, done, undone: false });
       draft = "";
       const ta = host.el.querySelector<HTMLTextAreaElement>(".ai-box textarea");
@@ -233,6 +238,7 @@ export function createAiPanel(host: AiHost) {
     } catch (e) {
       const f = e as Failure;
       if (f.account) view = f.account;
+      posthog.capture("ai_edit_failed", { reason: f.code || (f.status ? String(f.status) : "error"), out_of_credits: f.code === "credits" });
       if (f.status === 401) { token = ""; view = null; void connect(); }
       error = { text: f.message, plans: f.code === "credits" };
     } finally {
@@ -289,6 +295,7 @@ export function createAiPanel(host: AiHost) {
       go.addEventListener("click", async () => {
         consent = true;
         await store()?.set({ [CONSENT]: true });
+        posthog.capture("ai_edits_enabled");
         void connect();
       });
       card.append(go);
