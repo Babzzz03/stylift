@@ -16,6 +16,20 @@ document.documentElement.classList.add("js");
 
     for (const y of $$("[data-year]")) y.textContent = String(new Date().getFullYear());
 
+    // light or dark (theme.js chose before the page drew): the sun and moon button switches, and the choice is kept
+    for (const b of $$("[data-theme-toggle]")) {
+      const root = document.documentElement;
+      const sync = () => b.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+      sync();
+      document.addEventListener("sl-theme", sync);
+      b.addEventListener("click", () => {
+        if (!window.slTheme) return;
+        root.classList.add("theme-switch");
+        window.slTheme.set(root.dataset.theme === "dark" ? "light" : "dark");
+        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switch")));
+      });
+    }
+
     // nav: solid once scrolled, the current section marked, the "More" menu and the phone menu
     const nav = $("#nav");
     const onScroll = () => nav && nav.classList.toggle("scrolled", scrollY > 12);
@@ -43,6 +57,54 @@ document.documentElement.classList.add("js");
       const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
       items.forEach((el) => io.observe(el));
     }
+    // the hero's headline: "Turn a … into …" stays, the words in its two slots turn (one at a time where they can),
+    // so it reads as four whole sentences. Runs while the headline is on screen and the tab is seen. Only transform,
+    // opacity and a slot's width move; with reduced motion the words only fade, slower, and nothing slides.
+    const swapH = $(".swap-h");
+    if (swapH && "IntersectionObserver" in window && Element.prototype.animate) {
+      const slot = { from: $('[data-sw="from"]', swapH), to: $('[data-sw="to"]', swapH) };
+      const SENTENCES = [["website", "clean code"], ["Figma design", "clean code"], ["Figma design", "a website"], ["website", "a Figma design"]];
+      const HOLD = calm ? 4200 : 2600, MOVE = calm ? 500 : 640, EASE = "cubic-bezier(.65, 0, .25, 1)";
+      const word = (s) => $(".sw-w:not(.out)", s);
+      const fit = () => { for (const s of [slot.from, slot.to]) { s.style.transition = "none"; s.style.width = word(s).getBoundingClientRect().width + "px"; } };
+      const turn = (s, text, delay) => {
+        for (const old of $$(".out", s)) old.remove();
+        const cur = word(s);
+        if (!cur || cur.textContent === text) return;
+        const next = cur.cloneNode(false);
+        next.textContent = text;
+        const from = s.getBoundingClientRect().width;
+        cur.classList.add("out");
+        s.appendChild(next);
+        const to = next.getBoundingClientRect().width;
+        s.style.transition = "none";
+        s.style.width = from + "px";
+        void s.offsetWidth;
+        s.style.transition = calm ? "none" : `width ${MOVE}ms ${EASE} ${delay}ms`;
+        s.style.width = to + "px";
+        const opts = { duration: MOVE, delay, easing: EASE, fill: "both" };
+        const away = calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: "translateY(0)", opacity: 1, filter: "blur(0px)" }, { transform: "translateY(-.42em)", opacity: 0, filter: "blur(4px)" }];
+        const into = calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateY(.42em)", opacity: 0, filter: "blur(4px)" }, { transform: "translateY(0)", opacity: 1, filter: "blur(0px)" }];
+        cur.animate(away, calm ? { ...opts, duration: MOVE / 2 } : opts).finished.then(() => cur.remove(), () => cur.remove());
+        next.animate(into, calm ? { ...opts, delay: delay + MOVE / 2, duration: MOVE / 2 } : opts);
+      };
+      let i = 0, timer = 0, seen = false;
+      const step = () => {
+        i = (i + 1) % SENTENCES.length;
+        const [a, b] = SENTENCES[i];
+        const both = word(slot.from).textContent !== a && word(slot.to).textContent !== b;
+        turn(slot.from, a, 0);
+        turn(slot.to, b, both ? 140 : 0);
+        timer = setTimeout(step, HOLD + MOVE);
+      };
+      const run = () => { clearTimeout(timer); if (seen && !document.hidden) timer = setTimeout(step, HOLD); };
+      new IntersectionObserver((es) => { seen = es.some((e) => e.isIntersecting); run(); }).observe(swapH);
+      document.addEventListener("visibilitychange", run);
+      document.fonts?.ready.then(fit);
+      fit();
+      addEventListener("resize", fit, { passive: true });
+    }
+
     // the footer wordmark rises in when any of it shows (it sits at the very bottom of the page)
     const wm = $(".wordmark");
     if (wm) {
@@ -83,12 +145,18 @@ document.documentElement.classList.add("js");
       });
     }
 
-    // plans: the yearly switch on a card changes that card's price (not data-year: that's this year, in the footer)
-    for (const sw of $$(".yearly")) sw.addEventListener("click", () => {
-      const on = sw.getAttribute("aria-checked") !== "true";
-      sw.setAttribute("aria-checked", String(on));
-      for (const el of $$("[data-monthly]", sw.closest(".plan"))) el.textContent = on ? el.dataset.yearly : el.dataset.monthly;
-    });
+    // plans: Monthly or Yearly changes every price and its note (not data-year: that's this year, in the footer)
+    for (const group of $$(".billing")) {
+      const buttons = $$("button", group);
+      const set = (yearly) => {
+        for (const b of buttons) b.setAttribute("aria-checked", String((b.dataset.bill === "yearly") === yearly));
+        const plans = group.nextElementSibling;
+        for (const el of $$("[data-monthly]", plans || document)) el.textContent = yearly ? el.dataset.yearly : el.dataset.monthly;
+        group.classList.toggle("yearly-on", yearly);
+      };
+      for (const b of buttons) b.addEventListener("click", () => set(b.dataset.bill === "yearly"));
+      group.addEventListener("keydown", (e) => { if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); const y = group.classList.contains("yearly-on"); set(!y); buttons[y ? 0 : 1].focus(); } });
+    }
 
     // copy buttons: the <pre> right after (or inside the same .copy-wrap)
     for (const b of $$(".copy-btn, [data-copy]")) b.addEventListener("click", async () => {
@@ -110,45 +178,93 @@ document.documentElement.classList.add("js");
       else { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", gone, { once: true }); }
     }
 
-    // "Try it free" goes to the paste box and puts the cursor in it
+    // "Try it free" goes to the paste box (in the hero) and puts the cursor in it
     const tryInput = $("#try input");
     if (tryInput) for (const a of $$('a[href="/#try"], a[href="#try"]')) a.addEventListener("click", (e) => {
       e.preventDefault();
-      $("#try-it")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      $("#try")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
       setTimeout(() => tryInput.focus({ preventScroll: true }), calm ? 0 : 500);
     });
+    if (tryInput && location.hash === "#try") setTimeout(() => tryInput.focus({ preventScroll: true }), 300);
 
-    // the live demo: paste a URL → captured in a cloud browser → preview + download
+    // the live demo: paste a URL → captured in a cloud browser → the result in a window (full screen on phones),
+    // the page at its real desktop width scaled to fit, or at phone width
     for (const form of $$("form[data-try]")) {
-      const input = $("input", form), go = $("button[type=submit]", form), box = document.getElementById(form.dataset.try);
-      if (!box) continue;
-      const st = $(".status", box), fr = $(".preview-frame", box), pv = $("iframe", box), stats = $(".result-stats", box), title = $("[data-title]", box);
-      const say = (html, busy) => { st.innerHTML = (busy ? '<span class="spin"></span>' : "") + "<span>" + html + "</span>"; };
+      const input = $("input", form), go = $("button[type=submit]", form), dlg = document.getElementById(form.dataset.try);
+      if (!dlg || typeof dlg.showModal !== "function") continue;
+      const q = (s) => $(s, dlg);
+      const prog = q(".dm-progress"), stage = q(".dm-stage"), scaler = q(".dm-scaler"), frame = q("iframe"), foot = q(".dm-foot"), views = q(".dm-views");
+      const narrow = matchMedia("(max-width: 700px)");
+      let run = 0, timer = 0, view = "desktop";
+      const fit = () => {
+        if (stage.hidden) return;
+        const w = view === "phone" ? 390 : 1440, sw = stage.clientWidth, sh = stage.clientHeight - (view === "phone" && sw > 500 ? 14 : 0);
+        const k = Math.min(1, sw / w);
+        frame.style.width = w + "px";
+        frame.style.height = Math.round(sh / k) + "px";
+        scaler.style.width = w + "px";
+        scaler.style.transform = `translateX(${(-w * k) / 2}px) scale(${k})`; // centred by its scaled width
+        stage.classList.toggle("phone", view === "phone");
+      };
+      const setView = (v) => {
+        view = v;
+        for (const b of $$("button", views)) b.setAttribute("aria-selected", String(b.dataset.view === v));
+        fit();
+      };
+      for (const b of $$("button", views)) b.addEventListener("click", () => setView(b.dataset.view));
+      addEventListener("resize", fit);
+      const close = () => { run++; clearInterval(timer); if (dlg.open) dlg.close(); };
+      q("[data-close]").addEventListener("click", close);
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // a click outside the window
+      dlg.addEventListener("close", () => { run++; clearInterval(timer); go.disabled = false; });
+      q("[data-again]").addEventListener("click", () => { close(); input.select(); input.focus(); });
+      const state = (status, err) => {
+        q("[data-status]").textContent = status;
+        q("[data-err]").hidden = !err;
+        q("[data-err]").textContent = err || "";
+        q("[data-again]").hidden = !err;
+        q(".dm-orb").hidden = !!err;
+        q(".dm-bar").hidden = !!err;
+        q("[data-elapsed]").hidden = !!err;
+      };
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         let url = input.value.trim();
-        if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-        box.classList.add("on"); fr.hidden = true; stats.hidden = true; go.disabled = true;
-        say("Starting…", true);
+        if (!url) { input.focus(); return; }
+        if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+        const me = ++run;
+        go.disabled = true;
+        q("#dm-title").textContent = "Lifting the page";
+        q("[data-url]").textContent = url.replace(/^https?:\/\//, "");
+        prog.hidden = false; stage.hidden = true; foot.hidden = true; views.hidden = true;
+        frame.removeAttribute("src");
+        state("Starting…");
+        const t0 = Date.now();
+        clearInterval(timer);
+        timer = setInterval(() => { q("[data-elapsed]").textContent = Math.round((Date.now() - t0) / 1000) + " s"; }, 500);
+        dlg.showModal();
         try {
           const r = await fetch("/api/capture", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
           let j = {};
           try { j = await r.json(); } catch {}
-          if (!r.ok) throw new Error(j.error || "The live demo isn't available here — add StyleLift to Chrome instead.");
+          if (!r.ok) throw new Error(j.error || "The live demo isn't available here. Add StyleLift to Chrome instead.");
           for (;;) {
             await new Promise((res) => setTimeout(res, 1500));
+            if (me !== run) return; // closed, or another page asked for
             const s = await (await fetch("/api/job/" + j.id)).json();
             if (s.state === "failed") throw new Error(s.error || "The capture didn't finish.");
-            if (s.state !== "done") { say(esc(s.message || "Working…"), true); continue; }
-            say("✓ " + esc(s.message));
-            pv.src = "/preview/" + j.id; fr.hidden = false;
-            if (title) title.textContent = s.stats.title || url;
-            stats.innerHTML = `<span class="chip plain">${s.stats.images} pictures</span><span class="chip plain">${s.stats.reveals} entrances</span><span class="chip plain">${s.stats.scroll} scroll effects</span><span class="chip plain">${s.stats.motions} recorded motions</span><span class="grow"></span><a class="btn light sm" href="/download/${j.id}">Download HTML</a><a class="btn primary sm" href="/get-started" data-store-link>Edit and export to React</a>`;
-            stats.hidden = false;
+            if (s.state !== "done") { state(s.message || "Working…"); continue; }
+            clearInterval(timer);
+            q("#dm-title").textContent = s.stats.title || "Your page";
+            q("[data-download]").href = "/download/" + j.id;
+            q(".dm-stats").innerHTML = `<span class="chip plain">${s.stats.images} pictures</span><span class="chip plain">${s.stats.reveals} entrances</span><span class="chip plain">${s.stats.scroll} scroll effects</span><span class="chip plain">${s.stats.motions} recorded motions</span>`;
+            prog.hidden = true; stage.hidden = false; foot.hidden = false; views.hidden = false;
+            frame.src = "/preview/" + j.id;
+            setView(narrow.matches ? "phone" : "desktop");
             break;
           }
         } catch (err) {
-          say('<span class="err">' + esc(err.message || err) + "</span>");
+          if (me === run) { clearInterval(timer); state("That didn't work", err.message || String(err)); }
         } finally {
           go.disabled = false;
         }

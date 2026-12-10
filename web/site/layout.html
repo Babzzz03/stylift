@@ -6,8 +6,9 @@
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <meta name="theme-color" content="#f5f6f8">
-<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/mark.png" type="image/png">
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="StyleLift">
@@ -16,13 +17,14 @@
 <meta property="og:image" content="/assets/demo-poster.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <script src="/assets/site.js" defer></script>
+{{analytics}}
 </head>
 <body data-page="{{page}}">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav" id="nav">
   <div class="nav-in">
-    <a class="brand" href="/" aria-label="StyleLift home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>StyleLift</span></a>
+    <a class="brand brand-lockup" href="/" aria-label="StyleLift home"><img class="brand-light" src="/assets/stylelift-logo.png" alt="" width="102" height="30"><img class="brand-dark" src="/assets/stylelift-logo-white.png" alt="" width="102" height="30"></a>
     <nav class="nav-links" aria-label="Main">
       <a href="/" data-nav="home">Home</a>
       <a href="/pricing" data-nav="pricing">Pricing</a>
@@ -40,6 +42,7 @@
       </div>
     </nav>
     <div class="nav-cta">
+      <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark mode" title="Dark mode">{{icon:moon}}{{icon:sun}}</button>
       <a class="btn dark sm hide-sm" href="/contact" data-nav="contact">Contact</a>
       <a class="btn light sm" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
       <button class="nav-burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><i></i><i></i></button>
@@ -60,14 +63,14 @@
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>StyleLift</span></a>
+        <a class="brand brand-lockup" href="/" aria-label="StyleLift home"><img class="brand-light" src="/assets/stylelift-logo.png" alt="" width="102" height="30"><img class="brand-dark" src="/assets/stylelift-logo-white.png" alt="" width="102" height="30"></a>
         <p>Turn a page you're working on into an editable project, animations included.</p>
         <a class="btn dark sm" href="/contact">Contact us {{icon:chevron-right}}</a>
         <a class="foot-mail" href="mailto:{{email}}">{{email}} {{icon:chevron-right}}</a>
       </div>
       <div>
         <h4>Product</h4>
-        <a href="/#features">Features</a><a href="/#how">How it works</a><a href="/#exports">Exports</a><a href="/#ai">AI assistants</a><a href="/pricing">Pricing</a>
+        <a href="/#tour">See it at work</a><a href="/#studio-ai">AI edits and reviews</a><a href="/#exports">Exports</a><a href="/#ai">AI assistants</a><a href="/pricing">Pricing</a>
       </div>
       <div>
         <h4>Resources</h4>

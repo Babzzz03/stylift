@@ -1,3 +1,7 @@
+    <div class="billing" role="radiogroup" aria-label="Billing" data-reveal>
+      <button type="button" role="radio" aria-checked="true" data-bill="monthly">Monthly</button>
+      <button type="button" role="radio" aria-checked="false" data-bill="yearly">Yearly<em>Save 17%</em></button>
+    </div>
     <div class="plans tray clear">
       <div class="plan" data-reveal>
         <div class="plan-in">
@@ -28,7 +32,7 @@
           </div>
           <div class="plan-about">
             <p>For designers and developers who ship.</p>
-            <button type="button" class="yearly" role="switch" aria-checked="false" aria-label="Bill Pro yearly, 2 months free"><i></i>Billed yearly<em>2 months free</em></button>
+            <span class="plan-note save" data-monthly="Or $90 a year, 2 months free" data-yearly="$7.50 a month, billed yearly">Or $90 a year, 2 months free</span>
           </div>
           <ul>
             <li class="all"><span class="yes">{{icon:phf-check}}</span>Everything in Free</li>
@@ -51,7 +55,7 @@
           </div>
           <div class="plan-about">
             <p>For agencies and small studios.</p>
-            <button type="button" class="yearly" role="switch" aria-checked="false" aria-label="Bill Team yearly, 2 months free"><i></i>Billed yearly<em>2 months free</em></button>
+            <span class="plan-note save" data-monthly="Or $290 a year, 2 months free" data-yearly="About $24 a month, billed yearly">Or $290 a year, 2 months free</span>
           </div>
           <ul>
             <li class="all"><span class="yes">{{icon:phf-check}}</span>Everything in Pro</li>
