@@ -17,7 +17,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
 const PAGES = Number(flag("--pages") || 6);
-// --only html,next,live,site — run just these buttons (a heavy site on a small machine); "figma" adds This page → Figma
+// --only html,next,live,site — run just these buttons (a heavy site on a small machine); "figma" adds This page → Figma,
+// "figma-copy" adds This page → Copy to Figma (it writes the system clipboard)
 const ONLY = (flag("--only") || "html,next,studio,live,site").split(",").map((x) => x.trim());
 const OUT = flag("--out") || mkdtempSync(join(tmpdir(), "sl-ext-real-"));
 const urls = args.filter((a, i) => !a.startsWith("--") && !["--pages", "--out", "--only", "--studio-eval", "--studio-ys"].includes(args[i - 1]));
@@ -225,6 +226,32 @@ for (const url of urls) {
         if (snap?.url !== url && !String(snap?.url || "").startsWith(new URL(url).origin)) row.problems.push(`Figma export says it's from ${snap?.url}`);
       }
       row.exports.push(fig);
+    }
+    // ── This page → Copy to Figma: Figma's paste data on the clipboard (no download, no plugin), read back and decoded ──
+    if (ONLY.includes("figma-copy")) {
+      await clickText("This page"); await sleep(300);
+      await fetch(`http://127.0.0.1:${port}/json/activate/${siteTarget.id}`); await sleep(300);
+      await ev(`(document.querySelector("#status").textContent = "", true)`);
+      const t0 = Date.now();
+      await clickText("Copy to Figma");
+      const st = await waitStatus(/Copied to Figma|Ready for Figma/i, 600000);
+      const secs = Math.round((Date.now() - t0) / 1000);
+      const c = cdpConnect(siteTarget.webSocketDebuggerUrl); await c.ready;
+      await c.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite"], origin: new URL(url).origin }).catch(() => {});
+      await c.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+      const r = await c.send("Runtime.evaluate", { expression: `navigator.clipboard.read().then(async (items) => { const it = items.find((i) => i.types.includes("text/html")); return it ? await (await it.getType("text/html")).text() : ""; }, (e) => "read failed: " + e.message)`, awaitPromise: true, returnByValue: true, userGesture: true }).catch((e) => ({ result: { value: "read failed: " + e.message } }));
+      c.close();
+      const clip = r.result?.value || "";
+      let layers = 0, texts = 0, frame = null;
+      try {
+        const { parseClipboardHtml, decodeFigmaData } = await import("@figit/fig-kiwi");
+        const nodes = decodeFigmaData(parseClipboardHtml(clip).fig).message.nodeChanges || [];
+        layers = nodes.length; texts = nodes.filter((n) => n.type === "TEXT").length; frame = nodes.find((n) => n.type === "FRAME");
+      } catch { /* checked below */ }
+      const ok = /Copied to Figma/i.test(st) && layers > 20 && texts > 3;
+      console.log(`  ${ok ? "✓" : "✗"} This page → Copy to Figma: ${secs}s · ${layers} layers, ${texts} texts${frame ? `, frame "${frame.name}" ${Math.round(frame.size.x)}×${Math.round(frame.size.y)}` : ""} · ${(clip.length / 1e6).toFixed(2)} MB on the clipboard · ${st.slice(0, 120)}`);
+      if (!ok) row.problems.push(`Copy to Figma: ${st.slice(0, 200)} (${layers} layers on the clipboard${/read failed/.test(clip) ? `, ${clip}` : ""})`);
+      row.exports.push({ scope: "This page", label: "Copy to Figma", secs, size: clip.length, file: "", status: st, ok });
     }
     // ── Studio: the capture opened in the editor — every image and video must show on the artboard ──
     if (ONLY.includes("studio")) {

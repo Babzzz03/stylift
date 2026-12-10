@@ -26,7 +26,8 @@
     "sidePanel",
     "downloads",
     "storage",
-    "debugger"
+    "debugger",
+    "identity"
   ],
   "host_permissions": [
     "http://*/*",

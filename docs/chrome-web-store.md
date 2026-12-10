@@ -27,6 +27,7 @@ What you can do
 • Export a page or a whole site as HTML, React (Vite), Next.js or an Elementor template
 • Open it in StyleLift Studio: edit text, styles and animations visually, side by side at desktop, tablet and phone
   sizes, then export
+• Optionally ask StyleLift's AI to edit a selected part of a page
 • Send a page to Figma as real layers (text, Auto Layout, colour variables, text styles) with the StyleLift Figma
   plugin — and turn Figma frames back into code
 • Get the page's design system as DESIGN.md, a Tailwind v4 theme, CSS variables or design tokens — ready for AI coding
@@ -36,18 +37,24 @@ What you can do
 Built for frontend developers, freelancers and agencies prototyping and migrating their sites, designers handing off
 to code, and anyone learning how real layouts and animations are built.
 
-Private by design: pages are captured in your own browser; nothing is sent to a StyleLift server.
+Private by design: page capture and saved projects stay in your browser. If you ask for an AI edit, StyleLift sends
+the selected part of the page and your instruction to its server, which passes them to DeepSeek. See the privacy
+policy for details.
 
 Please use it responsibly: capture and reuse only pages you own or have permission to use. Respect copyright and
 trademarks — don't reuse other brands' logos, pictures or copy.
 
 ## Screenshots (1280 × 800, up to 5)
 
-1. "A page → clean code in a minute" — the panel next to a page, the export menu open
-2. Before / after — the live page beside StyleLift Studio's three artboards
-3. Export options — HTML, React, Next.js, Elementor, Figma
-4. A clean code sample (the React export in an editor)
-5. Figma — the page as layers, the Layers panel with Auto Layout
+Five composed screenshots are prepared at 1280 × 800 in `release/cws-screenshots/`. Each uses genuine StyleLift extension or Studio UI with a short feature caption:
+
+1. `01-capture-pages.jpg` — capture a page into the extension
+2. `02-measure-design.jpg` — inspect measured colors, type, and spacing
+3. `03-responsive-studio.jpg` — edit desktop, tablet, and phone layouts
+4. `04-visual-editing.jpg` — edit page content and recorded motion
+5. `05-export-projects.jpg` — export code and design formats
+
+Review them in the Web Store preview before submitting; do not claim a feature in the listing if it is not enabled and usable in the submitted release. `release/cws-screenshots/contact-sheet.jpg` is for internal review and should not be uploaded.
 
 Plus a short promo video (YouTube) — 30–60 s of a real capture → Studio edit → export.
 
@@ -66,14 +73,26 @@ Single purpose statement: *Turn the web page the user chooses into an editable c
 
 ## Privacy
 
-Needs a privacy policy URL. Draft: StyleLift captures pages locally in the user's browser. It doesn't collect, sell or
-send personal data or browsing history to StyleLift. Projects are stored on the user's computer (extension storage).
-Publishing to Netlify / Vercel / GitHub happens only when the user connects an account and asks for it, directly
-between their browser and that service.
+Privacy policy URL: https://stylelift.org/privacy
+
+The extension reads page content when the user starts a capture; captured projects are stored in Chrome on the user's
+computer. It does not record browsing history or send ordinary captures to StyleLift. Optional AI edits send the
+selected page section and instruction to StyleLift's server, then DeepSeek. The server also keeps an account identifier,
+plan and monthly AI credit usage. Publishing to Netlify, Vercel or GitHub happens only when the user connects an account
+and asks for it.
+
+In the Web Store privacy fields, disclose website content and the account/usage information handled by these optional
+features. Make the dashboard declarations match the live privacy policy and the extension's in-product disclosures.
 
 ## Before submitting
 
 - [ ] Check whether the broad host permission can become optional (asked per site) — it shortens review and reassures
       users; the debugger permission will draw questions, so keep the justification above.
-- [ ] Privacy policy page live on the landing site.
-- [ ] Support email set (VITE_SUPPORT_EMAIL).
+- [x] Review and approve the live privacy policy; the stale internal draft note has been removed.
+- [x] Review and approve the live Terms page; the stale draft banner has been removed.
+- [x] Set the support contact to `stylelift01@gmail.com`; verified on the live contact page.
+- [x] Prepare four actual product screenshots at the Chrome Web Store's 1280 × 800 size in `release/cws-screenshots/`.
+- [x] Set `DEEPSEEK_API_KEY` in Render; the live AI route is now enabled (an unauthenticated check returns 401, not the prior 503/off response).
+- [ ] Make one successful AI edit in the extension before advertising AI edits; a live edit uses the configured API and may consume credits.
+- [x] Keep review links out of the launch listing; the current extension says they aren't available yet.
+- [x] Build the release with `VITE_STYLELIFT_API=https://stylelift.org npm run build` and package the contents of `dist/`.

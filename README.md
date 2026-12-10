@@ -638,8 +638,14 @@ Page content and instructions are never stored or logged.
   `STYLELIFT_AI_FREE_DAILY_USD` (1), `STYLELIFT_DATA_DIR`, and `STYLELIFT_BEHIND_PROXY=1` behind a proxy.
 - The extension finds the server from `VITE_STYLELIFT_API` at build time (an https address). Without it the AI tab
   is hidden; for testing, Settings accepts a local server (`http://localhost:8787`).
-- Accounts are one file (`web/.data/ai-accounts.json`, git-ignored): fine for one server process. They work without
-  an AI key too (review links need them): `POST /api/account` makes one, `GET /api/account` gives its plan and credits.
+- Account records, AI credits and daily spend, plus Paystack test billing state, use MongoDB when `MONGODB_URI` is
+  configured. On Render, account features stay off until MongoDB is connected; the service won't store account or
+  billing records on Render's temporary filesystem. Local development falls back to the git-ignored
+  `web/.data/ai-accounts.json` file. See [docs/mongodb-setup.md](docs/mongodb-setup.md) for Atlas and Render setup.
+- `POST /api/account` makes an account; `GET /api/account` gives its plan and credits. Accounts work without an AI key.
+- The private admin dashboard is at `/admin`. Set a random `STYLELIFT_ADMIN_KEY` (at least 24 characters) in local
+  `.env.local` and the Render service environment. It lists accounts and billing status, and can change an account's
+  StyleLift access plan. Plan changes don't cancel or refund a Paystack subscription.
 - Plans: Free 15 AI credits a month, Pro 300, Team 1,500 (shared). Until payments are connected, set a plan with
   `STYLELIFT_ADMIN_KEY` (24+ characters): `POST /api/admin/plan {"account": "<id>", "plan": "pro"}` with
   `Authorization: Bearer <admin key>`. A payment provider's webhook will call the same thing. Studio shows a free
@@ -652,7 +658,14 @@ picking layers and placing pins. Anyone with the link can read and comment; maki
 Studio keeps can update the page, mark comments done or stop sharing. Reviews are kept until 30 days after the last update
 (`STYLELIFT_REVIEW_DAYS`), then wiped: the files are overwritten, nothing of the page or its comments is left. New
 links and comments are limited per connection. Like the AI accounts, it's files in `STYLELIFT_DATA_DIR`, for one
-server process.
+server process. Review links are not yet stored in MongoDB, so don't rely on them surviving a Render restart or deploy.
+
+### Deploy the backend on Render
+The site and API run together as the `stylelift` Node web service (`render.yaml`); the Chrome extension calls the API
+at the configured `VITE_STYLELIFT_API` address. Set `MONGODB_URI` in the Render service's Environment settings using
+the private Atlas connection string. `render.yaml` declares it as a secret value and does not store it in Git. Follow
+[docs/mongodb-setup.md](docs/mongodb-setup.md) to create the Atlas database and allow the Render service to connect.
+Paystack checkout remains test-only and disabled until MongoDB and the Paystack test key and plan codes are configured.
 
 ### DeepSeek enrichment (optional)
 Add a key in **Settings (⚙)**. Then:

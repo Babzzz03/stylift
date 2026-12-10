@@ -34,7 +34,7 @@ import { importFigmaDesign } from "./figma-import";
 import { pageScrollInView } from "./scroll-hold";
 import { addIslandTag, hasIslands, islandAttrs } from "../panel/islands";
 import { startFrameInterception, startPreview, type FrameSession } from "../panel/preview";
-import { buildFigmaBundle } from "../panel/figma-export";
+import { buildFigmaBundle, copyToFigma, pasteSummary, writeFigmaClipboard } from "../panel/figma-export";
 import { buildHtmlProject, buildSiteProject, type FileMap } from "../panel/project";
 import { buildNextProject, buildNextSiteProject, buildReactViteProject } from "../panel/react-project";
 import { buildElementorTemplate } from "../panel/elementor";
@@ -3051,6 +3051,23 @@ async function exportAs(kind: string): Promise<void> {
     } else if (kind === "elementor") {
       const tpl = buildElementorTemplate(html, S.project.title || host);
       downloadBlob(JSON.stringify(tpl, null, 2), `${host}.elementor.json`, "application/json");
+    } else if (kind === "figma-copy") {
+      // the page with its edits at the artboard size being edited, as Figma layers on the clipboard (no plugin)
+      const size = SCOPES.find((x) => x.id === S.scope) || SCOPES[0];
+      const files = await buildHtmlProject(html, url, { fetchText, fetchBytes: makeByteFetcher() }, host);
+      const p = await copyToFigma(files, url, { width: size.width, height: size.height }, `${host} · ${size.label}`, (t) => toast(t));
+      const paste = /Mac/i.test(navigator.platform) ? "⌘V" : "Ctrl+V";
+      if (p.copied) {
+        toast(`Copied to Figma: ${pasteSummary(p.stats)} Open a Figma file and press ${paste}.`);
+        return;
+      }
+      // the copy's tab couldn't write the clipboard: the next click in Studio does
+      toast(`Ready for Figma. Click anywhere in Studio to put it on the clipboard, then press ${paste} in Figma.`);
+      document.addEventListener("pointerdown", async () => {
+        const ok = await writeFigmaClipboard(p.html);
+        toast(ok ? `Copied to Figma. Open a Figma file and press ${paste}.` : "The clipboard refused it. Use Figma (.zip) instead.", !ok);
+      }, { once: true });
+      return;
     } else if (kind === "figma") {
       // the page with its edits, laid out at the artboard size being edited, as Figma layers
       const size = SCOPES.find((x) => x.id === S.scope) || SCOPES[0];

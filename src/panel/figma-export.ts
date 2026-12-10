@@ -2,9 +2,12 @@
 // page was captured at with motion off (every reveal at its final look), measured as Figma layers by the walker
 // (extractor/figma-snapshot.ts), and packed with its pictures and the StyleLift plugin for Figma into one .zip.
 // In Figma the plugin builds the layers from it (figma-plugin/).
+// Copy to Figma opens the copy the same way and turns it into Figma's own paste format in the tab
+// (src/figma-paste/entry.ts, built into figma-paste.js), on the clipboard: in Figma, ⌘V. No plugin.
 import { figmaCanvasFrames, figmaSnapshot, type FNode, type FigmaSnapshot } from "../extractor/figma-snapshot";
 import { makePreviewResolver, startPreview, typeOfPath, type PreviewFiles } from "./preview";
 import { strToU8, type ZipEntry } from "./zip";
+import type { PasteStats } from "../figma-paste/entry";
 
 export interface FigmaBundle {
   entries: ZipEntry[];
@@ -17,27 +20,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Figma takes pictures up to 4096 px a side */
 const FIGMA_MAX = 4096;
 
-export async function buildFigmaBundle(
-  files: PreviewFiles,
-  sourceUrl: string,
-  viewport: { width: number; height: number },
-  fetchBytes: (url: string) => Promise<Uint8Array | null>,
-  say: Say,
-): Promise<FigmaBundle> {
-  say("Opening the copy to measure it for Figma (a tab opens for a moment, keep it in front)…");
+/** The copy opened for Figma in a tab of its own, at the width it was seen at with motion off: loaded, its fonts in,
+ *  every picture asked for (lazy ones too: the page is walked top to bottom once). */
+async function openForFigma(files: PreviewFiles, sourceUrl: string, viewport: { width: number; height: number }, say: Say) {
+  say("Opening the copy for Figma (a tab opens for a moment, keep it in front)…");
   const session = await startPreview(files, sourceUrl, "index.html", () => {}, {
     media: [{ name: "prefers-reduced-motion", value: "reduce" }],
     viewport,
   });
   const target = { tabId: session.tabId };
-  const evaluate = async <T>(expression: string, timeout = 60000): Promise<T> => {
-    const r = (await chrome.debugger.sendCommand(target, "Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, timeout })) as { result?: { value?: T }; exceptionDetails?: { text?: string; exception?: { description?: string } } };
+  const evaluate = async <T>(expression: string, timeout = 60000, userGesture = false): Promise<T> => {
+    const r = (await chrome.debugger.sendCommand(target, "Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, timeout, userGesture })) as { result?: { value?: T }; exceptionDetails?: { text?: string; exception?: { description?: string } } };
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text || "the page's script failed");
     return r.result?.value as T;
   };
-  let snap: FigmaSnapshot;
+  const close = async () => {
+    await session.stop();
+    await chrome.tabs.remove(session.tabId).catch(() => {});
+  };
   try {
-    // loaded, its fonts in, every picture asked for (lazy ones too: the page is walked top to bottom once)
     for (let i = 0; i < 100; i++) {
       const ready = await evaluate<boolean>("document.readyState === 'complete'").catch(() => false);
       if (ready) break;
@@ -53,14 +54,76 @@ export async function buildFigmaBundle(
       await new Promise((r) => setTimeout(r, 600));
       return true;
     })()`, 90000);
+  } catch (e) {
+    await close();
+    throw e;
+  }
+  return { session, target, evaluate, close };
+}
+
+export interface FigmaPaste {
+  /** on the clipboard already (the copy's tab wrote it) */
+  copied: boolean;
+  /** what Figma reads on paste, when it still has to be written (writeFigmaClipboard, on a click) */
+  html: string;
+  stats: PasteStats;
+}
+
+/** Copy to Figma: the copy as Figma layers on the clipboard, in Figma's own paste format (no plugin needed). */
+export async function copyToFigma(files: PreviewFiles, sourceUrl: string, viewport: { width: number; height: number }, name: string, say: Say): Promise<FigmaPaste> {
+  const code = await (await fetch(chrome.runtime.getURL("figma-paste.js"))).text();
+  const { target, evaluate, close } = await openForFigma(files, sourceUrl, viewport, say);
+  try {
+    say("Turning the copy into Figma layers…");
+    await evaluate(code + "\n;true");
+    const stats = await evaluate<PasteStats>(`window.__slFigmaPaste.convert(${JSON.stringify({ name, width: viewport.width })})`, 180000);
+    if (!stats) throw new Error("The copy couldn't be turned into Figma layers.");
+    // the clipboard: written by the copy's own tab, in front and focused, as if clicked there
+    await chrome.debugger.sendCommand(target, "Page.bringToFront").catch(() => {});
+    await chrome.debugger.sendCommand(target, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+    const copied = await evaluate<boolean>("window.__slFigmaPaste.write()", 30000, true).catch(() => false);
+    const html = copied ? "" : await evaluate<string>("window.__slFigmaPaste.html()", 60000);
+    return { copied, html, stats };
+  } finally {
+    await close();
+  }
+}
+
+/** Write Figma's paste data from this page (on a click: the browser wants a gesture and the page focused). */
+export async function writeFigmaClipboard(html: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }) })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One line on what went to Figma. */
+export function pasteSummary(s: PasteStats): string {
+  const swaps = (s.fontsSwapped || []).slice(0, 4).map(([a, b]) => `${a} → ${b}`);
+  const fonts = swaps.length ? ` Fonts Figma doesn't have were swapped: ${swaps.join(", ")}${s.fontsSwapped.length > 4 ? "…" : ""}.` : "";
+  const parts = [`${s.texts} texts`, s.autoLayout ? `${s.autoLayout} Auto Layout` : "", s.pictures ? `${s.pictures} pictures` : "", s.vectors ? `${s.vectors} vectors` : ""].filter(Boolean);
+  return `${s.layers} layers (${parts.join(", ")}) at ${s.width} × ${s.height} px.${fonts}`;
+}
+
+export async function buildFigmaBundle(
+  files: PreviewFiles,
+  sourceUrl: string,
+  viewport: { width: number; height: number },
+  fetchBytes: (url: string) => Promise<Uint8Array | null>,
+  say: Say,
+): Promise<FigmaBundle> {
+  const { session, evaluate, close } = await openForFigma(files, sourceUrl, viewport, say);
+  let snap: FigmaSnapshot;
+  try {
     say("Measuring every layer for Figma…");
     // (the walker is self-contained: its source runs in the page)
     snap = await evaluate<FigmaSnapshot>(`(async () => { await (${figmaCanvasFrames.toString()})(); return (${figmaSnapshot.toString()})(); })()`, 120000);
     if (!snap?.root) throw new Error("The copy couldn't be measured.");
     snap.url = sourceUrl;
   } finally {
-    await session.stop();
-    await chrome.tabs.remove(session.tabId).catch(() => {});
+    await close();
   }
 
   // the pictures: from the export's own files (what the copy showed), the page's data: URLs, or the site

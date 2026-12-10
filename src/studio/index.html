@@ -10,7 +10,7 @@
     <div id="app">
       <header class="topbar">
         <div class="tb-left">
-          <span class="brand" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect x="1.5" y="1.5" width="97" height="97" rx="23" fill="#171a21" stroke="#ffffff" stroke-opacity=".16" stroke-width="3"/><path d="M50 21 79 50 50 79 21 50Z" fill="#6e8bff"/></svg></span>
+          <span class="brand" aria-hidden="true"><img src="/icons/icon-128.png" width="26" height="26" alt="" style="display:block"></span>
           <button id="home-btn" class="tb-btn" data-icon="grid" data-tip="All your captures">Projects</button>
           <span class="crumb-sep" aria-hidden="true">/</span>
           <span id="project-title" class="project-title"></span>
@@ -54,7 +54,8 @@
               <button data-export="single" data-icon="file" role="menuitem"><span class="mi"><b>Single-file HTML</b><small>Everything embedded in one .html</small></span></button>
               <button data-export="elementor" data-icon="template" role="menuitem"><span class="mi"><b>Elementor template</b><small>.json for Templates → Import</small></span></button>
               <div class="menu-label page-label">Design</div>
-              <button data-export="figma" data-icon="layers" role="menuitem"><span class="mi"><b>Figma</b><small>Layers at this size · open with the StyleLift plugin</small></span></button>
+              <button data-export="figma-copy" data-icon="copy" role="menuitem"><span class="mi"><b>Copy to Figma</b><small>Layers at this size · paste into Figma, no plugin</small></span></button>
+              <button data-export="figma" data-icon="layers" role="menuitem"><span class="mi"><b>Figma (.zip)</b><small>Layers at this size · open with the StyleLift plugin</small></span></button>
             </div>
           </div>
         </div>

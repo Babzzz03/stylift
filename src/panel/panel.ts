@@ -33,7 +33,7 @@ import { buildLiveMirror, buildSiteMirror, type MirrorPage } from "./mirror";
 import { addIslandTag, hasIslands, islandFiles, type IslandFiles } from "./islands";
 import { makeByteFetcher } from "../shared/fetch-bytes";
 import { startPreview, type PreviewSession } from "./preview";
-import { buildFigmaBundle } from "./figma-export";
+import { buildFigmaBundle, copyToFigma, pasteSummary, writeFigmaClipboard } from "./figma-export";
 import { SUPPORT_EMAIL, browserLabel, reportMailto, reportText } from "../shared/report";
 import { loadPublishSettings, loadTargets, publishNetlify, publishVercel, pushGitHub, saveTarget, slugName, type PublishTargets } from "../shared/publish";
 import { loadWp, wpConfigured, wpImport, type WpImportResult } from "../shared/wordpress";
@@ -1701,6 +1701,39 @@ async function exportFigma(): Promise<void> {
   }
 }
 
+// Page → Figma without a plugin: the copy (edits included) as Figma layers on the clipboard, in the format Figma
+// reads when you paste. In Figma: ⌘V.
+async function copyFigma(): Promise<void> {
+  try {
+    const tabId = editTabId || (await activeTab()).id;
+    const [{ result: view }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => ({ width: innerWidth, height: innerHeight }) });
+    const r = await captureCurrent();
+    setStatus("Building the copy for Figma: collecting assets…", "busy");
+    const host = hostOf(r.url);
+    const files = await buildHtmlProject(r.html, r.url, { fetchText, fetchBytes: makeByteFetcher() }, host);
+    const viewport = view && view.width > 200 ? view : { width: 1440, height: 900 };
+    const p = await copyToFigma(files, r.url, viewport, `${host} · ${viewport.width}`, (t) => setStatus(t, "busy"));
+    srcLog(`✓ Copied to Figma: ${pasteSummary(p.stats)}`);
+    const paste = /Mac/i.test(navigator.platform) ? "⌘V" : "Ctrl+V";
+    if (p.copied) {
+      setStatus(`Copied to Figma: ${pasteSummary(p.stats)} Open a Figma file and press ${paste}.`, "ok");
+      return;
+    }
+    // the copy's tab couldn't write the clipboard: one click here does
+    setStatus(`Ready for Figma: ${pasteSummary(p.stats)} Click Copy, then press ${paste} in Figma.`, "warn");
+    const b = document.createElement("button");
+    b.className = "link-btn";
+    b.textContent = "Copy";
+    b.addEventListener("click", async () => {
+      const ok = await writeFigmaClipboard(p.html);
+      setStatus(ok ? `Copied to Figma. Open a Figma file and press ${paste}.` : "The clipboard refused it. Use Figma (.zip) instead.", ok ? "ok" : "error");
+    });
+    statusEl.append(" ", b);
+  } catch (err) {
+    setStatus(err instanceof Error ? err.message : String(err), "error");
+  }
+}
+
 // Whole site → zipped multi-page project, or one self-contained .html per page.
 async function exportSite(kind: "project" | "offline" | "next"): Promise<void> {
   try {
@@ -2536,8 +2569,17 @@ function renderEditor(): HTMLElement {
   expFigma.textContent = "Figma";
   expFigma.title = "The page, with your edits, as Figma layers. Open the .zip with the StyleLift plugin for Figma (included)";
   expFigma.addEventListener("click", exportFigma);
-  footer2.append(single, expReact, exp, expJson, expFigma);
+  const copyFig = document.createElement("button");
+  copyFig.className = "btn";
+  copyFig.textContent = "Copy to Figma";
+  copyFig.title = "The page, with your edits, as Figma layers on your clipboard. Paste them into any Figma file with ⌘V (no plugin)";
+  copyFig.addEventListener("click", copyFigma);
+  footer2.append(single, expReact, exp, expJson);
   wrap.appendChild(footer2);
+  const footerFig = document.createElement("div");
+  footerFig.className = "editor-footer";
+  footerFig.append(copyFig, expFigma);
+  wrap.appendChild(footerFig);
   const more = document.createElement("button");
   more.className = "btn source";
   more.style.marginTop = "6px";
@@ -3062,7 +3104,7 @@ function renderSource(): HTMLElement {
   ex.innerHTML = `<h3>${src.scope === "site" ? "Export the whole site" : "Export this page"}</h3>`;
   const SRC_ICON: Record<string, string> = {
     "Edit in Studio": "edit", "Edit site in Studio": "edit", "Live mirror (.zip)": "cube", "Send to WordPress": "upload", "Next.js (.zip)": "fileCode", "React (.zip)": "atom",
-    "HTML (.zip)": "code", "Figma (.zip)": "layers", "Next.js site (.zip)": "fileCode", "HTML site (.zip)": "globe", "Single-file pages (.zip)": "file", Cancel: "close",
+    "HTML (.zip)": "code", "Copy to Figma": "copy", "Figma (.zip)": "layers", "Next.js site (.zip)": "fileCode", "HTML site (.zip)": "globe", "Single-file pages (.zip)": "file", Cancel: "close",
   };
   const mk = (label: string, cls: string, title: string, fn: () => void | Promise<void>) => {
     const b = document.createElement("button");
@@ -3115,6 +3157,12 @@ function renderSource(): HTMLElement {
       mk("Raw HTML", "", "Captured document as-is (assets linked online)", exportRawHtml),
       mk("Elementor (.json)", "", "Elementor template: each section → container with an HTML widget. Import via Templates → Saved Templates → Import", exportElementor),
       mk(".jsx", "", "Page body → single React component", exportReact),
+    );
+    // Figma on a row of its own: paste (no plugin) first, the plugin's .zip beside it
+    const rowFig = document.createElement("div");
+    rowFig.className = "editor-footer";
+    rowFig.append(
+      mk("Copy to Figma", "accent", "The page as Figma layers on your clipboard: frames, editable text, pictures, vectors and Auto Layout. Open any Figma file and paste with ⌘V. No plugin needed", copyFigma),
       mk("Figma (.zip)", "", "The page as Figma layers: frames, editable text, pictures, vectors, Auto Layout, colour variables and text styles. Open it with the StyleLift plugin for Figma (included in the zip)", exportFigma),
     );
     const row3 = document.createElement("div");
@@ -3126,7 +3174,7 @@ function renderSource(): HTMLElement {
     wpBtn.style.width = "100%";
     row3.style.flexDirection = "column";
     row3.append(mirrorBtn, wpBtn);
-    ex.append(row1, row2, row3);
+    ex.append(row1, row2, rowFig, row3);
   }
   if (src.busy) {
     const cancel = mk("Cancel", "danger-ghost", "Stop after the current page", () => {

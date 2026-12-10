@@ -47,7 +47,12 @@ export function createAiPanel(host: AiHost) {
   let loading = false;
   let billingTestAvailable = false;
   let billingBusy = false;
-  let billingSubscription: { manageAvailable?: boolean; willCancel?: boolean; interval?: string } | null = null;
+  let billingSubscription: { manageAvailable?: boolean; willCancel?: boolean; interval?: string; plan?: string } | null = null;
+  let billingPlans: string[] = [];
+  // sign-in (web/auth.mjs): what the server offers, who is signed in, and the form while it's open
+  let auth: { email: boolean; google: string } = { email: false, google: "" };
+  let signedIn = "";
+  let signin: { step: "email" | "code"; email: string; busy: boolean; note: string; bad?: boolean; then?: () => void } | null = null;
   let problem = "";
   let busy = "";
   let error: { text: string; plans?: boolean } | null = null;
@@ -110,8 +115,13 @@ export function createAiPanel(host: AiHost) {
         try {
           view = (await api("/api/ai/account")) as unknown as View;
           try {
+            signedIn = String((await api("/api/account")).email || "");
+            auth = (await api("/api/auth/config")) as typeof auth;
+          } catch { /* an older server: no sign-in */ }
+          try {
             const billing = await api("/api/billing/status");
             billingTestAvailable = PAYSTACK_TEST_UI && billing.enabled === true && billing.mode === "test";
+            billingPlans = Array.isArray(billing.plans) ? (billing.plans as string[]) : [];
             billingSubscription = billingTestAvailable ? (await api("/api/billing/subscription") as typeof billingSubscription) : null;
           } catch { billingTestAvailable = false; }
           break;
@@ -132,15 +142,18 @@ export function createAiPanel(host: AiHost) {
     if (PAYSTACK_TEST_UI && server && consent && token && !loading) void connect();
   });
 
-  async function testCheckout(interval: "monthly" | "annual"): Promise<void> {
+  async function testCheckout(plan: "pro" | "team", interval: "monthly" | "annual"): Promise<void> {
     if (!billingTestAvailable || billingBusy) return;
-    const email = window.prompt("Email for this Paystack test checkout (no live charge will be made):")?.trim();
-    if (!email) return;
+    if (!signedIn) {
+      // the plan belongs to the person: sign in first, then straight on to the checkout
+      signin = { step: "email", email: "", busy: false, note: "Sign in first, so your plan follows you to every device.", then: () => void testCheckout(plan, interval) };
+      return render();
+    }
     billingBusy = true;
     error = null;
     render();
     try {
-      const result = await api("/api/billing/checkout", { email, interval });
+      const result = await api("/api/billing/checkout", { plan, interval });
       const url = new URL(String(result.url || ""));
       if (url.origin !== "https://checkout.paystack.com") throw new Error("Paystack returned an unexpected checkout address.");
       await chrome.tabs.create({ url: url.href, active: true });
@@ -167,6 +180,139 @@ export function createAiPanel(host: AiHost) {
       billingBusy = false;
       render();
     }
+  }
+
+  // ── sign-in ──
+  /** A sign-in worked: this browser keeps the new token (the same account on every device), then reloads. */
+  async function signedInWith(result: Record<string, unknown>): Promise<void> {
+    token = String(result.token || "");
+    signedIn = String(result.email || "");
+    await store()?.set({ [ACCOUNT]: { server, token } });
+    const then = signin?.then;
+    signin = null;
+    host.toast(`Signed in as ${signedIn}`);
+    await connect();
+    then?.();
+  }
+  async function sendCode(email: string): Promise<void> {
+    if (!signin) return;
+    signin = { ...signin, busy: true, note: "", bad: false, email };
+    render();
+    try {
+      await api("/api/auth/start", { email });
+      signin = { ...signin, step: "code", busy: false, note: `We sent a 6-digit code to ${email}. It works for 10 minutes.` };
+    } catch (e) {
+      signin = { ...signin, busy: false, note: e instanceof Error ? e.message : String(e), bad: true };
+    }
+    render();
+  }
+  async function verifyCode(code: string): Promise<void> {
+    if (!signin) return;
+    signin = { ...signin, busy: true, bad: false };
+    render();
+    try {
+      await signedInWith(await api("/api/auth/verify", { email: signin.email, code }));
+    } catch (e) {
+      const f = e as Failure;
+      signin = signin && { ...signin, busy: false, note: f.message, bad: true, ...(f.code === "expired" ? { step: "email" as const } : {}) };
+      render();
+    }
+  }
+  /** Google, in a window of its own (chrome.identity): its ID token goes to the server, which checks it. */
+  async function googleSignIn(): Promise<void> {
+    if (!signin || !auth.google) return;
+    signin = { ...signin, busy: true, note: "", bad: false };
+    render();
+    try {
+      const nonce = crypto.randomUUID();
+      const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      url.search = new URLSearchParams({ client_id: auth.google, response_type: "id_token", redirect_uri: chrome.identity.getRedirectURL(), scope: "openid email", nonce, prompt: "select_account" }).toString();
+      const back = await chrome.identity.launchWebAuthFlow({ url: url.href, interactive: true });
+      const credential = new URLSearchParams(new URL(back || "").hash.slice(1)).get("id_token");
+      if (!credential) throw new Error("Google didn't sign you in. Try again.");
+      await signedInWith(await api("/api/auth/google", { credential, nonce }));
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e);
+      signin = signin && { ...signin, busy: false, note: /did not approve|canceled|cancelled|closed/i.test(text) ? "" : text, bad: !/did not approve|canceled|cancelled|closed/i.test(text) };
+      render();
+    }
+  }
+  async function signOut(): Promise<void> {
+    try { await api("/api/auth/signout", {}); } catch { /* signed out here anyway */ }
+    token = "";
+    signedIn = "";
+    view = null;
+    await store()?.set({ [ACCOUNT]: {} });
+    host.toast("Signed out. This browser starts a new free account.");
+    await connect();
+  }
+  /** Who is signed in, or the way to sign in. */
+  function accountBox(): HTMLElement | null {
+    if (!view) return null;
+    if (signedIn && !signin) {
+      const row = h("div", "ai-acct");
+      row.append(h("span", "", `Signed in as ${signedIn}`));
+      const out = h("button", "ai-link", "Sign out");
+      out.addEventListener("click", () => void signOut());
+      row.append(out);
+      return row;
+    }
+    if (!auth.email && !auth.google) return null;
+    if (!signin) {
+      const row = h("div", "ai-acct");
+      row.append(h("span", "", "Sign in to keep your plan and credits on every device."));
+      const b = h("button", "ai-link", "Sign in");
+      b.addEventListener("click", () => { signin = { step: "email", email: "", busy: false, note: "" }; render(); });
+      row.append(b);
+      return row;
+    }
+    const box = h("form", "ai-signin");
+    box.noValidate = true;
+    if (signin.note) box.append(h("p", signin.bad ? "bad" : "", signin.note));
+    const field = h("input", "ai-field");
+    if (signin.step === "email") {
+      field.type = "email";
+      field.autocomplete = "email";
+      field.placeholder = "you@example.com";
+      field.value = signin.email;
+      field.disabled = signin.busy;
+      if (auth.email) {
+        const go = h("button", "tb-primary ai-wide", signin.busy ? "Sending…" : "Email me a code");
+        go.type = "submit";
+        go.disabled = signin.busy;
+        box.append(field, go);
+        box.addEventListener("submit", (e) => { e.preventDefault(); void sendCode(field.value.trim()); });
+      }
+      if (auth.google) {
+        const g = h("button", "ai-google ai-wide");
+        g.type = "button";
+        g.disabled = signin.busy;
+        g.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.8 3.6-4.9 6.7-4.9z"/></svg><span>Continue with Google</span>`;
+        g.addEventListener("click", () => void googleSignIn());
+        box.append(g);
+      }
+    } else {
+      field.inputMode = "numeric";
+      field.autocomplete = "one-time-code";
+      field.maxLength = 6;
+      field.placeholder = "6-digit code";
+      field.disabled = signin.busy;
+      const go = h("button", "tb-primary ai-wide", signin.busy ? "Checking…" : "Sign in");
+      go.type = "submit";
+      go.disabled = signin.busy;
+      box.append(field, go);
+      box.addEventListener("submit", (e) => { e.preventDefault(); void verifyCode(field.value.trim()); });
+      const again = h("button", "ai-link", "Use another email");
+      again.type = "button";
+      again.addEventListener("click", () => { if (signin) { signin = { ...signin, step: "email", note: "", bad: false }; render(); } });
+      box.append(again);
+    }
+    const cancel = h("button", "ai-link", "Not now");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => { signin = null; render(); });
+    box.append(cancel);
+    requestAnimationFrame(() => { if (!field.disabled) field.focus(); });
+    return box;
   }
 
   async function show(): Promise<void> {
@@ -257,19 +403,22 @@ export function createAiPanel(host: AiHost) {
       top.append(c);
     }
     root.append(top);
-    if (billingTestAvailable && view?.plan === "free") {
+    const acct = accountBox();
+    if (acct) root.append(acct);
+    if (billingTestAvailable && view?.plan === "free" && !signin) {
       const test = h("div", "ai-note");
       test.append(h("span", "", "Paystack sandbox only. These checkouts do not take real payments."));
-      const monthly = h("button", "ai-link", billingBusy ? "Opening test checkout…" : "Pro monthly · $9 test");
-      monthly.disabled = billingBusy;
-      monthly.addEventListener("click", () => void testCheckout("monthly"));
-      const annual = h("button", "ai-link", "Pro annual · $90 test");
-      annual.disabled = billingBusy;
-      annual.addEventListener("click", () => void testCheckout("annual"));
-      test.append(monthly, annual);
+      const PRICES: Record<string, string> = { "pro-monthly": "Pro monthly · $9 test", "pro-annual": "Pro yearly · $90 test", "team-monthly": "Team monthly · $29 test", "team-annual": "Team yearly · $290 test" };
+      for (const offer of billingPlans.filter((p) => p in PRICES)) {
+        const [plan, interval] = offer.split("-") as ["pro" | "team", "monthly" | "annual"];
+        const b = h("button", "ai-link", billingBusy ? "Opening test checkout…" : PRICES[offer]);
+        b.disabled = billingBusy;
+        b.addEventListener("click", () => void testCheckout(plan, interval));
+        test.append(b);
+      }
       root.append(test);
     }
-    if (billingTestAvailable && view?.plan === "pro" && billingSubscription?.manageAvailable) {
+    if (billingTestAvailable && view && view.plan !== "free" && billingSubscription?.manageAvailable) {
       const manage = h("button", "ai-link", billingBusy ? "Opening Paystack…" : billingSubscription.willCancel ? "Manage test subscription · ending" : "Manage test subscription");
       manage.disabled = billingBusy;
       manage.addEventListener("click", () => void manageTestSubscription());
