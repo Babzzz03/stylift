@@ -18,10 +18,11 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { captureRemote, localEnv, settings } from "./browserless.mjs";
-import { aiSettings, createAccounts, createAi, openLedger } from "./ai.mjs";
+import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
 import { createAuth } from "./auth.mjs";
+import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -30,11 +31,12 @@ const PER_HOUR = Number(process.env.STYLELIFT_DEMO_PER_HOUR || 5); // captures p
 const KEEP_MS = 60 * 60000; // results kept an hour
 const EMAIL = process.env.STYLELIFT_CONTACT_EMAIL || "stylelift01@gmail.com";
 const STORE = process.env.STYLELIFT_STORE_URL || "";
-// site analytics (PostHog, without cookies): on when STYLELIFT_POSTHOG_KEY is set (the project's public key, phc_...);
-// STYLELIFT_POSTHOG_HOST picks the region (https://us.i.posthog.com, or https://eu.i.posthog.com)
+// site analytics (PostHog, without cookies): on when STYLELIFT_POSTHOG_KEY or POSTHOG_PROJECT_TOKEN is set (the project's
+// public key, phc_...); STYLELIFT_POSTHOG_HOST or POSTHOG_HOST picks the region (https://us.i.posthog.com, or https://eu.i.posthog.com)
 const ANALYTICS_ENV = { ...localEnv(), ...process.env };
-const POSTHOG_KEY = /^phc_[\w-]{20,}$/.test(ANALYTICS_ENV.STYLELIFT_POSTHOG_KEY || "") ? ANALYTICS_ENV.STYLELIFT_POSTHOG_KEY : "";
-const POSTHOG_HOST = /^https:\/\/[a-z0-9.-]+$/.test(ANALYTICS_ENV.STYLELIFT_POSTHOG_HOST || "") ? ANALYTICS_ENV.STYLELIFT_POSTHOG_HOST : "https://us.i.posthog.com";
+const PH_KEY = ANALYTICS_ENV.STYLELIFT_POSTHOG_KEY || ANALYTICS_ENV.POSTHOG_PROJECT_TOKEN || "", PH_HOST = ANALYTICS_ENV.STYLELIFT_POSTHOG_HOST || ANALYTICS_ENV.POSTHOG_HOST || "";
+const POSTHOG_KEY = /^phc_[\w-]{20,}$/.test(PH_KEY) ? PH_KEY : "";
+const POSTHOG_HOST = /^https:\/\/[a-z0-9.-]+$/.test(PH_HOST.replace(/\/+$/, "")) ? PH_HOST.replace(/\/+$/, "") : "https://us.i.posthog.com";
 const POSTHOG_ASSETS = POSTHOG_HOST.replace(/^https:\/\/([a-z]+)\.i\.posthog\.com$/, "https://$1-assets.i.posthog.com");
 const ANALYTICS = POSTHOG_KEY ? `<script src="/assets/analytics.js" defer data-key="${POSTHOG_KEY}" data-host="${POSTHOG_HOST}" data-assets="${POSTHOG_ASSETS}"></script>` : "";
 const SITE = join(here, "site");
@@ -230,7 +232,7 @@ const server = createServer(async (req, res) => {
       const kind = body.kind === "figma" ? "figma" : "html";
       const check = await publicUrl(String(body.url || "").trim());
       if (check.error) return send(res, 400, { error: check.error });
-      if (!allowed(ip)) return send(res, 429, { error: `That's ${PER_HOUR} tries this hour — install the extension for unlimited captures.` });
+      if (!allowed(ip)) { log.warn("demo capture refused: hourly limit reached", { per_hour: PER_HOUR }); return send(res, 429, { error: `That's ${PER_HOUR} tries this hour — install the extension for unlimited captures.` }); }
       const id = randomUUID();
       const job = { state: "waiting", message: "Waiting for a free browser…", url: check.url, kind, ip, at: Date.now() };
       jobs.set(id, job);
@@ -241,7 +243,9 @@ const server = createServer(async (req, res) => {
           job.result = r;
           job.state = "done";
           job.message = kind === "figma" ? `Measured as ${r.snapshot.stats.nodes} Figma layers in ${r.seconds} s.` : `Captured in ${r.seconds} s.`;
+          log.info("demo capture finished", { kind, seconds: Number(r.seconds) });
         } catch (e) {
+          log.error("demo capture failed", { kind });
           job.state = "failed";
           job.error = e instanceof Error ? e.message : String(e);
         }
@@ -280,4 +284,8 @@ const server = createServer(async (req, res) => {
     return send(res, 500, { error: "Something went wrong." });
   }
 });
-server.listen(PORT, () => console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`));
+server.listen(PORT, () => {
+  console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`);
+  log.info("web server started", { port: PORT, live_demo: Boolean(settings().token), ai_edits: Boolean(ai.on()) });
+});
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s

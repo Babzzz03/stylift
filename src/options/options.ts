@@ -1,3 +1,4 @@
+import "../shared/posthog";
 import { currentModel, type Settings } from "../shared/types";
 import { loadWp, saveWp, wpConfigured, wpStatus } from "../shared/wordpress";
 import { loadPublishSettings, savePublishSettings, whoAmI } from "../shared/publish";

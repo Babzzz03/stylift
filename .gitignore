@@ -24,3 +24,4 @@ web/.data/
 *.local
 .DS_Store
 *.log
+.env.local

@@ -1,3 +1,4 @@
+import { posthog } from "../shared/posthog";
 import type {
   AssetEntry,
   Assets,
@@ -369,6 +370,7 @@ async function extract(): Promise<void> {
     state.mode = "page";
     metaLine.textContent = `${tokens.colors.length} colors · ${tokens.typography.families.length} fonts · ${tokens.radii.length} radii · ${tokens.shadows.length} shadows`;
     setStatus("Extracted. Values are measured from the page.", "ok");
+    posthog.capture("design_extracted", { colors: tokens.colors.length, fonts: tokens.typography.families.length, radii: tokens.radii.length, shadows: tokens.shadows.length });
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -398,6 +400,7 @@ async function inspect(): Promise<void> {
     state.componentTab = "guide";
     metaLine.textContent = `${bp.label} · ${bp.nodeCount} nodes · ${bp.animations.length} anim · ${bp.transitions.length} transitions · ${bp.techniques.length} techniques`;
     setStatus("Component inspected. Structure & CSS measured from the page.", "ok");
+    posthog.capture("component_inspected", { node_count: bp.nodeCount, animations: bp.animations.length, techniques: bp.techniques.length });
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -442,6 +445,7 @@ async function startEditor(): Promise<void> {
     });
     state.editorActive = true;
     state.mode = "edit";
+    posthog.capture("visual_editor_started");
     setStatus("Visual editor is on. Click any element on the page to edit it.", "ok");
     renderAll();
   } catch (err) {
@@ -703,6 +707,7 @@ function exportCss(): void {
     out += `*/\n`;
   }
   downloadBlob(out, `stylelift.${hostOf(state.origin)}.css`, "text/css");
+  posthog.capture("export_completed", { format: "edits-css", source: "panel" });
 }
 function exportJson(): void {
   if (!Object.keys(state.overrides).length && !state.structOps.length) {
@@ -716,6 +721,7 @@ function exportJson(): void {
     structuralOps: state.structOps,
   };
   downloadBlob(JSON.stringify(manifest, null, 2), `stylelift.${hostOf(state.origin)}.json`, "application/json");
+  posthog.capture("export_completed", { format: "edits-json", source: "panel" });
 }
 
 // ── source capture ────────────────────────────────────────────────────────────
@@ -1313,6 +1319,7 @@ async function setReady(files: FileMap, kind: ExportKind, zipName: string, sourc
   for (const d of Object.values(files)) bytes += typeof d === "string" ? d.length : d.length;
   const r: ReadyExport = { files, kind, zipName, sourceUrl, host: hostOf(sourceUrl), entry, count: Object.keys(files).length, bytes, published: {}, busy: "", previewing: false };
   state.source.ready = r;
+  posthog.capture("export_completed", { format: kind, source: "panel", file_count: r.count, size_mb: Math.round((bytes / 1e6) * 10) / 10 });
   try {
     r.published = await loadTargets(readyKey(r));
   } catch {
@@ -1388,6 +1395,7 @@ async function publishReady(provider: "netlify" | "vercel" | "github"): Promise<
       setStatus(`Pushed to GitHub: ${res.url}`, "ok");
       srcLog(`✓ GitHub: ${res.url} (${res.uploaded} changed file(s))`);
     }
+    posthog.capture("export_published", { provider, format: r.kind });
   } catch (err) {
     exportFailed(err);
   } finally {
@@ -1550,6 +1558,7 @@ async function exportRawHtml(): Promise<void> {
     html = await inlineForOffline(html, r.url, { fetchText: async () => null, fetchData: fontData });
     downloadBlob(html, `${hostOf(r.url)}.page.html`, "text/html");
     setStatus("Exported page HTML (styles and fonts embedded, images linked online).", "ok");
+    posthog.capture("export_completed", { format: "page-html", source: "panel" });
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -1584,6 +1593,7 @@ async function exportOffline(): Promise<void> {
     const out = await inlineForOffline(r.html, r.url, { fetchText, fetchData });
     downloadBlob(out, `${hostOf(r.url)}.offline.html`, "text/html");
     setStatus("Exported a self-contained single-file page (assets embedded).", "ok");
+    posthog.capture("export_completed", { format: "single-file", source: "panel" });
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -1691,6 +1701,7 @@ async function exportFigma(): Promise<void> {
     for (const e of b.entries) zip[e.name] = e.data;
     downloadZip(zip, `${host}.figma.zip`);
     const st = b.snap.stats;
+    posthog.capture("export_completed", { format: "figma", source: "panel", layers: st.nodes });
     srcLog(`✓ Figma: ${st.nodes} layers (${st.texts} texts, ${st.images} pictures, ${st.svgs} vectors, ${st.autoLayout} Auto Layout) · ${b.snap.width} × ${b.snap.height} px${b.picturesMissing ? ` · ⚠ ${b.picturesMissing} picture(s) couldn't be packed` : ""}${st.skipped ? ` · ⚠ ${st.skipped} layer(s) past the limit left out` : ""}`);
     setStatus(
       `Exported for Figma: ${st.nodes} layers, ${b.pictures} pictures. In Figma run the StyleLift plugin and choose ${host}.figma.zip (the first time: Plugins → Development → Import plugin from manifest, figma-plugin/manifest.json inside the zip. README.txt has the steps.)`,
@@ -1795,6 +1806,7 @@ async function openInStudio(): Promise<void> {
     await saveProject({ id, url: r.url, title: r.title || hostOf(r.url), html: r.html, edits: {}, createdAt: Date.now(), updatedAt: Date.now() });
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/studio/index.html?id=${encodeURIComponent(id)}`) });
     setStatus("Opened in StyleLift Studio. Edit, then export from the Studio's Export menu.", "ok");
+    posthog.capture("studio_opened", { scope: "page", page_count: 1 });
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -1814,6 +1826,7 @@ async function openSiteInStudio(): Promise<void> {
     );
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/studio/index.html?id=${encodeURIComponent(id)}`) });
     setStatus(`Opened ${pages.length} pages in StyleLift Studio. Pick a page under Pages, edit it, then export the whole site from Export.`, "ok");
+    posthog.capture("studio_opened", { scope: "site", page_count: pages.length });
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -2110,6 +2123,7 @@ async function sendWp(): Promise<void> {
       page_settings: tpl.page_settings, source_url: w.url, sideload: w.sideload,
     });
     setStatus(`Sent to WordPress as ${w.result.target === "page" ? "a draft page" : "an Elementor template"}${w.result.images_imported ? ` with ${w.result.images_imported} images in the Media Library` : ""}.`, "ok");
+    posthog.capture("wordpress_send_completed", { target: w.result.target, sections: w.picked.size, images_imported: w.result.images_imported || 0 });
   } catch (err) {
     w.error = err instanceof Error ? err.message : String(err);
     setStatus(w.error, "error");
@@ -2221,6 +2235,7 @@ async function exportElementor(): Promise<void> {
     const tpl = buildElementorTemplate(r.html, r.title || hostOf(r.url));
     downloadBlob(JSON.stringify(tpl, null, 2), `${hostOf(r.url)}.elementor.json`, "application/json");
     setStatus(`Exported an Elementor template (${tpl.content.length} containers). Import it via Templates → Saved Templates → Import.`, "ok");
+    posthog.capture("export_completed", { format: "elementor", source: "panel" });
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
   }
@@ -2234,6 +2249,7 @@ async function exportReact(): Promise<void> {
     const name = state.sel ? "Component" : "Page";
     const jsx = htmlToJsx(html, name);
     downloadBlob(jsx, `${hostOf(state.origin || "page")}.${name}.jsx`, "text/jsx");
+    posthog.capture("export_completed", { format: "react-component", source: "panel" });
     setStatus(
       state.sel
         ? "Exported the selected element as a React component (.jsx)."
@@ -2264,6 +2280,7 @@ async function polish(): Promise<void> {
     state.enrichment = resp.enrichment;
     state.pageTab = "design";
     setStatus("Polished: names, roles and guidelines applied.", "ok");
+    posthog.capture("ai_polish_completed");
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -2285,6 +2302,7 @@ async function explain(): Promise<void> {
     state.explanation = resp.explanation;
     state.componentTab = "guide";
     setStatus("Explained: architecture and rebuild guide added.", "ok");
+    posthog.capture("ai_component_explained");
     renderAll();
   } catch (err) {
     setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -2303,6 +2321,7 @@ async function copyActive(): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
     setStatus("Copied active tab to clipboard.", "ok");
+    posthog.capture("design_md_copied", { mode: state.mode });
   } catch {
     setStatus("Clipboard blocked by the browser.", "error");
   }
@@ -2323,6 +2342,7 @@ function download(): void {
   }
   saveText(md, name, "text/markdown");
   setStatus(`Downloaded ${name}`, "ok");
+  posthog.capture("design_md_downloaded", { mode: state.mode });
 }
 
 function hostOf(u: string): string {

@@ -56,6 +56,12 @@
   },
   "dependencies": {
     "@figit/dom-to-figma": "^0.2.4",
-    "mongodb": "^7.10.0"
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-logs": "^3.1.2",
+    "mongodb": "^7.10.0",
+    "posthog-js": "^1.458.0",
+    "posthog-node": "^6.8.3"
   }
 }
