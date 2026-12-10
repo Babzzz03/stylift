@@ -6,7 +6,7 @@
 // The Chrome profile is one folder in the system's temp folder, used again by every run.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, globSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -42,7 +42,8 @@ const ai = createServer(async (req, res) => {
 });
 await new Promise((r) => ai.listen(0, "127.0.0.1", r));
 const sitePort = 8600 + Math.floor(Math.random() * 90);
-const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, DEEPSEEK_API_KEY: "sk-test", STYLELIFT_AI_URL: `http://127.0.0.1:${ai.address().port}/v1`, STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-ai-data-")) } });
+const OUTBOX = join(mkdtempSync(join(tmpdir(), "sl-ai-outbox-")), "outbox.jsonl"); // sign-in emails land here, never sent
+const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, MONGODB_URI: "", PAYSTACK_TEST_SECRET_KEY: "", PAYSTACK_LIVE_SECRET_KEY: "", RESEND_API_KEY: "", RENDER: "", STYLELIFT_AUTH_OUTBOX: OUTBOX, DEEPSEEK_API_KEY: "sk-test", STYLELIFT_AI_URL: `http://127.0.0.1:${ai.address().port}/v1`, STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-ai-data-")) } });
 children.push(site);
 const server = `http://127.0.0.1:${sitePort}`;
 for (let i = 0; i < 60; i++) { try { await fetch(server + "/"); break; } catch { await sleep(150); } }
@@ -169,6 +170,17 @@ ok(/14 credits left/.test(await st.ev(`${q(".ai-credits")}.textContent`)), "the 
 await st.ev(`(window.__studio.setPanelTab("design"), document.activeElement && document.activeElement.blur(), true)`);
 for (const type of ["rawKeyDown", "keyUp"]) await st.send("Input.dispatchKeyEvent", { type, key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: 4 });
 ok(await waitFor(`!!${q(".ai")} && document.activeElement === ${q(".ai-box textarea")}`, 3000), "⌘K opens the AI tab, ready to type");
+// ── signing in, in Studio: the email code; the account (and its credits) comes along ──
+await st.ev(`(window.__studio.setPanelTab("ai"), true)`);
+ok(await waitFor(`/Sign in to keep your plan/.test(${q(".ai-acct")}?.textContent || "")`), "the AI tab offers sign-in");
+await st.ev(`[...document.querySelectorAll(".ai-acct button")].find((b) => /Sign in/.test(b.textContent)).click()`);
+await waitFor(`!!${q(".ai-signin input")}`);
+await st.ev(`(() => { ${q(".ai-signin input")}.value = "studio-user@example.com"; ${q(".ai-signin")}.requestSubmit(); return true; })()`);
+ok(await waitFor(`/We sent a 6-digit code/.test(${q(".ai-signin")}?.textContent || "")`), "it emails a 6-digit code");
+const mailed = existsSync(OUTBOX) ? JSON.parse(readFileSync(OUTBOX, "utf8").trim().split("\n").at(-1)).code : "";
+await st.ev(`(() => { ${q(".ai-signin input")}.value = ${JSON.stringify(mailed)}; ${q(".ai-signin")}.requestSubmit(); return true; })()`);
+ok(await waitFor(`/Signed in as studio-user@example.com/.test(${q(".ai-acct")}?.textContent || "")`), "the code signs in");
+ok(/14 credits left/.test(await st.ev(`${q(".ai-credits")}.textContent`)), "the same account: its credits came along");
 ok(!st.errors.length, st.errors.length ? "no script errors: " + st.errors.join("; ").slice(0, 300) : "no script errors");
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

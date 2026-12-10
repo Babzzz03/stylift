@@ -7,7 +7,8 @@
 //   node web/server.mjs --static <dir>    write the pages + assets as plain files (any static host; no live demo there)
 // Settings: STYLELIFT_CONTACT_EMAIL (shown on the site), STYLELIFT_STORE_URL (the Chrome Web Store page, once listed),
 // STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs;
-// review links: see review.mjs. STYLELIFT_ADMIN_KEY (24+ characters) turns on /api/admin/plan to set an account's plan.
+// review links: see review.mjs. STYLELIFT_ADMIN_KEY (24+ characters) turns on the admin dashboard (/admin).
+// Sign-in: see auth.mjs (RESEND_API_KEY, STYLELIFT_AUTH_FROM, GOOGLE_CLIENT_ID). Billing: see paystack.mjs.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -15,11 +16,12 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
-import { captureRemote, settings } from "./browserless.mjs";
+import { createHash, randomUUID } from "node:crypto";
+import { captureRemote, localEnv, settings } from "./browserless.mjs";
 import { aiSettings, createAccounts, createAi, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
+import { createAuth } from "./auth.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -28,6 +30,13 @@ const PER_HOUR = Number(process.env.STYLELIFT_DEMO_PER_HOUR || 5); // captures p
 const KEEP_MS = 60 * 60000; // results kept an hour
 const EMAIL = process.env.STYLELIFT_CONTACT_EMAIL || "stylelift01@gmail.com";
 const STORE = process.env.STYLELIFT_STORE_URL || "";
+// site analytics (PostHog, without cookies): on when STYLELIFT_POSTHOG_KEY is set (the project's public key, phc_...);
+// STYLELIFT_POSTHOG_HOST picks the region (https://us.i.posthog.com, or https://eu.i.posthog.com)
+const ANALYTICS_ENV = { ...localEnv(), ...process.env };
+const POSTHOG_KEY = /^phc_[\w-]{20,}$/.test(ANALYTICS_ENV.STYLELIFT_POSTHOG_KEY || "") ? ANALYTICS_ENV.STYLELIFT_POSTHOG_KEY : "";
+const POSTHOG_HOST = /^https:\/\/[a-z0-9.-]+$/.test(ANALYTICS_ENV.STYLELIFT_POSTHOG_HOST || "") ? ANALYTICS_ENV.STYLELIFT_POSTHOG_HOST : "https://us.i.posthog.com";
+const POSTHOG_ASSETS = POSTHOG_HOST.replace(/^https:\/\/([a-z]+)\.i\.posthog\.com$/, "https://$1-assets.i.posthog.com");
+const ANALYTICS = POSTHOG_KEY ? `<script src="/assets/analytics.js" defer data-key="${POSTHOG_KEY}" data-host="${POSTHOG_HOST}" data-assets="${POSTHOG_ASSETS}"></script>` : "";
 const SITE = join(here, "site");
 
 // A page: site/pages/<route>.html — a first-line comment {"title", "description", "page"} and the body — set in the layout.
@@ -40,15 +49,44 @@ function renderPage(route) {
   const m = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(src);
   const meta = m ? JSON.parse(m[1]) : {};
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), store: attr(STORE), email: attr(EMAIL) };
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
   const body = (m ? src.slice(m[0].length) : src)
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
     .replace(/\{\{email\}\}/g, fill.email);
   const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
-  return withIcons(page);
+  return versioned(withIcons(page));
 }
+// The site's own files are linked with a short fingerprint of what's in them (/assets/site.js?v=1a2b3c4d), so a
+// browser keeps each one as long as it likes and still fetches the new one the moment it changes (a deploy, an edit).
+const fingerprints = new Map();
+function fingerprint(rel) {
+  const f = join(SITE, "assets", rel);
+  try {
+    const { mtimeMs, size } = statSync(f);
+    const known = fingerprints.get(rel);
+    if (known && known.mtimeMs === mtimeMs && known.size === size) return known.v;
+    const v = createHash("sha256").update(readFileSync(f)).digest("hex").slice(0, 10);
+    fingerprints.set(rel, { mtimeMs, size, v });
+    return v;
+  } catch {
+    return "";
+  }
+}
+const versioned = (html) => html.replace(/\b(src|href|poster)="\/assets\/([\w\/.-]+\.(?:css|js|png|jpg|webp|svg|mp4|woff2))"/g, (all, a, rel) => { const v = fingerprint(rel); return v ? `${a}="/assets/${rel}?v=${v}"` : all; });
 const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
+const ADMIN_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>StyleLift Admin</title><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin.js" defer></script></head>
+<body><header class="top"><div class="brand"><img src="/assets/mark.png" alt=""><div>StyleLift <span class="sub">ADMIN</span></div></div><button class="logout" id="logout" hidden>Sign out</button></header>
+<main class="wrap" id="dashboard" hidden><div class="intro"><div><h1>Accounts & billing</h1><p>Manage StyleLift access and review subscription status.</p></div><button class="refresh" id="refresh">Refresh data</button></div>
+<section class="cards" aria-label="Account totals"><div class="stat"><span>All accounts</span><strong id="stat-all">—</strong></div><div class="stat"><span>Signed in</span><strong id="stat-signed">—</strong></div><div class="stat"><span>Pro</span><strong id="stat-pro">—</strong></div><div class="stat"><span>Team</span><strong id="stat-team">—</strong></div><div class="stat"><span>Active subscriptions</span><strong id="stat-billed">—</strong></div><div class="stat wide"><span>Revenue, last 30 days</span><strong id="stat-revenue">—</strong><small id="stat-revenue-note"></small></div></section>
+<section class="panel"><div class="toolbar"><input id="query" type="search" placeholder="Search email or account ID" autocomplete="off"><select id="plan-filter" aria-label="Filter by plan"><option value="all">All plans</option><option value="free">Free</option><option value="pro">Pro</option><option value="team">Team</option></select><span class="notice" id="status" role="status"></span></div>
+<div class="table-scroll"><table><thead><tr><th>Email</th><th>Account ID</th><th>Created</th><th>Credits used</th><th>Billing</th><th>Access plan</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+<div class="pager"><span id="page-label">—</span><div><button id="prev" disabled>Previous</button><button id="next" disabled>Next</button></div></div>
+<div class="footnote">Cancel and refund (in Details) act on Paystack. Changing the access plan here changes StyleLift access only: it doesn't charge, refund or cancel anything in Paystack.</div></section></main>
+<dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="ghost" id="detail-close" aria-label="Close">Close</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
+<section class="login" id="login"><div class="login-box"><h2>Admin sign in</h2><p>Enter the server admin key to view accounts and billing status.</p><form id="login-form"><input id="admin-key" type="password" autocomplete="current-password" placeholder="Admin key" required><button type="submit">Continue</button><div id="login-error" class="error" role="status"></div></form></div></section>
+</body></html>`;
 
 // Icons written into the page: {{icon:name}} — a Lucide icon or a brand logo in the text colour; {{brand:name}} — a
 // brand logo in its own colour (light on this dark site when the brand's colour is black).
@@ -73,7 +111,9 @@ function routes(dir = join(SITE, "pages"), pre = "") {
 }
 // pages: same-origin everything; inline styles allowed (style="--d:…"), scripts only from the site's own files
 const DEMO_HEADERS = { "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'" };
-const PAGE_HEADERS = { "content-security-policy": "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self' mailto:; base-uri 'none'; object-src 'none'", "referrer-policy": "strict-origin-when-cross-origin" };
+// (with analytics on, PostHog's script and its address are allowed too, nothing else)
+const PH = POSTHOG_KEY ? ` ${POSTHOG_ASSETS}` : "", PH_CONNECT = POSTHOG_KEY ? ` ${POSTHOG_HOST} ${POSTHOG_ASSETS}` : "";
+const PAGE_HEADERS = { "content-security-policy": `default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'${PH}; font-src 'self'; connect-src 'self'${PH_CONNECT}; frame-src 'self'; form-action 'self' mailto:; base-uri 'none'; object-src 'none'`, "referrer-policy": "strict-origin-when-cross-origin" };
 
 if (args.includes("--static")) {
   const out = args[args.indexOf("--static") + 1];
@@ -137,11 +177,13 @@ function readBody(req, max = 4096) {
 const BEHIND_PROXY = /^(1|true|yes)$/i.test(process.env.STYLELIFT_BEHIND_PROXY || "");
 const clientIp = (req) => (BEHIND_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean).pop()) || req.socket.remoteAddress || "";
 const aiSet = aiSettings();
-const ledger = openLedger(aiSet); // the accounts: free, Pro or Team (AI credits, and review links on the paid plans)
+const ledger = await openLedger(aiSet); // durable account, usage and test billing state (MongoDB on Render)
 const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin });
 const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts });
 const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 const paystack = createPaystack({ send, readBody, ledger, accounts });
+accounts.billing = paystack.admin; // the admin dashboard's sync, cancel and refund
+const auth = createAuth({ send, readBody, ledger, accounts }); // sign-in: email code or Google (auth.mjs)
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -153,9 +195,12 @@ const server = createServer(async (req, res) => {
     // account/API handlers so a probe never creates state or starts an expensive capture.
     if (req.method === "GET" && path === "/healthz") return send(res, 200, { status: "ok" });
     if (await accounts.handle(req, res, path, ip)) return;
+    if (await auth.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
     if (await reviews.handle(req, res, path, ip)) return;
     if (await paystack.handle(req, res, path, ip)) return;
+    if (res.headersSent) return; // (a handler answered without saying so)
+    if (req.method === "GET" && path === "/admin") return send(res, 200, ADMIN_HTML, "text/html; charset=utf-8", { ...PAGE_HEADERS, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     if (req.method === "GET" && path === "/billing/complete") {
       const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paystack checkout | StyleLift</title><body style="font:16px system-ui;max-width:38rem;margin:12vh auto;padding:0 1.25rem;color:#222"><h1>Checkout returned to StyleLift</h1><p>Paystack will notify StyleLift when this test payment is confirmed. Return to the StyleLift extension to refresh your plan.</p><p>This test checkout does not activate a live subscription.</p><a href="https://stylelift.org">Back to StyleLift</a></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", { ...PAGE_HEADERS, "cache-control": "no-store" });
@@ -167,7 +212,9 @@ const server = createServer(async (req, res) => {
       const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
       const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8" };
       if (!existsSync(f) || !TYPES[extname(f)]) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
-      const size = statSync(f).size, data = readFileSync(f), cache = { "cache-control": "public, max-age=86400", "accept-ranges": "bytes" };
+      // fingerprinted (?v=…, how the pages link them): kept for a year; asked for without one: checked again soon
+      const pinned = /[?&]v=[0-9a-f]{6,}/.test(req.url || "");
+      const size = statSync(f).size, data = readFileSync(f), cache = { "cache-control": pinned ? "public, max-age=31536000, immutable" : "public, max-age=300", "accept-ranges": "bytes" };
       const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
       if (rg) {
         const a = rg[1] ? Number(rg[1]) : Math.max(0, size - Number(rg[2])), b = rg[1] && rg[2] ? Math.min(Number(rg[2]), size - 1) : size - 1;
@@ -229,6 +276,7 @@ const server = createServer(async (req, res) => {
     }
     return send(res, 404, "Not found.", "text/plain; charset=utf-8");
   } catch (e) {
+    if (res.headersSent) { res.end(); return; } // already answered: a second answer would throw and stop the server
     return send(res, 500, { error: "Something went wrong." });
   }
 });

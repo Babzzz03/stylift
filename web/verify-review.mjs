@@ -16,7 +16,7 @@ const servers = [];
 async function start(env = {}) {
   const port = 8500 + Math.floor(Math.random() * 90) + servers.length * 100;
   const dir = mkdtempSync(join(tmpdir(), "sl-review-data-"));
-  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: "ignore", env: { ...process.env, STYLELIFT_DATA_DIR: dir, STYLELIFT_ADMIN_KEY: ADMIN, ...env } });
+  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: "ignore", env: { ...process.env, MONGODB_URI: "", PAYSTACK_TEST_SECRET_KEY: "", PAYSTACK_LIVE_SECRET_KEY: "", STYLELIFT_DATA_DIR: dir, STYLELIFT_ADMIN_KEY: ADMIN, ...env } });
   servers.push(p);
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 60; i++) { try { await fetch(base + "/"); break; } catch { await sleep(150); } }
@@ -45,7 +45,7 @@ try {
   const free = (await call(s.base, "/api/account", { method: "POST", body: {} })).json?.token;
   const asFree = await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: page("x") }] }, key: free });
   ok((await call(s.base, "/api/review", { method: "POST", body: { pages: [{ html: page("x") }] } })).status === 401 && asFree.status === 402 && asFree.json?.code === "plan" && /Pro and Team/.test(asFree.json.error), "sharing needs an account on Pro or Team: a free one is told where review links are");
-  ok((await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "pro" }, key: "x".repeat(30) })).status === 403 && (await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "gold" }, key: ADMIN })).status === 400, "only the admin key sets a plan, and only to a real one");
+  ok((await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "pro" }, key: "x".repeat(30) })).status === 401 && (await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "gold" }, key: ADMIN })).status === 400, "only the admin key sets a plan, and only to a real one");
   const up = await call(s.base, "/api/admin/plan", { method: "POST", body: { account: free.split(".")[0], plan: "pro" }, key: ADMIN });
   ok(up.status === 200 && up.json.plan === "pro" && up.json.total === 300 && (await call(s.base, "/api/account", { key: free })).json?.plan === "pro", "upgraded to Pro: 300 AI credits, and the account says so");
   const pro = free;
@@ -106,7 +106,7 @@ try {
   ok(last === 404 || last === 429, "sharing and commenting are limited per connection");
   // without an admin key on the server, there's no way to set a plan
   const plain = await start({ STYLELIFT_ADMIN_KEY: "" });
-  ok((await call(plain.base, "/api/admin/plan", { method: "POST", body: { account: "x", plan: "pro" }, key: ADMIN })).status === 404, "without STYLELIFT_ADMIN_KEY there's no way to set a plan");
+  ok((await call(plain.base, "/api/admin/plan", { method: "POST", body: { account: "x", plan: "pro" }, key: ADMIN })).status === 503, "without STYLELIFT_ADMIN_KEY there's no way to set a plan");
 } finally {
   for (const p of servers) p.kill();
 }

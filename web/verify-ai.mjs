@@ -42,7 +42,7 @@ async function start(env) {
   const port = 8700 + Math.floor(Math.random() * 80) + servers.length * 100;
   const dir = mkdtempSync(join(tmpdir(), "sl-ai-data-"));
   let log = "";
-  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, DEEPSEEK_API_KEY: "", STYLELIFT_AI_URL: aiUrl, STYLELIFT_DATA_DIR: dir, STYLELIFT_BEHIND_PROXY: "", ...env } });
+  const p = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, MONGODB_URI: "", PAYSTACK_TEST_SECRET_KEY: "", PAYSTACK_LIVE_SECRET_KEY: "", DEEPSEEK_API_KEY: "", STYLELIFT_AI_URL: aiUrl, STYLELIFT_DATA_DIR: dir, STYLELIFT_BEHIND_PROXY: "", ...env } });
   p.stderr.on("data", (c) => (log += c));
   servers.push(p);
   const base = `http://127.0.0.1:${port}`;

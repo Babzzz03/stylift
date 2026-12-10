@@ -11,11 +11,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0, failed = 0;
 const ok = (c, m) => { if (c) passed++; else failed++; console.log(`  ${c ? "✓" : "✗"} ${m}`); };
 const port = 8790 + Math.floor(Math.random() * 100);
-const srv = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, STYLELIFT_DEMO_PER_HOUR: "3" } });
+const srv = spawn(process.execPath, [join(here, "server.mjs"), "--port", String(port)], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, MONGODB_URI: "", PAYSTACK_TEST_SECRET_KEY: "", PAYSTACK_LIVE_SECRET_KEY: "", STYLELIFT_DEMO_PER_HOUR: "3" } });
 const base = `http://127.0.0.1:${port}`;
 try {
   for (let i = 0; i < 50; i++) { try { await fetch(base + "/"); break; } catch { await sleep(200); } }
   const home = await (await fetch(base + "/")).text();
+  // the billing routes answer once and the server stays up (a second answer used to crash it: ERR_HTTP_HEADERS_SENT)
+  { const st = await fetch(base + "/api/billing/status"), body = await st.json().catch(() => null);
+    const hook = await fetch(base + "/api/paystack/webhook", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const sub = await fetch(base + "/api/billing/subscription");
+    const alive = await fetch(base + "/healthz").then((r) => r.status, () => 0);
+    ok(st.status === 200 && body?.enabled === false && hook.status === 404 && sub.status === 200 && alive === 200, `billing routes answer once and the server stays up (${st.status}, ${hook.status}, ${sub.status}, health ${alive})`); }
   ok(/Try it free/.test(home) && /only pages you own or have permission/i.test(home), "the landing page is served, with the demo and the responsible-use note");
   const token = settings().token;
   ok(!token || !home.includes(token), "the Browserless token is not in the page");
@@ -23,10 +29,12 @@ try {
   const film = await fetch(base + "/assets/demo.mp4"), part = await fetch(base + "/assets/demo.mp4", { headers: { range: "bytes=0-1023" } });
   const partLen = (await part.arrayBuffer()).byteLength, filmLen = (await film.arrayBuffer()).byteLength;
   ok(film.status === 200 && film.headers.get("content-type") === "video/mp4" && filmLen > 100000 && part.status === 206 && partLen === 1024 && /^bytes 0-1023\/\d+$/.test(part.headers.get("content-range") || ""), `the demo film is served, in parts too (${film.status}, ${part.status} ${part.headers.get("content-range")})`);
-  const poster = await fetch(base + "/assets/demo-poster.jpg"), mark = await fetch(base + "/assets/mark.svg");
+  const poster = await fetch(base + "/assets/demo-poster.jpg"), mark = await fetch(base + "/assets/mark.png");
   const escape = await fetch(base + "/assets/..%2Fserver.mjs"), env = await fetch(base + "/assets/.env.local"), bad = await fetch(base + "/assets/demo.mp4", { headers: { range: "bytes=99999999-" } });
-  ok(poster.status === 200 && mark.status === 200 && /svg/.test(mark.headers.get("content-type") || "") && escape.status === 404 && env.status === 404 && bad.status === 416, `poster and mark served; other files and bad ranges refused (${escape.status}, ${env.status}, ${bad.status})`);
-  ok(/src="\/assets\/demo\.mp4"/.test(home) && /\bmuted\b/.test(home) && /playsinline/.test(home), "the hero plays the film, muted and inline");
+  ok(poster.status === 200 && mark.status === 200 && /png/.test(mark.headers.get("content-type") || "") && escape.status === 404 && env.status === 404 && bad.status === 416, `poster and mark served; other files and bad ranges refused (${escape.status}, ${env.status}, ${bad.status})`);
+  { const m = /src="\/assets\/site\.js\?v=([0-9a-f]{10})"/.exec(home); const pinned = m ? await fetch(base + "/assets/site.js?v=" + m[1]) : null, plain = await fetch(base + "/assets/site.js");
+    ok(!!m && /immutable/.test(pinned.headers.get("cache-control") || "") && /max-age=300/.test(plain.headers.get("cache-control") || ""), `the site's files are linked with a fingerprint and kept long; without one they're checked again soon (${m ? m[1] : "no fingerprint"})`); }
+  ok(/src="\/assets\/demo\.mp4(\?v=[0-9a-f]+)?"/.test(home) && /\bmuted\b/.test(home) && /playsinline/.test(home), "the hero plays the film, muted and inline");
   // every page: served in the layout, its own title, nothing left unfilled, and every link on it leads somewhere
   const { readdirSync, statSync, mkdtempSync, existsSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -56,7 +64,7 @@ try {
   const opens = [...xs.matchAll(/role="tab"[^>]*aria-controls="([^"]+)"|aria-controls="([^"]+)"[^>]*role="tab"/g)].map((m) => m[1] || m[2]);
   const lost = [];
   for (const m of xs.matchAll(/src="(\/assets\/[^"]+)"/g)) if ((await fetch(base + m[1])).status !== 200) lost.push(m[1]);
-  ok(opens.length === 5 && opens.every((id) => xs.includes(`id="${id}"`)) && /src="\/assets\/exports\.js"/.test(xs) && !lost.length, `the Exports section's ${opens.length} tabs each open their own window, and all its files are served${lost.length ? " (missing: " + lost.join(", ") + ")" : ""}`);
+  ok(opens.length === 5 && opens.every((id) => xs.includes(`id="${id}"`)) && /src="\/assets\/exports\.js(\?v=[0-9a-f]+)?"/.test(xs) && !lost.length, `the Exports section's ${opens.length} tabs each open their own window, and all its files are served${lost.length ? " (missing: " + lost.join(", ") + ")" : ""}`);
   const miss = await fetch(base + "/no-such-page"), missHtml = await miss.text();
   ok(miss.status === 404 && /didn't make the lift/.test(missHtml), "an unknown address gets the 404 page, with a 404 status");
   const out = mkdtempSync(join(tmpdir(), "sl-web-static-"));

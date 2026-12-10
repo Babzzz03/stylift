@@ -6,8 +6,9 @@
 //   GET  /api/ai/account   the account's credits (Authorization: Bearer <token>)
 //   POST /api/ai/edit      { request, instruction, screen, part } → { note, changes, used, account }
 //
-// Kept on disk: an account's id, a hash of its secret, its plan and how many credits it has used. Page content and
-// instructions are never saved or logged.
+// Kept on disk: an account's id, hashes of its secrets (one per signed-in device), its plan, how many credits it has
+// used, its email once it signs in (auth.mjs), its payments (paystack.mjs). Page content and instructions are never
+// saved or logged.
 // Settings: DEEPSEEK_API_KEY, STYLELIFT_AI_MODEL, STYLELIFT_AI_CREDITS (free:15,pro:300,team:1500),
 // STYLELIFT_AI_DAILY_USD, STYLELIFT_AI_FREE_DAILY_USD, STYLELIFT_DATA_DIR. (STYLELIFT_AI_URL is for tests.)
 // One server process: the accounts are one file. Move them to a database before running more than one.
@@ -16,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localEnv } from "./browserless.mjs";
+import { MongoClient } from "mongodb";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** What an edit costs, by how much of the page it covers (Studio shows the price before you ask). */
@@ -43,6 +45,8 @@ export function aiSettings() {
     daily: money(env.STYLELIFT_AI_DAILY_USD, 5),
     freeDaily: money(env.STYLELIFT_AI_FREE_DAILY_USD, 1), // free accounts' share, so they can't use up what paying customers need
     dir: env.STYLELIFT_DATA_DIR || join(here, ".data"),
+    mongoUri: env.MONGODB_URI || "",
+    mongoDatabase: env.MONGODB_DATABASE || "stylelift",
     admin: (env.STYLELIFT_ADMIN_KEY || "").length >= 24 ? env.STYLELIFT_ADMIN_KEY : "", // sets plans until payments do
   };
 }
@@ -54,8 +58,16 @@ const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 
 /** The accounts, their credits and the day's spending, in one file that's always whole (written aside, then swapped in). */
 export class Ledger {
-  constructor({ dir, plans, daily, freeDaily, now = Date.now }) {
+  constructor({ dir, plans, daily, freeDaily, now = Date.now, collection = null, data = null }) {
     Object.assign(this, { plans, daily, freeDaily, now });
+    this.collection = collection;
+    this.persistent = !!collection;
+    this.writeQueue = Promise.resolve();
+    if (data) {
+      this.data = data;
+      if (!this.data.accounts || !this.data.spend) throw new Error("The MongoDB account record isn't valid.");
+      return;
+    }
     this.file = join(dir, "ai-accounts.json");
     mkdirSync(dir, { recursive: true });
     // a damaged file stops AI edits (thrown here) rather than quietly giving everyone their credits back
@@ -63,22 +75,64 @@ export class Ledger {
     if (!this.data.accounts || !this.data.spend) throw new Error("The AI accounts file isn't one of ours: " + this.file);
   }
   save() {
+    if (this.collection) {
+      const snapshot = structuredClone(this.data);
+      this.writeQueue = this.writeQueue.catch(() => {}).then(() => this.collection.replaceOne({ _id: "main" }, { _id: "main", ...snapshot }, { upsert: true }));
+      return this.writeQueue;
+    }
     writeFileSync(this.file + ".next", JSON.stringify(this.data), { mode: 0o600 });
     renameSync(this.file + ".next", this.file);
   }
-  create() {
+  async create() {
     const id = randomBytes(9).toString("base64url"), secret = randomBytes(24).toString("base64url");
     this.data.accounts[id] = { hash: sha(secret), plan: "free", month: month(this.now()), used: 0, since: dayOf(this.now()) };
-    this.save();
+    await this.save();
     return { id, token: `${id}.${secret}` };
   }
-  /** The account a token belongs to (null when it isn't a good one). */
+  /** The account a token belongs to (null when it isn't a good one): its first secret, or one a sign-in added. */
   find(token) {
     const [id, secret] = String(token || "").split(".");
     const a = id && secret && Object.hasOwn(this.data.accounts, id) ? this.data.accounts[id] : null;
-    return a && timingSafeEqual(Buffer.from(a.hash), Buffer.from(sha(secret))) ? id : null;
+    if (!a) return null;
+    const h = Buffer.from(sha(secret));
+    const same = (x) => typeof x === "string" && x.length === h.length && timingSafeEqual(Buffer.from(x), h);
+    return same(a.hash) || (a.tokens || []).some((t) => same(t.hash)) ? id : null;
   }
-  account(id) {
+  /** A new token for an account (a sign-in on another device); the ten most recent stay valid. */
+  async addToken(id) {
+    const a = this.data.accounts[id], secret = randomBytes(24).toString("base64url");
+    a.tokens = [...(a.tokens || []), { hash: sha(secret), at: new Date(this.now()).toISOString() }].slice(-10);
+    await this.save();
+    return `${id}.${secret}`;
+  }
+  /** Sign out: that token stops working (an account's first secret is replaced, so the old one is dead too). */
+  async dropToken(token) {
+    const id = this.find(token);
+    if (!id) return false;
+    const a = this.data.accounts[id], h = sha(String(token).split(".")[1]);
+    if (a.hash === h) a.hash = sha(randomBytes(24).toString("base64url"));
+    a.tokens = (a.tokens || []).filter((t) => t.hash !== h);
+    await this.save();
+    return true;
+  }
+  /** A new account for someone signing in for the first time. */
+  async createFor(email) {
+    const made = await this.create();
+    this.data.accounts[made.id].email = email;
+    this.data.accounts[made.id].emailSince = new Date(this.now()).toISOString();
+    await this.save();
+    return made.id;
+  }
+  findEmail(email) {
+    const wanted = String(email || "").trim().toLowerCase();
+    return wanted ? Object.entries(this.data.accounts).find(([, a]) => a.email === wanted)?.[0] || null : null;
+  }
+  /** What the admin did, newest last (kept short). */
+  async logAdmin(action, account, detail = "") {
+    this.data.adminLog = [...(this.data.adminLog || []), { at: new Date(this.now()).toISOString(), action, account, detail: String(detail).slice(0, 200) }].slice(-300);
+    await this.save();
+  }
+  async account(id) {
     const a = this.data.accounts[id], m = month(this.now());
     let changed = false;
     if (a.month !== m) { Object.assign(a, { month: m, used: 0 }); changed = true; } // credits start again each month (UTC)
@@ -87,18 +141,20 @@ export class Ledger {
       a.billing.status = "expired";
       changed = true;
     }
-    if (changed) this.save();
+    if (changed) await this.save();
     return a;
   }
-  view(id) {
-    const a = this.account(id), total = this.plans[a.plan] ?? this.plans.free, d = new Date(this.now());
+  async view(id) {
+    const a = await this.account(id), total = this.plans[a.plan] ?? this.plans.free, d = new Date(this.now());
     return { plan: a.plan, total, left: Math.max(0, total - a.used), resets: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10), sizes: SIZES.map(({ items, chars, credits }) => ({ items, chars, credits })) };
   }
   /** For when payments are connected: the plan a customer bought. */
-  setPlan(id, plan) {
+  async setPlan(id, plan, by = "") {
     if (!(plan in this.plans)) throw new Error("No such plan: " + plan);
-    this.account(id).plan = plan;
-    this.save();
+    const a = await this.account(id);
+    a.plan = plan;
+    if (by === "admin") a.planSource = plan === "free" ? "" : "manual";
+    await this.save();
   }
   findBillingEmail(email) {
     const wanted = String(email || "").trim().toLowerCase();
@@ -108,8 +164,8 @@ export class Ledger {
     return Object.entries(this.data.accounts).find(([, a]) => a.billing?.subscriptionCode === code)?.[0] || null;
   }
   /** Take the credits, and hold the most it could cost, before asking. Returns how to settle it afterwards. */
-  take(id, credits, most) {
-    const a = this.account(id), v = this.view(id);
+  async take(id, credits, most) {
+    const a = await this.account(id), v = await this.view(id);
     if (v.left < credits) throw problem(402, v.left ? `This edit needs ${credits} credits and you have ${v.left} left. Pick a smaller part.` : "You've used all your AI credits for this month.", { code: "credits", account: v });
     const day = dayOf(this.now()), free = a.plan === "free";
     if (this.data.spend.day !== day) this.data.spend = { day, usd: 0, free: 0 };
@@ -123,14 +179,14 @@ export class Ledger {
     const taken = a.month;
     a.used += credits;
     add(most);
-    this.save();
+    await this.save();
     let settled = false;
-    return ({ refund, usd }) => {
+    return async ({ refund, usd }) => {
       if (settled) return;
       settled = true;
       if (refund && a.month === taken) a.used = Math.max(0, a.used - credits);
       add(usd - most);
-      this.save();
+      await this.save();
     };
   }
 }
@@ -266,7 +322,31 @@ async function ask(edit, account, set, log, wait) {
 
 // ── accounts: free, Pro or Team (AI credits, and review links on the paid plans) ───────────
 /** The accounts file, or null when it can't be opened (then nothing that needs an account works). */
-export function openLedger(settings = aiSettings(), now = Date.now, log = (m) => console.error(m)) {
+export async function openLedger(settings = aiSettings(), now = Date.now, log = (m) => console.error(m)) {
+  if (settings.mongoUri) {
+    let client;
+    try {
+      client = new MongoClient(settings.mongoUri, { serverSelectionTimeoutMS: 10000 });
+      await client.connect();
+      const collection = client.db(settings.mongoDatabase).collection("stylelift_state");
+      const stored = await collection.findOne({ _id: "main" });
+      let data = stored ? Object.fromEntries(Object.entries(stored).filter(([key]) => key !== "_id")) : null;
+      if (!data) {
+        // One-time import for an existing local install; MongoDB becomes the source of truth after this write.
+        const file = join(settings.dir, "ai-accounts.json");
+        if (existsSync(file)) data = JSON.parse(readFileSync(file, "utf8"));
+      }
+      const ledger = new Ledger({ ...settings, now, collection, data });
+      if (!stored) await ledger.save();
+      ledger.client = client;
+      return ledger;
+    } catch (e) {
+      await client?.close().catch(() => {});
+      log("MongoDB accounts are off: " + (e instanceof Error ? e.message : e));
+      return null;
+    }
+  }
+  if (process.env.RENDER) { log("Accounts are off: set MONGODB_URI to enable durable accounts on Render."); return null; }
   try { return new Ledger({ ...settings, now }); } catch (e) { log("Accounts are off: " + (e instanceof Error ? e.message : e)); return null; }
 }
 /**
@@ -275,6 +355,7 @@ export function openLedger(settings = aiSettings(), now = Date.now, log = (m) =>
  */
 export function createAccounts({ send, readBody, ledger, adminKey = "", now = Date.now, log = (m) => console.error(m) }) {
   const seen = new Map();
+  const badAdmin = new Map();
   const limit = (key, most, ms) => {
     const t = (seen.get(key) || []).filter((x) => now() - x < ms);
     seen.set(key, t);
@@ -284,39 +365,174 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
   };
   setInterval(() => { for (const [k, t] of seen) if (t.every((x) => now() - x > DAY)) seen.delete(k); }, 3600000).unref();
   const tokenOf = (req) => /^Bearer (\S{20,100})$/.exec(req.headers.authorization || "")?.[1];
+  const adminAllowed = (req, ip) => {
+    const value = tokenOf(req) || "";
+    const attempts = (badAdmin.get(ip) || []).filter((t) => now() - t < 15 * 60000);
+    if (attempts.length >= 12) return false;
+    if (!adminKey || value.length !== adminKey.length || !timingSafeEqual(Buffer.from(value), Buffer.from(adminKey))) {
+      attempts.push(now()); badAdmin.set(ip, attempts); return false;
+    }
+    badAdmin.delete(ip);
+    return true;
+  };
+  const safeUser = async (id) => {
+    const a = await ledger.account(id), view = await ledger.view(id), b = a.billing || {};
+    return {
+      id,
+      email: String(a.email || b.email || ""),
+      signInEmail: String(a.email || ""),
+      billingEmail: String(b.email || ""),
+      plan: a.plan,
+      planSource: a.planSource === "manual" ? "manual" : b.provider || (a.plan === "free" ? "free" : "manual"),
+      createdAt: a.since || "",
+      devices: 1 + (a.tokens || []).length,
+      credits: { used: a.used || 0, total: view.total, left: view.left, resets: view.resets },
+      billing: {
+        provider: b.provider || "",
+        status: b.status || (a.plan === "free" ? "free" : "manual"),
+        plan: b.plan || (b.provider ? "pro" : ""),
+        interval: b.interval || "",
+        expiresAt: b.expiresAt || "",
+        willCancel: !!b.willCancel,
+        subscription: b.subscriptionCode ? "…" + String(b.subscriptionCode).slice(-6) : "",
+      },
+    };
+  };
+  /** An account in full, for the admin's detail view: its payments and what the admin did to it. */
+  const userDetail = async (id) => {
+    const a = ledger.data.accounts[id];
+    return {
+      ...(await safeUser(id)),
+      payments: (a.payments || []).slice(-50).reverse(),
+      log: (ledger.data.adminLog || []).filter((x) => x.account === id).slice(-20).reverse(),
+    };
+  };
+  const accountIn = (path, what) => {
+    const m = new RegExp(`^/api/admin/users/([\\w-]{8,24})/${what}$`).exec(path);
+    if (!m) return null;
+    if (!Object.hasOwn(ledger.data.accounts, m[1])) throw problem(404, "No such account.");
+    return m[1];
+  };
+  const jsonBody = async (req) => {
+    if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
+    try { return JSON.parse(await readBody(req, 2000)); } catch { throw problem(400, "Bad request."); }
+  };
   const api = {
+    /** The billing module's admin actions ({ sync, cancel, refund }), set by the server once billing is made. */
+    billing: null,
     on: () => !!ledger,
-    create(ip) {
+    async create(ip) {
       if (!limit("new:" + ip, 3, DAY)) throw problem(429, "Too many new accounts from this connection today. Try again tomorrow.");
-      const made = ledger.create();
-      return { token: made.token, ...ledger.view(made.id) };
+      const made = await ledger.create();
+      return { token: made.token, ...await ledger.view(made.id) };
     },
     /** The account a request's token belongs to (null: none, or not one of ours). */
     find: (req) => (ledger ? ledger.find(tokenOf(req)) : null),
-    planOf: (id) => ledger.account(id).plan,
+    planOf: async (id) => (await ledger.account(id)).plan,
     async handle(req, res, path, ip) {
-      if (path !== "/api/account" && path !== "/api/admin/plan") return false;
+      if (path !== "/api/account" && !path.startsWith("/api/admin/")) return false;
       const reply = (status, body) => send(res, status, body, undefined, { "cache-control": "no-store" });
       try {
         if (!ledger) throw problem(503, "Accounts aren't set up on this server.", { code: "off" });
+        if (path.startsWith("/api/admin/")) {
+          if (!adminKey) throw problem(503, "The admin dashboard isn't configured on this server.", { code: "admin_off" });
+          if (!adminAllowed(req, ip)) throw problem(401, "Admin access wasn't accepted.", { code: "admin_auth" });
+          if (path === "/api/admin/summary" && req.method === "GET") {
+            const values = Object.values(ledger.data.accounts);
+            const count = { all: values.length, free: 0, pro: 0, team: 0, billedActive: 0, billingPending: 0, nonRenewing: 0, signedIn: 0, revenue30: {}, refunded30: {} };
+            const since = now() - 30 * DAY;
+            for (const a of values) {
+              const b = a.billing || {};
+              const expired = b.expiresAt && Date.parse(b.expiresAt) <= now();
+              const plan = expired ? "free" : a.plan;
+              if (["free", "pro", "team"].includes(plan)) count[plan]++;
+              if (a.plan !== "free" && b.status === "active" && (!b.expiresAt || Date.parse(b.expiresAt) > now())) count.billedActive++;
+              if (b.status === "pending") count.billingPending++;
+              if (a.plan !== "free" && b.willCancel && !expired) count.nonRenewing++;
+              if (a.email) count.signedIn++;
+              for (const p of a.payments || []) {
+                if (Date.parse(p.paidAt) < since) continue;
+                count.revenue30[p.currency] = (count.revenue30[p.currency] || 0) + (p.amount || 0) - (p.refunded || 0);
+                if (p.refunded) count.refunded30[p.currency] = (count.refunded30[p.currency] || 0) + p.refunded;
+              }
+            }
+            reply(200, count);
+            return true;
+          }
+          if (path === "/api/admin/users" && req.method === "GET") {
+            const url = new URL(req.url || path, "http://local");
+            const q = (url.searchParams.get("q") || "").trim().slice(0, 100).toLowerCase();
+            const plan = url.searchParams.get("plan") || "all";
+            if (plan !== "all" && !["free", "pro", "team"].includes(plan)) throw problem(400, "Choose a valid plan filter.");
+            const page = Math.max(1, Math.min(10000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+            const size = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get("size") || "25", 10) || 25));
+            const entries = Object.entries(ledger.data.accounts)
+              .filter(([id, a]) => (plan === "all" || a.plan === plan) && (!q || id.toLowerCase().includes(q) || String(a.email || "").includes(q) || String(a.billing?.email || "").toLowerCase().includes(q)))
+              .sort((a, b) => String(b[1].since || "").localeCompare(String(a[1].since || "")));
+            const users = await Promise.all(entries.slice((page - 1) * size, page * size).map(([id]) => safeUser(id)));
+            reply(200, { users, page, size, total: entries.length, pages: Math.max(1, Math.ceil(entries.length / size)) });
+            return true;
+          }
+          let userMatch = /^\/api\/admin\/users\/([\w-]{8,24})\/plan$/.exec(path);
+          if (userMatch && req.method === "POST") {
+            if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
+            let b;
+            try { b = JSON.parse(await readBody(req, 2000)); } catch { throw problem(400, "Bad request."); }
+            const id = userMatch[1];
+            if (!Object.hasOwn(ledger.data.accounts, id)) throw problem(404, "No such account.");
+            const before = ledger.data.accounts[id].plan;
+            try { await ledger.setPlan(id, String(b.plan), "admin"); } catch (e) { throw problem(400, e.message); }
+            await ledger.logAdmin("plan", id, `${before} → ${b.plan}`);
+            log(`Admin plan update: ${id} is now ${b.plan}`);
+            reply(200, await safeUser(id));
+            return true;
+          }
+          const detailMatch = /^\/api\/admin\/users\/([\w-]{8,24})$/.exec(path);
+          if (detailMatch && req.method === "GET") {
+            if (!Object.hasOwn(ledger.data.accounts, detailMatch[1])) throw problem(404, "No such account.");
+            reply(200, await userDetail(detailMatch[1]));
+            return true;
+          }
+          const creditsId = req.method === "POST" && accountIn(path, "credits");
+          if (creditsId) {
+            const b = await jsonBody(req);
+            if (b.action !== "reset") throw problem(400, "Choose what to do with the credits.");
+            const a = await ledger.account(creditsId), was = a.used || 0;
+            a.used = 0;
+            await ledger.save();
+            await ledger.logAdmin("credits", creditsId, `reset (${was} used this month)`);
+            reply(200, await userDetail(creditsId));
+            return true;
+          }
+          for (const action of ["sync", "cancel", "refund"]) {
+            const id = req.method === "POST" && accountIn(path, action);
+            if (!id) continue;
+            if (!api.billing?.on?.()) throw problem(503, "Paystack isn't set up on this server, so billing can't be changed here.", { code: "billing_off" });
+            const b = await jsonBody(req);
+            const done = await api.billing[action](id, b); // throws a problem with a plain message when Paystack says no
+            await ledger.logAdmin(action, id, done || "");
+            reply(200, await userDetail(id));
+            return true;
+          }
+          if (path === "/api/admin/plan" && req.method === "POST") {
+            if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
+            let b;
+            try { b = JSON.parse(await readBody(req, 2000)); } catch { throw problem(400, "Bad request."); }
+            const id = String(b.account || "").split(".")[0];
+            if (!Object.hasOwn(ledger.data.accounts, id)) throw problem(404, "No such account.");
+            try { await ledger.setPlan(id, String(b.plan)); } catch (e) { throw problem(400, e.message); }
+            log(`Plan set: ${id} is now ${b.plan}`);
+            reply(200, await ledger.view(id));
+            return true;
+          }
+          throw problem(404, "Not found.");
+        }
         if (req.method === "POST" && !/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
-        if (path === "/api/admin/plan") {
-          const key = tokenOf(req) || "";
-          if (!adminKey) throw problem(404, "Not found.");
-          if (key.length !== adminKey.length || !timingSafeEqual(Buffer.from(key), Buffer.from(adminKey))) throw problem(403, "Not allowed.");
-          if (req.method !== "POST") throw problem(405, "Not allowed.");
-          let b;
-          try { b = JSON.parse(await readBody(req, 2000)); } catch { throw problem(400, "Bad request."); }
-          const id = String(b.account || "").split(".")[0];
-          if (!Object.hasOwn(ledger.data.accounts, id)) throw problem(404, "No such account.");
-          try { ledger.setPlan(id, String(b.plan)); } catch (e) { throw problem(400, e.message); }
-          log(`Plan set: ${id} is now ${b.plan}`);
-          reply(200, ledger.view(id));
-        } else if (req.method === "POST") reply(201, api.create(ip));
+        if (req.method === "POST") reply(201, await api.create(ip));
         else if (req.method === "GET") {
           const id = api.find(req);
           if (!id) throw problem(401, "This account isn't known here.", { code: "account" });
-          reply(200, { id, ...ledger.view(id) });
+          reply(200, { id, email: ledger.data.accounts[id].email || "", ...await ledger.view(id) });
         } else throw problem(405, "Not allowed.");
       } catch (e) {
         if (!e?.status) log("Account request failed: " + (e?.stack || e));
@@ -330,7 +546,7 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
 
 // ── the routes ────────────────────────────────────────────────────────────────
 /** Answers /api/ai/… requests. `send(res, status, body)` and `readBody(req, max)` are the server's own. */
-export function createAi({ send, readBody, settings = aiSettings(), ledger = settings.key ? openLedger(settings) : null, accounts = createAccounts({ send, readBody, ledger }), now = Date.now, log = (m) => console.error(m), wait = 75000 }) {
+export function createAi({ send, readBody, settings = aiSettings(), ledger = null, accounts = createAccounts({ send, readBody, ledger }), now = Date.now, log = (m) => console.error(m), wait = 75000 }) {
   if (!settings.key) ledger = null; // no AI service to ask: the AI routes say so (accounts still work on their own)
   const seen = new Map(); // key → the times of its recent requests
   const limit = (key, most, ms) => {
@@ -356,15 +572,15 @@ export function createAi({ send, readBody, settings = aiSettings(), ledger = set
     if (working.has(id)) throw problem(409, "One AI edit at a time. Wait for the last one to finish.");
     const want = readEdit(body);
     if (!limit("edit:" + id, 12, 60000)) throw problem(429, "That's a lot of edits at once. Wait a minute, then try again.");
-    const settle = ledger.take(id, want.size.credits, mostFor(want.size, settings.model));
+    const settle = await ledger.take(id, want.size.credits, mostFor(want.size, settings.model));
     working.add(id);
     const answer = (async () => {
       try {
         const { reply, usd } = await ask(want, id, settings, log, wait);
-        settle({ refund: !reply.changes.length, usd }); // nothing changed, nothing to pay
-        return { ...reply, used: reply.changes.length ? want.size.credits : 0, account: ledger.view(id) };
+        await settle({ refund: !reply.changes.length, usd }); // nothing changed, nothing to pay
+        return { ...reply, used: reply.changes.length ? want.size.credits : 0, account: await ledger.view(id) };
       } catch (e) {
-        settle({ refund: true, usd: e?.usd || 0 });
+        await settle({ refund: true, usd: e?.usd || 0 });
         throw e;
       } finally {
         working.delete(id);
@@ -387,12 +603,12 @@ export function createAi({ send, readBody, settings = aiSettings(), ledger = set
         // only json: another website can't send that from a visitor's browser without our say (and we never give it)
         if (req.method === "POST" && !/^application\/json\b/i.test(req.headers["content-type"] || "")) throw problem(415, "Bad request.");
         if (req.method === "POST" && path === "/api/ai/account") {
-          reply(201, accounts.create(ip)); // the same accounts (and the same limit on new ones) as /api/account
+          reply(201, await accounts.create(ip)); // the same accounts (and the same limit on new ones) as /api/account
           return true;
         }
         const id = ledger.find(/^Bearer (\S{20,100})$/.exec(req.headers.authorization || "")?.[1]);
         if (!id) throw problem(401, "This AI account isn't known here.", { code: "account" });
-        if (req.method === "GET" && path === "/api/ai/account") reply(200, ledger.view(id));
+        if (req.method === "GET" && path === "/api/ai/account") reply(200, await ledger.view(id));
         else if (req.method === "POST" && path === "/api/ai/edit") {
           if (Number(req.headers["content-length"] || 0) > MAX_BODY) throw problem(413, "That's too much of the page for one edit. Pick a smaller part.", { code: "size" });
           let body;

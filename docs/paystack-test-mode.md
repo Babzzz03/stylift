@@ -4,11 +4,11 @@ This integration is a sandbox for development. It accepts `sk_test_` credentials
 
 ## Plans used by the test checkout
 
-The existing StyleLift pricing page lists Pro at $9 monthly and $90 annually. Create these two plans in Paystack's **Test** environment, with USD currency and the matching intervals. Team is not included because its current pricing page uses a contact-sales flow.
+The existing StyleLift pricing page lists Pro at $9 monthly and $90 annually. Create these two plans in Paystack's **Test** environment, with USD currency and the matching intervals. To sell Team too, also create Team at $29 monthly and $290 annually and set their two codes below; checkout offers Team once both are set.
 
 ## Render test environment
 
-Add these test values to the `stylelift` Render service. Never put a secret key in source control or in the extension:
+First configure MongoDB as described in [mongodb-setup.md](./mongodb-setup.md). Paystack checkout remains off without durable MongoDB storage. Then add these test values to the `stylelift` Render service. Never put a secret key in source control or in the extension:
 
 | Environment variable | Value |
 | --- | --- |
@@ -16,6 +16,8 @@ Add these test values to the `stylelift` Render service. Never put a secret key 
 | `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret (`whsec_…`); the legacy signed header is also accepted while Paystack sends it |
 | `PAYSTACK_TEST_PLAN_PRO_MONTHLY` | Test plan code for Pro at $9 USD, monthly |
 | `PAYSTACK_TEST_PLAN_PRO_ANNUAL` | Test plan code for Pro at $90 USD, annually |
+| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY` | Test plan code for Team at $29 USD, monthly (optional: Team is offered once both Team codes are set) |
+| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL` | Test plan code for Team at $290 USD, annually |
 
 Set the Paystack test webhook URL to `https://stylelift.org/api/paystack/webhook`. The server verifies successful transactions with Paystack before granting test Pro access. Test checkout is enabled only when both test plan codes and a test secret key are present.
 
@@ -33,8 +35,14 @@ The test controls appear in Studio's AI panel. They are labeled as sandbox check
 
 ## Before any live billing
 
-- Move account, subscription, and webhook-event state to durable storage. Render's current free service stores these records on an ephemeral filesystem; its free Postgres expires after 30 days. See [Render's storage FAQ](https://render.com/docs/faq).
-- Add and review payment, cancellation, renewal, and refund terms. The current Terms page still has a draft note.
+- Replace the development MongoDB setup with a production database plan that includes backups and recovery before accepting live payments.
+- Before live billing, add clear payment, cancellation, renewal, and refund details to the approved Terms page and review those additions.
 - Update the privacy policy to disclose the billing email and transaction details sent to Paystack, then review the updated policy before publishing checkout.
 - Set up live Paystack plans, credentials, webhook signing secret, and currency activation only after the merchant account is approved.
 - Run and verify end-to-end test-mode checkout and cancellation, then remove the test-only UI before building the public extension.
+
+## Sign-in and checkout
+
+Checkout is for signed-in accounts: it's billed to the account's sign-in email, so the plan follows the person to every
+device (see [sign-in.md](./sign-in.md)). Each payment and renewal is kept on the account, for the admin dashboard's
+history and refunds.

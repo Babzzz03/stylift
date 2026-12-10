@@ -5,20 +5,24 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 const API = "https://api.paystack.co";
 const CURRENCY = "USD";
 const PLAN_PRICES = {
-  monthly: { amount: 900, env: "PAYSTACK_TEST_PLAN_PRO_MONTHLY" },
-  annual: { amount: 9000, env: "PAYSTACK_TEST_PLAN_PRO_ANNUAL" },
+  "pro:monthly": { plan: "pro", interval: "monthly", amount: 900, env: "PAYSTACK_TEST_PLAN_PRO_MONTHLY" },
+  "pro:annual": { plan: "pro", interval: "annual", amount: 9000, env: "PAYSTACK_TEST_PLAN_PRO_ANNUAL" },
+  "team:monthly": { plan: "team", interval: "monthly", amount: 2900, env: "PAYSTACK_TEST_PLAN_TEAM_MONTHLY" },
+  "team:annual": { plan: "team", interval: "annual", amount: 29000, env: "PAYSTACK_TEST_PLAN_TEAM_ANNUAL" },
 };
+const offerKey = (plan, interval) => `${plan === "team" ? "team" : "pro"}:${interval}`;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function paystackTestSettings(env = process.env) {
   const key = String(env.PAYSTACK_TEST_SECRET_KEY || "");
-  const plans = Object.fromEntries(Object.entries(PLAN_PRICES).map(([interval, plan]) => [interval, String(env[plan.env] || "")]));
+  const plans = Object.fromEntries(Object.entries(PLAN_PRICES).map(([k, plan]) => [k, String(env[plan.env] || "")]));
   const validKey = /^sk_test_[A-Za-z0-9]+$/.test(key);
   return {
     key: validKey ? key : "",
     webhookSecret: String(env.PAYSTACK_TEST_WEBHOOK_SECRET || ""),
     plans,
-    enabled: validKey && Object.values(plans).every(Boolean),
+    // Pro's two plans turn checkout on; Team's are offered once both of its codes are set too
+    enabled: validKey && !!plans["pro:monthly"] && !!plans["pro:annual"],
   };
 }
 
@@ -77,7 +81,8 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     ledger.data.paystack.events ||= {};
     return ledger.data.paystack;
   };
-  const reply = (res, status, body) => send(res, status, body, undefined, { "cache-control": "no-store" });
+  // answers and says so: the server stops looking for another handler (a falsy return used to fall through to a second answer)
+  const reply = (res, status, body) => { send(res, status, body, undefined, { "cache-control": "no-store" }); return true; };
   const api = async (method, path, body) => {
     const response = await fetcher(`${API}${path}`, {
       method,
@@ -86,16 +91,35 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       signal: AbortSignal.timeout(15000),
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.status) throw new Error("Paystack test request failed.");
+    if (!response.ok || !result?.status) throw new Error(`Paystack: ${String(result?.message || `answered ${response.status}`).slice(0, 160)}`);
     return result.data;
   };
-  const paystackOn = () => settings.enabled && !!ledger;
-  const updateAccount = (id, plan, billing) => {
+  /** An error the admin sees as it is. */
+  const fail = (status, message) => Object.assign(new Error(message), { status, extra: {} });
+  const offers = () => Object.keys(PLAN_PRICES).filter((k) => settings.plans[k] && (!k.startsWith("team:") || (settings.plans["team:monthly"] && settings.plans["team:annual"])));
+  /** A payment on the account's own list (each reference once), for the admin's history and refunds. */
+  const recordPayment = (account, verified, offer) => {
+    const list = account.payments || (account.payments = []);
+    if (list.some((p) => p.reference === verified.reference)) return;
+    list.push({
+      reference: verified.reference,
+      amount: verified.amount,
+      currency: verified.currency || CURRENCY,
+      paidAt: verified.paid_at || new Date(now()).toISOString(),
+      plan: offer.plan,
+      interval: offer.interval,
+      status: "paid",
+      refunded: 0,
+    });
+    if (list.length > 60) account.payments = list.slice(-60);
+  };
+  const paystackOn = () => settings.enabled && !!ledger?.persistent;
+  const updateAccount = async (id, plan, billing) => {
     if (!id || !ledger.data.accounts[id]) return false;
-    const account = ledger.account(id);
+    const account = await ledger.account(id);
     account.plan = plan;
     account.billing = { ...(account.billing || {}), ...billing };
-    ledger.save();
+    await ledger.save();
     return true;
   };
 
@@ -103,8 +127,9 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     const store = data();
     const pending = store.pending[reference];
     if (!pending || verified?.reference !== reference || verified?.status !== "success") return false;
-    const config = PLAN_PRICES[pending.interval];
-    const planCode = settings.plans[pending.interval];
+    const key = offerKey(pending.plan, pending.interval);
+    const config = PLAN_PRICES[key];
+    const planCode = settings.plans[key];
     const verifiedPlan = verified.plan_object?.plan_code || eventData?.plan?.plan_code || "";
     const planInterval = pending.interval === "annual" ? "annually" : "monthly";
     if (!config || verified.amount !== config.amount || verified.currency !== CURRENCY || verifiedPlan !== planCode || (verified.plan_object?.interval && verified.plan_object.interval !== planInterval) || (verified.plan_object?.currency && verified.plan_object.currency !== CURRENCY)) return false;
@@ -112,11 +137,14 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     const expiresAt = sub.next_payment_date || addCycle(verified.paid_at || now(), pending.interval);
     const account = ledger.data.accounts[pending.accountId];
     if (!account) return false;
-    account.plan = "pro";
+    account.plan = config.plan;
+    delete account.planSource;
+    recordPayment(account, verified, config);
     account.billing = {
       ...(account.billing || {}),
       provider: "paystack-test",
       email: pending.email,
+      plan: config.plan,
       interval: pending.interval,
       status: "active",
       reference,
@@ -125,7 +153,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       willCancel: false,
     };
     delete store.pending[reference];
-    ledger.save();
+    await ledger.save();
     return true;
   }
 
@@ -153,28 +181,38 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
         } else if (knownId && d.status === "success") {
           const account = ledger.data.accounts[knownId];
           const interval = account?.billing?.interval || "monthly";
-          const expected = PLAN_PRICES[interval];
+          const key = offerKey(account?.billing?.plan, interval);
+          const expected = PLAN_PRICES[key];
           const verified = await api("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
-          const expectedPlan = settings.plans[interval];
+          const expectedPlan = settings.plans[key];
           if (verified?.reference !== reference || verified?.status !== "success" || verified.amount !== expected.amount || verified.currency !== CURRENCY || verified.plan_object?.plan_code !== expectedPlan) throw new Error("Recurring test transaction did not match its configured plan.");
           const sub = d.subscription || {};
-          updateAccount(knownId, "pro", { status: "active", expiresAt: sub.next_payment_date || addCycle(verified.paid_at || now(), interval), willCancel: false });
+          recordPayment(account, verified, expected);
+          await updateAccount(knownId, expected.plan, { status: "active", expiresAt: sub.next_payment_date || addCycle(verified.paid_at || now(), interval), willCancel: false });
         }
       } else if (event.event === "subscription.create") {
         const email = String(d.customer?.email || "").toLowerCase();
         const id = ledger.findBillingEmail(email);
         const code = String(d.plan?.plan_code || "");
-        const interval = Object.keys(settings.plans).find((k) => settings.plans[k] === code);
-        const pending = Object.entries(store.pending).find(([, p]) => p.accountId === id && p.interval === interval);
+        const key = Object.keys(settings.plans).find((k) => settings.plans[k] && settings.plans[k] === code);
+        const interval = key ? PLAN_PRICES[key].interval : undefined;
+        const pending = Object.entries(store.pending).find(([, p]) => p.accountId === id && key === offerKey(p.plan, p.interval));
         if (pending) {
           const [reference] = pending;
           const verified = await api("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
           await activate(reference, verified, d);
         } else if (id && interval) {
           const existing = ledger.data.accounts[id].billing || {};
-          if (existing.provider === "paystack-test" && existing.status === "active" && existing.email === email && existing.interval === interval && (!existing.subscriptionCode || existing.subscriptionCode === d.subscription_code)) {
-            updateAccount(id, "pro", { provider: "paystack-test", email, interval, status: "active", subscriptionCode: d.subscription_code || existing.subscriptionCode || "", expiresAt: d.next_payment_date || existing.expiresAt || addCycle(now(), interval), willCancel: false });
+          if (existing.provider === "paystack-test" && existing.status === "active" && existing.email === email && existing.interval === interval && offerKey(existing.plan, existing.interval) === key && (!existing.subscriptionCode || existing.subscriptionCode === d.subscription_code)) {
+            await updateAccount(id, PLAN_PRICES[key].plan, { provider: "paystack-test", email, interval, status: "active", subscriptionCode: d.subscription_code || existing.subscriptionCode || "", expiresAt: d.next_payment_date || existing.expiresAt || addCycle(now(), interval), willCancel: false });
           }
+        }
+      } else if (/^refund\./.test(event.event)) {
+        // a refund Paystack has dealt with: its payment says so
+        const ref = String(d.transaction_reference || d.transaction?.reference || "");
+        for (const a of Object.values(ledger.data.accounts)) {
+          const p = (a.payments || []).find((x) => x.reference === ref);
+          if (p) p.refundStatus = event.event.slice(7);
         }
       } else {
         const sub = d.subscription || d;
@@ -182,19 +220,24 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
         const id = ledger.findBillingSubscription(code) || ledger.findBillingEmail(String(d.customer?.email || ""));
         if (id) {
           const account = ledger.data.accounts[id];
-          if (event.event === "subscription.not_renew") updateAccount(id, account.plan, { status: "non-renewing", willCancel: true, expiresAt: sub.next_payment_date || account.billing?.expiresAt || "" });
-          else if (event.event === "subscription.disable") updateAccount(id, "free", { status: String(sub.status || "cancelled"), willCancel: true, expiresAt: "" });
-          else if (event.event === "invoice.update" && (d.paid === true || d.status === "success")) updateAccount(id, "pro", { status: "active", expiresAt: d.period_end || sub.next_payment_date || account.billing?.expiresAt || "" });
+          if (event.event === "subscription.not_renew") await updateAccount(id, account.plan, { status: "non-renewing", willCancel: true, expiresAt: sub.next_payment_date || account.billing?.expiresAt || "" });
+          else if (event.event === "subscription.disable") {
+            // stopped: what was paid for stays until the end of its period (the ledger moves it to free then)
+            const until = account.billing?.expiresAt;
+            const paidUp = until && Date.parse(until) > now();
+            await updateAccount(id, paidUp ? account.plan : "free", { status: paidUp ? "cancelled" : String(sub.status || "cancelled"), willCancel: true, expiresAt: paidUp ? until : "" });
+          }
+          else if (event.event === "invoice.update" && (d.paid === true || d.status === "success")) await updateAccount(id, "pro", { status: "active", expiresAt: d.period_end || sub.next_payment_date || account.billing?.expiresAt || "" });
           else if (event.event === "invoice.payment_failed") {
             const ended = !account.billing?.expiresAt || Date.parse(account.billing.expiresAt) <= now();
-            updateAccount(id, ended ? "free" : account.plan, { status: "attention" });
+            await updateAccount(id, ended ? "free" : account.plan, { status: "attention" });
           }
         }
       }
       store.events[digest] = now();
       const entries = Object.entries(store.events);
       if (entries.length > 2000) store.events = Object.fromEntries(entries.slice(-1500));
-      ledger.save();
+      await ledger.save();
       return reply(res, 200, { received: true });
     } catch (e) {
       log(`Paystack test webhook processing failed: ${e instanceof Error ? e.message : "unknown error"}`);
@@ -202,19 +245,65 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     }
   }
 
+  const subscriptionOf = (id) => {
+    const code = ledger.data.accounts[id]?.billing?.subscriptionCode;
+    if (!code) throw fail(409, "This account has no Paystack subscription.");
+    return code;
+  };
+  const askPaystack = (method, path, body) => api(method, path, body).catch((e) => { throw fail(502, e instanceof Error ? e.message : "Paystack didn't answer."); });
+  const day = (iso) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
+  const admin = {
+    on: paystackOn,
+    /** Paystack's word on the subscription: its status and next payment date. */
+    async sync(id) {
+      const code = subscriptionOf(id), a = ledger.data.accounts[id];
+      const s = await askPaystack("GET", `/subscription/${encodeURIComponent(code)}`);
+      const status = String(s.status || "unknown");
+      const until = s.next_payment_date || a.billing.expiresAt || "";
+      const over = (status === "cancelled" || status === "completed") && (!until || Date.parse(until) <= now());
+      await updateAccount(id, over ? "free" : a.plan, { status: status === "non-renewing" ? "cancelled" : status, willCancel: status !== "active", expiresAt: until });
+      return `Paystack: ${status}${until ? `, paid until ${day(until)}` : ""}`;
+    },
+    /** Stop renewals; what was paid for stays until the end of its period. */
+    async cancel(id) {
+      const code = subscriptionOf(id), a = ledger.data.accounts[id];
+      const s = await askPaystack("GET", `/subscription/${encodeURIComponent(code)}`);
+      if (s.status !== "cancelled") await askPaystack("POST", "/subscription/disable", { code, token: s.email_token });
+      const until = a.billing.expiresAt || s.next_payment_date || "";
+      await updateAccount(id, a.plan, { status: "cancelled", willCancel: true, expiresAt: until });
+      return `cancelled${until ? `, access until ${day(until)}` : ""}`;
+    },
+    /** Money back for one payment, all of it or part (in the currency's smallest unit). */
+    async refund(id, body) {
+      const a = ledger.data.accounts[id];
+      const p = (a.payments || []).find((x) => x.reference === String(body?.reference || ""));
+      if (!p) throw fail(404, "That payment isn't on this account.");
+      const left = p.amount - (p.refunded || 0);
+      const amount = body?.amount === undefined ? left : Math.round(Number(body.amount));
+      if (!(amount > 0 && amount <= left)) throw fail(400, `Refund between 1 and ${left} (what's left of this payment, in cents).`);
+      const r = await askPaystack("POST", "/refund", { transaction: p.reference, amount });
+      p.refunded = (p.refunded || 0) + amount;
+      p.status = p.refunded >= p.amount ? "refunded" : "partly refunded";
+      p.refundStatus = String(r?.status || "pending");
+      await ledger.save();
+      return `refunded ${(amount / 100).toFixed(2)} ${p.currency} of payment …${p.reference.slice(-6)}`;
+    },
+  };
+
   return {
     on: paystackOn,
+    admin,
     async handle(req, res, path, ip) {
       if (path === "/api/paystack/webhook") return handleWebhook(req, res);
-      if (path === "/api/billing/status" && req.method === "GET") return reply(res, 200, { enabled: paystackOn(), mode: "test", plans: paystackOn() ? ["pro-monthly", "pro-annual"] : [], currency: CURRENCY });
+      if (path === "/api/billing/status" && req.method === "GET") return reply(res, 200, { enabled: paystackOn(), mode: "test", plans: paystackOn() ? offers().map((k) => k.replace(":", "-")) : [], currency: CURRENCY });
       if (!/^\/api\/billing\/(checkout|manage|subscription)$/.test(path)) return false;
       if (path.endsWith("/subscription")) {
         if (req.method !== "GET") return reply(res, 405, { error: "Not allowed." });
         if (!paystackOn()) return reply(res, 200, { enabled: false, active: false });
         const id = accounts.find(req);
         if (!id) return reply(res, 401, { error: "This StyleLift account isn't known here.", code: "account" });
-        const account = ledger.account(id), billing = account.billing || {};
-        return reply(res, 200, { enabled: true, active: account.plan === "pro", status: billing.status || "free", interval: billing.interval || "", willCancel: !!billing.willCancel, manageAvailable: billing.provider === "paystack-test" && !!billing.subscriptionCode });
+        const account = await ledger.account(id), billing = account.billing || {};
+        return reply(res, 200, { enabled: true, active: account.plan !== "free", plan: account.plan, status: billing.status || "free", interval: billing.interval || "", willCancel: !!billing.willCancel, manageAvailable: billing.provider === "paystack-test" && !!billing.subscriptionCode });
       }
       if (req.method !== "POST") return reply(res, 405, { error: "Not allowed." });
       if (!paystackOn()) return reply(res, 503, { error: "Paystack test checkout isn't configured yet.", code: "off" });
@@ -223,7 +312,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       if (!id) return reply(res, 401, { error: "This StyleLift account isn't known here.", code: "account" });
       let body;
       try { body = JSON.parse(await readBody(req, 4096)); } catch { return reply(res, 400, { error: "Bad request." }); }
-      const account = ledger.account(id);
+      const account = await ledger.account(id);
       if (path.endsWith("/manage")) {
         if (account.billing?.provider !== "paystack-test" || !account.billing.subscriptionCode) return reply(res, 409, { error: "There isn't an active Paystack test subscription to manage." });
         try {
@@ -232,10 +321,13 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
           return reply(res, 200, { url: result.link });
         } catch { return reply(res, 502, { error: "Couldn't open the Paystack subscription manager." }); }
       }
-      const email = String(body.email || "").trim().toLowerCase();
+      // the plan follows the person, not the browser: checkout is for a signed-in account, billed to its email
+      const email = String(account.email || "").trim().toLowerCase();
+      if (!email) return reply(res, 401, { error: "Sign in to StyleLift first, so your plan follows you to every device.", code: "signin" });
       const interval = String(body.interval || "");
-      if (!EMAIL.test(email) || email.length > 254 || !(interval in PLAN_PRICES)) return reply(res, 400, { error: "Enter a valid email and choose a Pro billing interval." });
-      if (account.plan === "pro" && account.billing?.status === "active") return reply(res, 409, { error: "This account already has Pro access." });
+      const key = offerKey(String(body.plan || "pro"), interval);
+      if (!EMAIL.test(email) || email.length > 254 || !offers().includes(key)) return reply(res, 400, { error: "Choose a plan and how often to pay." });
+      if (account.plan !== "free" && account.billing?.status === "active") return reply(res, 409, { error: "This account already has a paid plan." });
       if (account.billing?.status === "pending" && data().pending[account.billing.reference] && now() - Date.parse(data().pending[account.billing.reference].createdAt) < 3600000) return reply(res, 409, { error: "A Paystack test checkout is already waiting for this account." });
       const tries = (checkoutAttempts.get(id) || []).filter((at) => now() - at < 3600000);
       if (tries.length >= 4) return reply(res, 429, { error: "Too many test checkouts. Try again later." });
@@ -244,26 +336,26 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       const existing = ledger.findBillingEmail(email);
       if (existing && existing !== id) return reply(res, 409, { error: "That billing email is already linked to another StyleLift account." });
       const reference = `sl_${randomBytes(18).toString("hex")}`;
-      const plan = PLAN_PRICES[interval];
-      data().pending[reference] = { accountId: id, email, interval, createdAt: new Date(now()).toISOString() };
-      account.billing = { ...(account.billing || {}), provider: "paystack-test", email, interval, status: "pending", reference };
-      ledger.save();
+      const plan = PLAN_PRICES[key];
+      data().pending[reference] = { accountId: id, email, plan: plan.plan, interval, createdAt: new Date(now()).toISOString() };
+      account.billing = { ...(account.billing || {}), provider: "paystack-test", email, plan: plan.plan, interval, status: "pending", reference };
+      await ledger.save();
       try {
         const result = await api("POST", "/transaction/initialize", {
           email,
           amount: plan.amount,
           currency: CURRENCY,
-          plan: settings.plans[interval],
+          plan: settings.plans[key],
           reference,
           callback_url: "https://stylelift.org/billing/complete",
-          metadata: { stylelift_account: id, stylelift_plan: "pro", stylelift_interval: interval },
+          metadata: { stylelift_account: id, stylelift_plan: plan.plan, stylelift_interval: interval },
         });
         if (!/^https:\/\/checkout\.paystack\.com\//.test(result.authorization_url || "")) throw new Error("Invalid checkout URL.");
         return reply(res, 200, { url: result.authorization_url, reference, mode: "test" });
       } catch (e) {
         delete data().pending[reference];
         account.billing.status = "checkout-failed";
-        ledger.save();
+        await ledger.save();
         log(`Paystack test checkout could not start: ${e instanceof Error ? e.message : "unknown error"}`);
         return reply(res, 502, { error: "Paystack test checkout couldn't start. Check the test plan and key settings." });
       }

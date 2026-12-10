@@ -154,7 +154,8 @@ export function createReviews({ send, readBody, page, accounts = null, headers =
         if (!accounts?.on()) throw problem(503, "Review links aren't set up on this server.", { code: "off" });
         const account = accounts.find(req);
         if (!account) throw problem(401, "This account isn't known here.", { code: "account" });
-        if (!["pro", "team"].includes(accounts.planOf(account))) throw problem(402, "Review links come with Pro and Team.", { code: "plan" });
+        const plan = await accounts.planOf(account);
+        if (!["pro", "team"].includes(plan)) throw problem(402, "Review links come with Pro and Team.", { code: "plan" });
         if (!limit("new:" + ip, 20, DAY)) throw problem(429, "That's a lot of review links today. Try again tomorrow.");
         const b = await body(req, LIMITS.body);
         const pages = readPages(b);

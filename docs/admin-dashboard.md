@@ -1,0 +1,25 @@
+# StyleLift admin dashboard
+
+The dashboard is served at `/admin`. It shows:
+
+- **Totals:** all accounts, signed in, Pro, Team, active subscriptions, and revenue over the last 30 days (after
+  refunds), with pending checkouts and subscriptions that are ending.
+- **Accounts:** search by email or account ID, filter by plan, and change an account's access plan by hand (marked
+  "manual"; it doesn't charge, refund or cancel anything in Paystack).
+- **Details** for one account: its sign-in and billing emails, signed-in devices, plan and this month's AI credits
+  (with **Reset this month's credits**), its Paystack subscription (**Sync from Paystack**, **Cancel subscription**),
+  its payments (**Refund**, all or part of one), and what an admin did to it.
+
+Cancel stops renewals in Paystack; the customer keeps access until the end of what they paid for. Refund sends money
+back through Paystack's refund API. Both work in Paystack test mode (live billing isn't built yet). The dashboard never
+shows account tokens, their hashes, or Paystack secrets.
+
+## Configure access
+
+1. Keep `STYLELIFT_ADMIN_KEY` private. It must be at least 24 characters; a random key is recommended.
+2. Set the same value in the project's ignored `.env.local` for local use and the Render `stylelift` service's Environment settings for the deployed dashboard.
+3. Deploy the server code, then open `https://stylelift.org/admin` and enter the key. The browser keeps it only for the current tab session; sign out clears it.
+
+`render.yaml` declares `STYLELIFT_ADMIN_KEY` as a secret value (`sync: false`). Never put it in Git, a URL, or a shared screenshot.
+
+Customers can still cancel themselves through Paystack's subscription manager (Studio's AI tab → Manage subscription).

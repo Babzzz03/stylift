@@ -30,7 +30,7 @@ const PIC = `http://127.0.0.1:${origin.address().port}/pic.png`;
 
 const ADMIN = "admin-key-for-tests-0123456789";
 const sitePort = 8300 + Math.floor(Math.random() * 90);
-const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: "ignore", env: { ...process.env, DEEPSEEK_API_KEY: "", STYLELIFT_ADMIN_KEY: ADMIN, STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-review-data-")) } });
+const site = spawn(process.execPath, ["web/server.mjs", "--port", String(sitePort)], { stdio: "ignore", env: { ...process.env, MONGODB_URI: "", PAYSTACK_TEST_SECRET_KEY: "", PAYSTACK_LIVE_SECRET_KEY: "", DEEPSEEK_API_KEY: "", STYLELIFT_ADMIN_KEY: ADMIN, STYLELIFT_DATA_DIR: mkdtempSync(join(tmpdir(), "sl-review-data-")) } });
 children.push(site);
 const server = `http://127.0.0.1:${sitePort}`;
 for (let i = 0; i < 60; i++) { try { await fetch(server + "/"); break; } catch { await sleep(150); } }
