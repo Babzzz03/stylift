@@ -23,10 +23,10 @@ Configure MongoDB as described in [mongodb-setup.md](./mongodb-setup.md). Checko
 | --- | --- |
 | `PAYSTACK_TEST_SECRET_KEY` | Paystack test secret (`sk_test_…`) |
 | `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret (`whsec_…`) |
-| `PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN` | Test plan code for Pro at ₦15,000 monthly |
-| `PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN` | Test plan code for Pro at ₦150,000 yearly |
-| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN` | Test plan code for Team at ₦45,000 monthly |
-| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN` | Test plan code for Team at ₦450,000 yearly |
+| `PAYSTACK_TEST_PLAN_PRO_MONTHLY` | Test plan code for Pro at ₦15,000 monthly |
+| `PAYSTACK_TEST_PLAN_PRO_ANNUAL` | Test plan code for Pro at ₦150,000 yearly |
+| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY` | Test plan code for Team at ₦45,000 monthly |
+| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL` | Test plan code for Team at ₦450,000 yearly |
 | `STRIPE_TEST_SECRET_KEY` | Stripe test secret key (`sk_test_…`) |
 | `STRIPE_TEST_WEBHOOK_SECRET` | Stripe test webhook signing secret (`whsec_…`) |
 
@@ -37,7 +37,7 @@ Set the webhook endpoints in each provider's **Test** environment:
 
 For Stripe, subscribe the endpoint to `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. Copy the endpoint's test signing secret to `STRIPE_TEST_WEBHOOK_SECRET`. The server grants access only after verifying a test checkout session and its subscription, and records recurring payments from verified invoice events. Enable the Stripe customer portal in the Stripe Dashboard so users can manage their subscriptions from `/account`.
 
-Paystack verifies successful test transactions before granting access. Pro checkout becomes available after its two NGN test plan codes and test secret are set; Team appears after both Team codes are set too. Stripe checkout appears for non-NGN currencies when both Stripe test variables are set and MongoDB is connected. Save the Render environment changes and restart/deploy the service.
+Paystack verifies successful test transactions before granting access. The original plan variable names above remain supported; adding `_NGN` to the end is accepted too. Pro checkout becomes available after its two NGN test plan codes and test secret are set; Team appears after both Team codes are set too. Stripe checkout appears for non-NGN currencies when both Stripe test variables are set and MongoDB is connected. Save the Render environment changes and restart/deploy the service.
 
 ## Test the website flow
 

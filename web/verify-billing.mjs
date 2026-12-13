@@ -34,7 +34,7 @@ const fetcher = async (url, init = {}) => {
   if (path === "/refund") return okJson({ status: "pending", transaction: { reference: body.transaction } });
   return { ok: false, status: 404, json: async () => ({ status: false, message: "Not found" }) };
 };
-const PLANS = { PAYSTACK_TEST_SECRET_KEY: KEY, PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN: "PLN_pm", PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN: "PLN_pa" };
+const PLANS = { PAYSTACK_TEST_SECRET_KEY: KEY, PAYSTACK_TEST_PLAN_PRO_MONTHLY: "PLN_pm", PAYSTACK_TEST_PLAN_PRO_ANNUAL: "PLN_pa" };
 const { paystackTestSettings } = await import("./paystack.mjs");
 const sent = [];
 const send = (res, status, body) => { res.status = status; res.body = body; sent.push(res); };
@@ -66,7 +66,7 @@ r = await request(billing, "/api/billing/checkout", { account: a, body: { plan: 
 ok(r.status === 400, "Team isn't offered until its plans exist in Paystack");
 r = await request(billing, "/api/billing/status", { method: "GET" });
 ok(JSON.stringify(r.body.plans) === JSON.stringify(["pro-monthly", "pro-annual"]), `offers: ${r.body.plans.join(", ")}`);
-billing = make({ ...PLANS, PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN: "PLN_tm", PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN: "PLN_ta" });
+billing = make({ ...PLANS, PAYSTACK_TEST_PLAN_TEAM_MONTHLY: "PLN_tm", PAYSTACK_TEST_PLAN_TEAM_ANNUAL: "PLN_ta" });
 r = await request(billing, "/api/billing/status", { method: "GET" });
 ok(r.body.plans.includes("team-monthly") && r.body.plans.includes("team-annual"), "with Team's plans set, Team is offered");
 r = await request(billing, "/api/billing/checkout", { account: a, body: { plan: "team", interval: "monthly", email: "someone-else@example.com" } });

@@ -17,7 +17,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function paystackTestSettings(env = process.env) {
   const key = String(env.PAYSTACK_TEST_SECRET_KEY || "");
-  const plans = Object.fromEntries(Object.entries(PLAN_SPECS).map(([k, plan]) => [k, String(env[plan.planEnv] || "")]));
+  const plans = Object.fromEntries(Object.entries(PLAN_SPECS).map(([k, plan]) => {
+    // Keep the original Render variable names working; accept the explicit _NGN names too.
+    const legacyName = plan.planEnv.replace(/_NGN$/, "");
+    return [k, String(env[plan.planEnv] || env[legacyName] || "")];
+  }));
   // Paystack's API takes kobo. Prices are fixed in source and the test plans must match them.
   const amounts = Object.fromEntries(Object.entries(PLAN_SPECS).map(([k, plan]) => [k, plan.naira * 100]));
   const validKey = /^sk_test_[A-Za-z0-9]+$/.test(key);
