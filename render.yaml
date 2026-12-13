@@ -18,13 +18,17 @@ services:
         sync: false
       - key: PAYSTACK_TEST_WEBHOOK_SECRET
         sync: false
-      - key: PAYSTACK_TEST_PLAN_PRO_MONTHLY
+      - key: PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN
         sync: false
-      - key: PAYSTACK_TEST_PLAN_PRO_ANNUAL
+      - key: PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN
         sync: false
-      - key: PAYSTACK_TEST_PLAN_TEAM_MONTHLY
+      - key: PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN
         sync: false
-      - key: PAYSTACK_TEST_PLAN_TEAM_ANNUAL
+      - key: PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN
+        sync: false
+      - key: STRIPE_TEST_SECRET_KEY
+        sync: false
+      - key: STRIPE_TEST_WEBHOOK_SECRET
         sync: false
       - key: RESEND_API_KEY
         sync: false

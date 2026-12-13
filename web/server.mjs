@@ -21,6 +21,7 @@ import { captureRemote, localEnv, settings } from "./browserless.mjs";
 import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
+import { createStripe } from "./stripe.mjs";
 import { createAuth } from "./auth.mjs";
 import { flushLogs, log } from "./logs.mjs";
 
@@ -85,7 +86,7 @@ const ADMIN_HTML = `<!doctype html>
 <section class="panel"><div class="toolbar"><input id="query" type="search" placeholder="Search email or account ID" autocomplete="off"><select id="plan-filter" aria-label="Filter by plan"><option value="all">All plans</option><option value="free">Free</option><option value="pro">Pro</option><option value="team">Team</option></select><span class="notice" id="status" role="status"></span></div>
 <div class="table-scroll"><table><thead><tr><th>Email</th><th>Account ID</th><th>Created</th><th>Credits used</th><th>Billing</th><th>Access plan</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
 <div class="pager"><span id="page-label">—</span><div><button id="prev" disabled>Previous</button><button id="next" disabled>Next</button></div></div>
-<div class="footnote">Cancel and refund (in Details) act on Paystack. Changing the access plan here changes StyleLift access only: it doesn't charge, refund or cancel anything in Paystack.</div></section></main>
+<div class="footnote">Cancel and refund (in Details) act on the payment provider shown for each subscription or payment. Changing the access plan here changes StyleLift access only; it doesn't charge, refund or cancel the subscription.</div></section></main>
 <dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="ghost" id="detail-close" aria-label="Close">Close</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
 <section class="login" id="login"><div class="login-box"><h2>Admin sign in</h2><p>Enter the server admin key to view accounts and billing status.</p><form id="login-form"><input id="admin-key" type="password" autocomplete="current-password" placeholder="Admin key" required><button type="submit">Continue</button><div id="login-error" class="error" role="status"></div></form></div></section>
 </body></html>`;
@@ -184,7 +185,17 @@ const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin 
 const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts });
 const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 const paystack = createPaystack({ send, readBody, ledger, accounts });
-accounts.billing = paystack.admin; // the admin dashboard's sync, cancel and refund
+const stripe = createStripe({ send, readBody, ledger, accounts, paystack });
+accounts.billing = {
+  on: () => paystack.on() || stripe.on(),
+  async sync(id) { return (ledger.data.accounts[id]?.billing?.provider === "stripe-test" ? stripe.admin : paystack.admin).sync(id); },
+  async cancel(id) { return (ledger.data.accounts[id]?.billing?.provider === "stripe-test" ? stripe.admin : paystack.admin).cancel(id); },
+  async refund(id, body) {
+    const account = ledger.data.accounts[id];
+    const payment = (account?.payments || []).find((entry) => entry.reference === String(body?.reference || ""));
+    return (payment?.provider === "stripe-test" ? stripe.admin : paystack.admin).refund(id, body);
+  },
+}; // admin actions follow the account's payment provider
 const auth = createAuth({ send, readBody, ledger, accounts }); // sign-in: email code or Google (auth.mjs)
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
@@ -200,12 +211,12 @@ const server = createServer(async (req, res) => {
     if (await auth.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
     if (await reviews.handle(req, res, path, ip)) return;
+    if (await stripe.handle(req, res, path, ip)) return;
     if (await paystack.handle(req, res, path, ip)) return;
     if (res.headersSent) return; // (a handler answered without saying so)
     if (req.method === "GET" && path === "/admin") return send(res, 200, ADMIN_HTML, "text/html; charset=utf-8", { ...PAGE_HEADERS, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     if (req.method === "GET" && path === "/billing/complete") {
-      const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paystack checkout | StyleLift</title><body style="font:16px system-ui;max-width:38rem;margin:12vh auto;padding:0 1.25rem;color:#222"><h1>Checkout returned to StyleLift</h1><p>Paystack will notify StyleLift when this test payment is confirmed. Return to the StyleLift extension to refresh your plan.</p><p>This test checkout does not activate a live subscription.</p><a href="https://stylelift.org">Back to StyleLift</a></body></html>`;
-      return send(res, 200, html, "text/html; charset=utf-8", { ...PAGE_HEADERS, "cache-control": "no-store" });
+      return send(res, 303, "", "text/plain; charset=utf-8", { location: "/account?payment=return", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     }
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)

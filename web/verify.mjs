@@ -57,7 +57,7 @@ try {
   // data-year, which site.js fills with this year (Pro once cost "2026")
   const plansOf = (h) => /<div class="plans[\s\S]*?(?=<div class="assure)/.exec(h)?.[0].trim() || "";
   const onHome = plansOf(home), onPricing = plansOf(await (await fetch(base + "/pricing")).text());
-  const amounts = [...onPricing.matchAll(/data-monthly="(\$\d+)" data-yearly="(\$\d+)">(\$\d+)</g)].map((m) => m.slice(1));
+  const amounts = [...onPricing.matchAll(/<b data-price-monthly="[^"]+" data-price-yearly="[^"]+" data-monthly="([^"]+)" data-yearly="([^"]+)">([^<]+)<\/b>/g)].map((m) => m.slice(1));
   ok(onHome && onHome === onPricing && amounts.length === 2 && amounts.every(([month, , shown]) => month === shown) && !/data-year[=\s>]/.test(onPricing), `home and pricing show the same plans and prices (${amounts.map(([month, year]) => `${month} a month or ${year} a year`).join("; ")})`);
   // the Exports section: each format's tab opens its own window, and every picture and script it needs is served
   const xs = /<section[^>]*id="exports"[\s\S]*?(?=<section|<\/main>)/.exec(home)?.[0] || "";

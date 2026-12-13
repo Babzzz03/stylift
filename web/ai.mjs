@@ -525,7 +525,7 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
           for (const action of ["sync", "cancel", "refund"]) {
             const id = req.method === "POST" && accountIn(path, action);
             if (!id) continue;
-            if (!api.billing?.on?.()) throw problem(503, "Paystack isn't set up on this server, so billing can't be changed here.", { code: "billing_off" });
+            if (!api.billing?.on?.()) throw problem(503, "No payment provider is set up on this server, so billing can't be changed here.", { code: "billing_off" });
             const b = await jsonBody(req);
             const done = await api.billing[action](id, b); // throws a problem with a plain message when Paystack says no
             await ledger.logAdmin(action, id, done || "");

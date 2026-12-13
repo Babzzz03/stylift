@@ -152,10 +152,67 @@ document.documentElement.classList.add("js");
         for (const b of buttons) b.setAttribute("aria-checked", String((b.dataset.bill === "yearly") === yearly));
         const plans = group.nextElementSibling;
         for (const el of $$("[data-monthly]", plans || document)) el.textContent = yearly ? el.dataset.yearly : el.dataset.monthly;
+        for (const a of $$("[data-checkout-plan]", plans || document)) {
+          const target = new URL("/account", location.origin);
+          target.searchParams.set("plan", a.dataset.checkoutPlan);
+          target.searchParams.set("interval", yearly ? "annual" : "monthly");
+          a.href = target.pathname + target.search;
+        }
         group.classList.toggle("yearly-on", yearly);
       };
       for (const b of buttons) b.addEventListener("click", () => set(b.dataset.bill === "yearly"));
       group.addEventListener("keydown", (e) => { if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); const y = group.classList.contains("yearly-on"); set(!y); buttons[y ? 0 : 1].focus(); } });
+    }
+
+    // Display an estimated local-currency equivalent; NGN uses Paystack and other currencies use Stripe when available.
+    const priceEls = $$('[data-price-monthly][data-price-yearly]');
+    const currencySelect = $("#price-currency"), currencyNote = $("#price-currency-note"), currencyTools = window.StyleLiftCurrency;
+    if (priceEls.length && currencySelect && currencyTools) {
+      for (const [code, label] of currencyTools.currencies) {
+        const option = document.createElement("option");
+        option.value = code;
+        option.textContent = `${code} · ${label}`;
+        currencySelect.append(option);
+      }
+      currencySelect.value = currencyTools.get();
+      let currencyRun = 0;
+      const applyCurrency = async (currency) => {
+        const run = ++currencyRun;
+        try {
+          const result = await currencyTools.prices(currency);
+          if (run !== currencyRun) return;
+          const fmt = (amount) => new Intl.NumberFormat(navigator.language || "en", { style: "currency", currency: result.currency }).format(amount);
+          for (const el of priceEls) {
+            const monthly = result.prices[el.dataset.priceMonthly], annual = result.prices[el.dataset.priceYearly];
+            if (!Number.isFinite(monthly) || !Number.isFinite(annual)) continue;
+            el.dataset.monthly = `${result.approximate ? "≈ " : ""}${fmt(monthly)}`;
+            el.dataset.yearly = `${result.approximate ? "≈ " : ""}${fmt(annual)}`;
+            const yearly = el.closest(".plans")?.previousElementSibling?.classList.contains("yearly-on");
+            el.textContent = yearly ? el.dataset.yearly : el.dataset.monthly;
+            const note = el.closest(".plan")?.querySelector(`[data-price-note="${el.dataset.priceMonthly.split("-")[0]}"]`);
+            if (note) {
+              note.dataset.monthly = `Yearly billing: ${result.approximate ? "≈ " : ""}${fmt(annual)} (2 months free)`;
+              note.dataset.yearly = `${result.approximate ? "≈ " : ""}${fmt(annual / 10)} per month, billed yearly`;
+              note.textContent = yearly ? note.dataset.yearly : note.dataset.monthly;
+            }
+          }
+          if (currencyNote) currencyNote.textContent = result.approximate
+            ? `Approximate ${result.currency} prices using a daily reference rate. Stripe checkout uses ${result.currency} when available; NGN uses Paystack.`
+            : "Prices are shown in NGN. NGN checkout uses Paystack.";
+        } catch {
+          if (currency !== "NGN") {
+            currencySelect.value = "NGN";
+            currencyTools.set("NGN");
+            void applyCurrency("NGN");
+          }
+          if (currencyNote) currencyNote.textContent = "Local conversion is unavailable right now. NGN checkout uses Paystack.";
+        }
+      };
+      void applyCurrency(currencySelect.value);
+      currencySelect.addEventListener("change", () => {
+        currencyTools.set(currencySelect.value);
+        void applyCurrency(currencySelect.value);
+      });
     }
 
     // copy buttons: the <pre> right after (or inside the same .copy-wrap)

@@ -1,48 +1,64 @@
-# Paystack test mode
+# Website billing test mode
 
-This integration is a sandbox for development. It accepts `sk_test_` credentials only and does not enable live payments. The public Chrome Web Store build must be built without `VITE_STYLELIFT_PAYSTACK_TEST=1`.
+Website billing is currently in test mode and cannot collect real payments. Paystack handles NGN checkout; Stripe Checkout handles a visitor's selected non-NGN currency. The displayed converted prices are estimates based on a daily reference rate, and the Stripe account must support the selected currency. Live billing is not enabled.
 
-## Plans used by the test checkout
+## Test prices
 
-The existing StyleLift pricing page lists Pro at $9 monthly and $90 annually. Create these two plans in Paystack's **Test** environment, with USD currency and the matching intervals. To sell Team too, also create Team at $29 monthly and $290 annually and set their two codes below; checkout offers Team once both are set.
+Create recurring plans in Paystack's **Test** environment using the exact NGN prices and intervals shown here:
+
+| Plan | Interval | Amount |
+| --- | --- | ---: |
+| Pro | Monthly | ₦15,000 |
+| Pro | Annually | ₦150,000 |
+| Team | Monthly | ₦45,000 |
+| Team | Annually | ₦450,000 |
+
+The yearly price equals ten monthly payments. The amounts are set in `web/paystack.mjs`; make the Paystack test plans match exactly. Copy each generated plan code into its matching Render variable below. For Stripe, the site converts these NGN base prices to the selected currency using the daily reference rate at checkout. Exchange Rate API attribution is shown wherever estimates appear.
 
 ## Render test environment
 
-First configure MongoDB as described in [mongodb-setup.md](./mongodb-setup.md). Paystack checkout remains off without durable MongoDB storage. Then add these test values to the `stylelift` Render service. Never put a secret key in source control or in the extension:
+Configure MongoDB as described in [mongodb-setup.md](./mongodb-setup.md). Checkout remains off without durable MongoDB storage. Then set these values on the `stylelift` Render service. Never put a secret key in source control or in the extension:
 
 | Environment variable | Value |
 | --- | --- |
 | `PAYSTACK_TEST_SECRET_KEY` | Paystack test secret (`sk_test_…`) |
-| `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret (`whsec_…`); the legacy signed header is also accepted while Paystack sends it |
-| `PAYSTACK_TEST_PLAN_PRO_MONTHLY` | Test plan code for Pro at $9 USD, monthly |
-| `PAYSTACK_TEST_PLAN_PRO_ANNUAL` | Test plan code for Pro at $90 USD, annually |
-| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY` | Test plan code for Team at $29 USD, monthly (optional: Team is offered once both Team codes are set) |
-| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL` | Test plan code for Team at $290 USD, annually |
+| `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret (`whsec_…`) |
+| `PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN` | Test plan code for Pro at ₦15,000 monthly |
+| `PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN` | Test plan code for Pro at ₦150,000 yearly |
+| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN` | Test plan code for Team at ₦45,000 monthly |
+| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN` | Test plan code for Team at ₦450,000 yearly |
+| `STRIPE_TEST_SECRET_KEY` | Stripe test secret key (`sk_test_…`) |
+| `STRIPE_TEST_WEBHOOK_SECRET` | Stripe test webhook signing secret (`whsec_…`) |
 
-Set the Paystack test webhook URL to `https://stylelift.org/api/paystack/webhook`. The server verifies successful transactions with Paystack before granting test Pro access. Test checkout is enabled only when both test plan codes and a test secret key are present.
+Set the webhook endpoints in each provider's **Test** environment:
 
-Paystack lists USD as available in Nigeria, but the merchant account must have that currency enabled. If Paystack has not enabled USD on the account, the test plans need to use a different agreed currency and the listed prices must be updated before testing. See [Paystack supported currencies](https://paystack.com/docs/v2/api/supported-currencies).
+- Paystack: `https://stylelift.org/api/paystack/webhook`
+- Stripe: `https://stylelift.org/api/stripe/webhook`
 
-## Build a local test extension
+For Stripe, subscribe the endpoint to `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. Copy the endpoint's test signing secret to `STRIPE_TEST_WEBHOOK_SECRET`. The server grants access only after verifying a test checkout session and its subscription, and records recurring payments from verified invoice events. Enable the Stripe customer portal in the Stripe Dashboard so users can manage their subscriptions from `/account`.
 
-With the test values configured on the backend, build a separate unpacked test extension:
+Paystack verifies successful test transactions before granting access. Pro checkout becomes available after its two NGN test plan codes and test secret are set; Team appears after both Team codes are set too. Stripe checkout appears for non-NGN currencies when both Stripe test variables are set and MongoDB is connected. Save the Render environment changes and restart/deploy the service.
+
+## Test the website flow
+
+Visit `/pricing`, choose a currency and plan, and sign in with an email code at `/account`. NGN checkout uses Paystack; other selected currencies use Stripe. The account page lets a signed-in user view the plan and manage a test subscription. Test payments do not collect real money.
+
+The Chrome extension's sandbox controls require a separate local build:
 
 ```sh
 VITE_STYLELIFT_API=https://stylelift.org VITE_STYLELIFT_PAYSTACK_TEST=1 npm run build
 ```
 
-The test controls appear in Studio's AI panel. They are labeled as sandbox checkouts. Do **not** upload this build to the Chrome Web Store. Build the public release without `VITE_STYLELIFT_PAYSTACK_TEST`.
+The controls are marked as sandbox checkouts. Do **not** upload this build to the Chrome Web Store. Build the public release without `VITE_STYLELIFT_PAYSTACK_TEST`.
 
 ## Before any live billing
 
-- Replace the development MongoDB setup with a production database plan that includes backups and recovery before accepting live payments.
-- Before live billing, add clear payment, cancellation, renewal, and refund details to the approved Terms page and review those additions.
-- Update the privacy policy to disclose the billing email and transaction details sent to Paystack, then review the updated policy before publishing checkout.
-- Set up live Paystack plans, credentials, webhook signing secret, and currency activation only after the merchant account is approved.
-- Run and verify end-to-end test-mode checkout and cancellation, then remove the test-only UI before building the public extension.
+- Live billing needs separately reviewed implementations, live credentials and live webhooks; these integrations deliberately reject live keys.
+- Obtain Paystack approval for NGN collections and verify the merchant's settlement and payout setup before accepting real payments.
+- Confirm that the Stripe account country and payment configuration can present every currency offered by the site. Currency support varies by account country.
+- Add clear payment, cancellation, renewal, and refund details to the Terms page and review those additions.
+- Review the privacy policy's disclosure of billing email and transaction information sent to Paystack and Stripe.
+- Use a production database plan with backups and recovery before keeping live billing records.
+- Verify subscription, renewal, cancellation, and refund behavior in test mode before launch.
 
-## Sign-in and checkout
-
-Checkout is for signed-in accounts: it's billed to the account's sign-in email, so the plan follows the person to every
-device (see [sign-in.md](./sign-in.md)). Each payment and renewal is kept on the account, for the admin dashboard's
-history and refunds.
+Paystack account operation and payment acceptance must be handled by an eligible adult and an approved business account holder.

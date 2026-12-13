@@ -3,26 +3,31 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const API = "https://api.paystack.co";
-const CURRENCY = "USD";
-const PLAN_PRICES = {
-  "pro:monthly": { plan: "pro", interval: "monthly", amount: 900, env: "PAYSTACK_TEST_PLAN_PRO_MONTHLY" },
-  "pro:annual": { plan: "pro", interval: "annual", amount: 9000, env: "PAYSTACK_TEST_PLAN_PRO_ANNUAL" },
-  "team:monthly": { plan: "team", interval: "monthly", amount: 2900, env: "PAYSTACK_TEST_PLAN_TEAM_MONTHLY" },
-  "team:annual": { plan: "team", interval: "annual", amount: 29000, env: "PAYSTACK_TEST_PLAN_TEAM_ANNUAL" },
+const FX_API = "https://open.er-api.com/v6/latest/NGN";
+const FX_CACHE_MS = 24 * 60 * 60 * 1000;
+const CURRENCY = "NGN";
+const PLAN_SPECS = {
+  "pro:monthly": { plan: "pro", interval: "monthly", planEnv: "PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN", naira: 15000 },
+  "pro:annual": { plan: "pro", interval: "annual", planEnv: "PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN", naira: 150000 },
+  "team:monthly": { plan: "team", interval: "monthly", planEnv: "PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN", naira: 45000 },
+  "team:annual": { plan: "team", interval: "annual", planEnv: "PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN", naira: 450000 },
 };
 const offerKey = (plan, interval) => `${plan === "team" ? "team" : "pro"}:${interval}`;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function paystackTestSettings(env = process.env) {
   const key = String(env.PAYSTACK_TEST_SECRET_KEY || "");
-  const plans = Object.fromEntries(Object.entries(PLAN_PRICES).map(([k, plan]) => [k, String(env[plan.env] || "")]));
+  const plans = Object.fromEntries(Object.entries(PLAN_SPECS).map(([k, plan]) => [k, String(env[plan.planEnv] || "")]));
+  // Paystack's API takes kobo. Prices are fixed in source and the test plans must match them.
+  const amounts = Object.fromEntries(Object.entries(PLAN_SPECS).map(([k, plan]) => [k, plan.naira * 100]));
   const validKey = /^sk_test_[A-Za-z0-9]+$/.test(key);
   return {
     key: validKey ? key : "",
     webhookSecret: String(env.PAYSTACK_TEST_WEBHOOK_SECRET || ""),
     plans,
+    amounts,
     // Pro's two plans turn checkout on; Team's are offered once both of its codes are set too
-    enabled: validKey && !!plans["pro:monthly"] && !!plans["pro:annual"],
+    enabled: validKey && !!plans["pro:monthly"] && !!plans["pro:annual"] && amounts["pro:monthly"] > 0 && amounts["pro:annual"] > 0,
   };
 }
 
@@ -75,6 +80,8 @@ function addCycle(date, interval) {
 
 export function createPaystack({ send, readBody, ledger, accounts, settings = paystackTestSettings(), now = Date.now, fetcher = fetch, log = (m) => console.error(m) }) {
   const checkoutAttempts = new Map();
+  let fxCache = null;
+  let fxPending = null;
   const data = () => {
     ledger.data.paystack ||= { pending: {}, events: {} };
     ledger.data.paystack.pending ||= {};
@@ -94,9 +101,26 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     if (!response.ok || !result?.status) throw new Error(`Paystack: ${String(result?.message || `answered ${response.status}`).slice(0, 160)}`);
     return result.data;
   };
+  const rates = async () => {
+    if (fxCache && now() - fxCache.fetchedAt < FX_CACHE_MS) return fxCache;
+    if (fxPending) return fxPending;
+    fxPending = (async () => {
+      try {
+        const response = await fetcher(FX_API, { signal: AbortSignal.timeout(10000) });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result?.result !== "success" || result.base_code !== CURRENCY || !result.rates || typeof result.rates !== "object") throw new Error("Exchange rate service did not return NGN rates.");
+        fxCache = { fetchedAt: now(), updatedAt: String(result.time_last_update_utc || ""), rates: result.rates };
+      } catch (error) {
+        if (!fxCache) log(`Local price conversion unavailable: ${error instanceof Error ? error.message : "exchange rate service error"}`);
+      } finally { fxPending = null; }
+      return fxCache;
+    })();
+    return fxPending;
+  };
   /** An error the admin sees as it is. */
   const fail = (status, message) => Object.assign(new Error(message), { status, extra: {} });
-  const offers = () => Object.keys(PLAN_PRICES).filter((k) => settings.plans[k] && (!k.startsWith("team:") || (settings.plans["team:monthly"] && settings.plans["team:annual"])));
+  const configFor = (key) => PLAN_SPECS[key] ? { ...PLAN_SPECS[key], amount: Number(settings.amounts?.[key] || 0) } : null;
+  const offers = () => Object.keys(PLAN_SPECS).filter((k) => settings.plans[k] && Number(settings.amounts?.[k] || 0) > 0 && (!k.startsWith("team:") || (settings.plans["team:monthly"] && settings.plans["team:annual"] && settings.amounts?.["team:monthly"] && settings.amounts?.["team:annual"])));
   /** A payment on the account's own list (each reference once), for the admin's history and refunds. */
   const recordPayment = (account, verified, offer) => {
     const list = account.payments || (account.payments = []);
@@ -114,6 +138,11 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     if (list.length > 60) account.payments = list.slice(-60);
   };
   const paystackOn = () => settings.enabled && !!ledger?.persistent;
+  const publicStatus = () => ({
+    enabled: paystackOn(), mode: "test",
+    plans: offers().map((k) => k.replace(":", "-")), currency: CURRENCY,
+    prices: Object.fromEntries(Object.entries(settings.amounts || {}).filter(([, amount]) => Number(amount) > 0).map(([key, amount]) => [key.replace(":", "-"), { amount: Number(amount), currency: CURRENCY }])),
+  });
   const updateAccount = async (id, plan, billing) => {
     if (!id || !ledger.data.accounts[id]) return false;
     const account = await ledger.account(id);
@@ -128,7 +157,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     const pending = store.pending[reference];
     if (!pending || verified?.reference !== reference || verified?.status !== "success") return false;
     const key = offerKey(pending.plan, pending.interval);
-    const config = PLAN_PRICES[key];
+    const config = configFor(key);
     const planCode = settings.plans[key];
     const verifiedPlan = verified.plan_object?.plan_code || eventData?.plan?.plan_code || "";
     const planInterval = pending.interval === "annual" ? "annually" : "monthly";
@@ -182,7 +211,8 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
           const account = ledger.data.accounts[knownId];
           const interval = account?.billing?.interval || "monthly";
           const key = offerKey(account?.billing?.plan, interval);
-          const expected = PLAN_PRICES[key];
+          const expected = configFor(key);
+          if (!expected || !settings.plans[key]) throw new Error("Recurring test transaction has no matching configured NGN plan.");
           const verified = await api("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
           const expectedPlan = settings.plans[key];
           if (verified?.reference !== reference || verified?.status !== "success" || verified.amount !== expected.amount || verified.currency !== CURRENCY || verified.plan_object?.plan_code !== expectedPlan) throw new Error("Recurring test transaction did not match its configured plan.");
@@ -195,7 +225,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
         const id = ledger.findBillingEmail(email);
         const code = String(d.plan?.plan_code || "");
         const key = Object.keys(settings.plans).find((k) => settings.plans[k] && settings.plans[k] === code);
-        const interval = key ? PLAN_PRICES[key].interval : undefined;
+        const interval = key ? PLAN_SPECS[key].interval : undefined;
         const pending = Object.entries(store.pending).find(([, p]) => p.accountId === id && key === offerKey(p.plan, p.interval));
         if (pending) {
           const [reference] = pending;
@@ -204,7 +234,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
         } else if (id && interval) {
           const existing = ledger.data.accounts[id].billing || {};
           if (existing.provider === "paystack-test" && existing.status === "active" && existing.email === email && existing.interval === interval && offerKey(existing.plan, existing.interval) === key && (!existing.subscriptionCode || existing.subscriptionCode === d.subscription_code)) {
-            await updateAccount(id, PLAN_PRICES[key].plan, { provider: "paystack-test", email, interval, status: "active", subscriptionCode: d.subscription_code || existing.subscriptionCode || "", expiresAt: d.next_payment_date || existing.expiresAt || addCycle(now(), interval), willCancel: false });
+            await updateAccount(id, PLAN_SPECS[key].plan, { provider: "paystack-test", email, interval, status: "active", subscriptionCode: d.subscription_code || existing.subscriptionCode || "", expiresAt: d.next_payment_date || existing.expiresAt || addCycle(now(), interval), willCancel: false });
           }
         }
       } else if (/^refund\./.test(event.event)) {
@@ -292,10 +322,23 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
 
   return {
     on: paystackOn,
+    publicStatus,
+    getRates: rates,
     admin,
     async handle(req, res, path, ip) {
       if (path === "/api/paystack/webhook") return handleWebhook(req, res);
-      if (path === "/api/billing/status" && req.method === "GET") return reply(res, 200, { enabled: paystackOn(), mode: "test", plans: paystackOn() ? offers().map((k) => k.replace(":", "-")) : [], currency: CURRENCY });
+      if (path === "/api/pricing/currency" && req.method === "GET") {
+        const currency = String(new URL(req.url, "https://stylelift.org").searchParams.get("currency") || "").toUpperCase();
+        if (!/^[A-Z]{3}$/.test(currency)) return reply(res, 400, { error: "Choose a valid currency code." });
+        if (currency === CURRENCY) return reply(res, 200, { currency, approximate: false, prices: Object.fromEntries(Object.entries(settings.amounts || {}).map(([key, amount]) => [key.replace(":", "-"), Number(amount) / 100])) });
+        const exchange = await rates();
+        const rate = Number(exchange?.rates?.[currency]);
+        if (!Number.isFinite(rate) || rate <= 0) return reply(res, 503, { error: "A conversion rate is not available right now." });
+        const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+        const prices = Object.fromEntries(Object.entries(settings.amounts || {}).map(([key, amount]) => [key.replace(":", "-"), Number(((Number(amount) / 100) * rate).toFixed(digits))]));
+        return reply(res, 200, { currency, approximate: true, updatedAt: exchange.updatedAt, prices });
+      }
+      if (path === "/api/billing/status" && req.method === "GET") return reply(res, 200, publicStatus());
       if (!/^\/api\/billing\/(checkout|manage|subscription)$/.test(path)) return false;
       if (path.endsWith("/subscription")) {
         if (req.method !== "GET") return reply(res, 405, { error: "Not allowed." });
@@ -303,7 +346,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
         const id = accounts.find(req);
         if (!id) return reply(res, 401, { error: "This StyleLift account isn't known here.", code: "account" });
         const account = await ledger.account(id), billing = account.billing || {};
-        return reply(res, 200, { enabled: true, active: account.plan !== "free", plan: account.plan, status: billing.status || "free", interval: billing.interval || "", willCancel: !!billing.willCancel, manageAvailable: billing.provider === "paystack-test" && !!billing.subscriptionCode });
+        return reply(res, 200, { enabled: true, active: account.plan !== "free", plan: account.plan, status: billing.status || "free", interval: billing.interval || "", willCancel: !!billing.willCancel, manageAvailable: billing.provider === "paystack-test" && !!billing.subscriptionCode, provider: billing.provider || "paystack-test", currency: billing.currency || CURRENCY });
       }
       if (req.method !== "POST") return reply(res, 405, { error: "Not allowed." });
       if (!paystackOn()) return reply(res, 503, { error: "Paystack test checkout isn't configured yet.", code: "off" });
@@ -325,8 +368,9 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       const email = String(account.email || "").trim().toLowerCase();
       if (!email) return reply(res, 401, { error: "Sign in to StyleLift first, so your plan follows you to every device.", code: "signin" });
       const interval = String(body.interval || "");
+      const currency = String(body.currency || CURRENCY).toUpperCase();
       const key = offerKey(String(body.plan || "pro"), interval);
-      if (!EMAIL.test(email) || email.length > 254 || !offers().includes(key)) return reply(res, 400, { error: "Choose a plan and how often to pay." });
+      if (currency !== CURRENCY || !EMAIL.test(email) || email.length > 254 || !offers().includes(key)) return reply(res, 400, { error: "Paystack checkout is available for NGN plans. Choose a plan and interval." });
       if (account.plan !== "free" && account.billing?.status === "active") return reply(res, 409, { error: "This account already has a paid plan." });
       if (account.billing?.status === "pending" && data().pending[account.billing.reference] && now() - Date.parse(data().pending[account.billing.reference].createdAt) < 3600000) return reply(res, 409, { error: "A Paystack test checkout is already waiting for this account." });
       const tries = (checkoutAttempts.get(id) || []).filter((at) => now() - at < 3600000);
@@ -336,7 +380,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       const existing = ledger.findBillingEmail(email);
       if (existing && existing !== id) return reply(res, 409, { error: "That billing email is already linked to another StyleLift account." });
       const reference = `sl_${randomBytes(18).toString("hex")}`;
-      const plan = PLAN_PRICES[key];
+      const plan = configFor(key);
       data().pending[reference] = { accountId: id, email, plan: plan.plan, interval, createdAt: new Date(now()).toISOString() };
       account.billing = { ...(account.billing || {}), provider: "paystack-test", email, plan: plan.plan, interval, status: "pending", reference };
       await ledger.save();

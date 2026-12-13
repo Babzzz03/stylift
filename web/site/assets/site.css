@@ -1177,6 +1177,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 }
 @media (max-width: 760px) {
   .hide-sm { display: none !important; }
+  .hide-mobile-store { display: none !important; }
   .nav { inset: 10px 0 auto; padding-inline: 10px; }
   .nav-in { height: 56px; padding: 0 6px 0 6px; gap: 8px; }
   .nav .brand { padding-right: 6px; font-size: 16px; }

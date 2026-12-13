@@ -9,7 +9,9 @@
 <link rel="icon" href="/assets/mark.png" type="image/png">
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/theme.js"></script>
+<script src="/assets/currency.js" defer></script>
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/billing.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="StyleLift">
 <meta property="og:title" content="{{title}}">
@@ -28,6 +30,7 @@
     <nav class="nav-links" aria-label="Main">
       <a href="/" data-nav="home">Home</a>
       <a href="/pricing" data-nav="pricing">Pricing</a>
+      <a href="/account" data-nav="account">Account</a>
       <a href="/blog" data-nav="blog">Blog</a>
       <a href="/changelog" data-nav="changelog">Changelog</a>
       <div class="nav-more">
@@ -44,12 +47,12 @@
     <div class="nav-cta">
       <button class="theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark mode" title="Dark mode">{{icon:moon}}{{icon:sun}}</button>
       <a class="btn dark sm hide-sm" href="/contact" data-nav="contact">Contact</a>
-      <a class="btn light sm" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
+      <a class="btn light sm hide-mobile-store" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a>
       <button class="nav-burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><i></i><i></i></button>
     </div>
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
-    <a href="/">Home {{icon:chevron-right}}</a><a href="/pricing">Pricing {{icon:chevron-right}}</a><a href="/blog">Blog {{icon:chevron-right}}</a><a href="/changelog">Changelog {{icon:chevron-right}}</a>
+    <a href="/">Home {{icon:chevron-right}}</a><a href="/pricing">Pricing {{icon:chevron-right}}</a><a href="/account">Account {{icon:chevron-right}}</a><a href="/blog">Blog {{icon:chevron-right}}</a><a href="/changelog">Changelog {{icon:chevron-right}}</a>
     <a href="/get-started">Get started {{icon:chevron-right}}</a><a href="/responsible-use">Responsible use {{icon:chevron-right}}</a><a href="/contact">Contact {{icon:chevron-right}}</a>
     <a class="btn primary" href="/#try">Try it free {{icon:chevron-right}}</a>
   </div>

@@ -1,5 +1,5 @@
 // StyleLift admin dashboard: totals, the accounts (search, plan filter, pages), and one account in detail: its emails,
-// plan and credits, its Paystack subscription (sync, cancel) and payments (refund), and what the admin did to it.
+// plan and credits, its Paystack or Stripe subscription (sync, cancel) and payments (refund), and what the admin did to it.
 // Everything a customer typed (emails) is put on the page as text, never as markup.
 (() => {
   const keyName = "stylelift-admin-key";
@@ -23,7 +23,16 @@
   };
   const dash = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
   const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—");
-  const money = (cents, cur = "USD") => `${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
+  const currencyDigits = (cur = "NGN") => {
+    try { return new Intl.NumberFormat("en", { style: "currency", currency: cur }).resolvedOptions().maximumFractionDigits; }
+    catch { return 2; }
+  };
+  const money = (cents, cur = "NGN") => {
+    const currency = /^[A-Z]{3}$/.test(cur) ? cur : "NGN";
+    const digits = currencyDigits(currency);
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(cents || 0) / (10 ** digits)); }
+    catch { return `${(Number(cents || 0) / (10 ** digits)).toLocaleString()} ${currency}`; }
+  };
 
   async function api(path, options = {}) {
     const r = await fetch(path, {
@@ -60,14 +69,14 @@
     for (const user of result.users) {
       const who = user.signInEmail || user.billingEmail;
       const billing = h("td", {}, badge(user.billing.status));
-      const bits = [user.billing.provider === "paystack-test" ? "Paystack test" : "", user.billing.plan && user.billing.plan !== user.plan ? user.billing.plan : "", user.billing.interval, user.billing.expiresAt ? `until ${date(user.billing.expiresAt)}` : "", user.billing.willCancel ? "ends then" : ""].filter(Boolean);
+      const bits = [user.billing.provider === "paystack-test" ? "Paystack test" : user.billing.provider === "stripe-test" ? "Stripe test" : "", user.billing.plan && user.billing.plan !== user.plan ? user.billing.plan : "", user.billing.interval, user.billing.expiresAt ? `until ${date(user.billing.expiresAt)}` : "", user.billing.willCancel ? "ends then" : ""].filter(Boolean);
       if (bits.length) billing.append(h("small", { className: "bits" }, bits.join(" · ")));
       const select = h("select", { "aria-label": "Plan" }, ...["free", "pro", "team"].map((p) => h("option", { value: p }, p)));
       select.value = user.plan;
       const save = h("button", { type: "button", className: "save", disabled: true }, "Save");
       select.addEventListener("change", () => { save.disabled = select.value === user.plan; });
       save.addEventListener("click", async () => {
-        if (user.billing.status === "active" && user.billing.provider && !confirm("This changes StyleLift access only. The Paystack subscription keeps billing until you cancel it (Details → Cancel subscription). Continue?")) { select.value = user.plan; save.disabled = true; return; }
+        if (user.billing.status === "active" && user.billing.provider && !confirm("This changes StyleLift access only. The payment subscription keeps billing until you cancel it (Details → Cancel subscription). Continue?")) { select.value = user.plan; save.disabled = true; return; }
         save.disabled = true; save.textContent = "Saving…";
         try { await api(`/api/admin/users/${encodeURIComponent(user.id)}/plan`, { method: "POST", body: JSON.stringify({ plan: select.value }) }); status.textContent = "Plan updated."; await refresh(); }
         catch (e) { status.textContent = e.message; save.disabled = false; save.textContent = "Save"; }
@@ -107,7 +116,7 @@
   function render(d) {
     detailTitle.textContent = d.signInEmail || d.billingEmail || "Not signed in";
     const b = d.billing;
-    const paystack = b.provider === "paystack-test";
+    const provider = b.provider === "paystack-test" ? "Paystack" : b.provider === "stripe-test" ? "Stripe" : "";
     const sections = [
       h("section", {}, h("h3", {}, "Account"),
         row("Account ID", d.id), row("Sign-in email", dash(d.signInEmail)), row("Billing email", dash(d.billingEmail)),
@@ -118,12 +127,12 @@
         h("div", { className: "acts" }, h("button", { type: "button", className: "ghost", disabled: !d.credits.used, on: { click: () => act("credits", { action: "reset" }, "Give this account all of this month's credits back?") } }, "Reset this month's credits"))),
       h("section", {}, h("h3", {}, "Subscription"),
         row("Status", badge(b.status)),
-        row("Billing", paystack ? `Paystack test · ${dash(b.plan)} · ${dash(b.interval)}` : "None"),
+        row("Billing", provider ? `${provider} test · ${dash(b.plan)} · ${dash(b.interval)}${b.currency ? ` · ${b.currency}` : ""}` : "None"),
         row("Paid until", b.expiresAt ? `${date(b.expiresAt)}${b.willCancel ? " (won't renew)" : ""}` : "—"),
         row("Subscription", dash(b.subscription)),
         h("div", { className: "acts" },
-          h("button", { type: "button", className: "ghost", disabled: !b.subscription, on: { click: () => act("sync") } }, "Sync from Paystack"),
-          h("button", { type: "button", className: "danger", disabled: !b.subscription || b.status === "cancelled", on: { click: () => act("cancel", {}, "Cancel this subscription? Paystack stops charging. The customer keeps access until the end of what they paid for.") } }, "Cancel subscription"))),
+          h("button", { type: "button", className: "ghost", disabled: !b.subscription, on: { click: () => act("sync") } }, `Sync from ${provider || "provider"}`),
+          h("button", { type: "button", className: "danger", disabled: !b.subscription || b.status === "cancelled", on: { click: () => act("cancel", {}, `Cancel this subscription? ${provider || "The provider"} stops future renewals. The customer keeps access until the end of what they paid for.`) } }, "Cancel subscription"))),
       h("section", {}, h("h3", {}, "Payments"),
         d.payments.length
           ? h("table", { className: "mini" },
@@ -144,11 +153,13 @@
     detailBody.replaceChildren(...sections);
   }
   function refund(p, left) {
-    const typed = prompt(`Refund how much of this ${money(p.amount, p.currency)} payment? Up to ${money(left, p.currency)}.`, (left / 100).toFixed(2));
+    const digits = currencyDigits(p.currency), unit = 10 ** digits;
+    const typed = prompt(`Refund how much of this ${money(p.amount, p.currency)} payment? Up to ${money(left, p.currency)}.`, (left / unit).toFixed(digits));
     if (typed === null) return;
-    const cents = Math.round(Number(String(typed).replace(/[^\d.]/g, "")) * 100);
-    if (!(cents > 0 && cents <= left)) { detailStatus.textContent = `Enter an amount between 0.01 and ${(left / 100).toFixed(2)}.`; return; }
-    act("refund", { reference: p.reference, amount: cents }, `Refund ${money(cents, p.currency)} through Paystack? This sends money back to the customer.`);
+    const amount = Math.round(Number(String(typed).replace(/[^\d.]/g, "")) * unit);
+    if (!(amount > 0 && amount <= left)) { detailStatus.textContent = `Enter an amount between ${money(1, p.currency)} and ${money(left, p.currency)}.`; return; }
+    const providerName = p.provider === "stripe-test" ? "Stripe" : "Paystack";
+    act("refund", { reference: p.reference, amount }, `Refund ${money(amount, p.currency)} through ${providerName}? This sends money back to the customer.`);
   }
   async function openDetail(id) {
     current = id;

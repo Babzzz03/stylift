@@ -638,14 +638,14 @@ Page content and instructions are never stored or logged.
   `STYLELIFT_AI_FREE_DAILY_USD` (1), `STYLELIFT_DATA_DIR`, and `STYLELIFT_BEHIND_PROXY=1` behind a proxy.
 - The extension finds the server from `VITE_STYLELIFT_API` at build time (an https address). Without it the AI tab
   is hidden; for testing, Settings accepts a local server (`http://localhost:8787`).
-- Account records, AI credits and daily spend, plus Paystack test billing state, use MongoDB when `MONGODB_URI` is
+- Account records, AI credits and daily spend, plus Paystack and Stripe test billing state, use MongoDB when `MONGODB_URI` is
   configured. On Render, account features stay off until MongoDB is connected; the service won't store account or
   billing records on Render's temporary filesystem. Local development falls back to the git-ignored
   `web/.data/ai-accounts.json` file. See [docs/mongodb-setup.md](docs/mongodb-setup.md) for Atlas and Render setup.
 - `POST /api/account` makes an account; `GET /api/account` gives its plan and credits. Accounts work without an AI key.
 - The private admin dashboard is at `/admin`. Set a random `STYLELIFT_ADMIN_KEY` (at least 24 characters) in local
   `.env.local` and the Render service environment. It lists accounts and billing status, and can change an account's
-  StyleLift access plan. Plan changes don't cancel or refund a Paystack subscription.
+  StyleLift access plan. Plan changes don't cancel or refund a subscription with either provider.
 - Plans: Free 15 AI credits a month, Pro 300, Team 1,500 (shared). Until payments are connected, set a plan with
   `STYLELIFT_ADMIN_KEY` (24+ characters): `POST /api/admin/plan {"account": "<id>", "plan": "pro"}` with
   `Authorization: Bearer <admin key>`. A payment provider's webhook will call the same thing. Studio shows a free
@@ -665,7 +665,7 @@ The site and API run together as the `stylelift` Node web service (`render.yaml`
 at the configured `VITE_STYLELIFT_API` address. Set `MONGODB_URI` in the Render service's Environment settings using
 the private Atlas connection string. `render.yaml` declares it as a secret value and does not store it in Git. Follow
 [docs/mongodb-setup.md](docs/mongodb-setup.md) to create the Atlas database and allow the Render service to connect.
-Paystack checkout remains test-only and disabled until MongoDB and the Paystack test key and plan codes are configured.
+The website includes email-code sign-in and account checkout. Paystack test mode handles NGN; Stripe test mode handles other selected currencies. The base subscription prices are Pro ₦15,000 monthly or ₦150,000 yearly and Team ₦45,000 monthly or ₦450,000 yearly. Non-NGN prices are estimates based on a daily reference rate and converted for Stripe Checkout. Configure MongoDB, Paystack test credentials and matching NGN test plan codes, and Stripe test credentials plus its webhook before enabling the corresponding checkout. Stripe's customer portal must also be enabled. Live payments are not implemented or enabled. See [docs/paystack-test-mode.md](docs/paystack-test-mode.md).
 
 ### DeepSeek enrichment (optional)
 Add a key in **Settings (⚙)**. Then:
