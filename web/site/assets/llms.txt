@@ -1,0 +1,50 @@
+# StyleLift — AI-readable site summary
+
+## What StyleLift is
+StyleLift captures any website — one page or the whole site — as an editable HTML / React / Next.js / Elementor / Figma project, animations included. It watches the page run (scroll, entrances, hovers, pinned sections, loops) and replays the motion in plain CSS, so the export moves like the original.
+
+## Core capabilities
+- Capture a public page by URL, no install needed (web version)
+- Chrome extension: capture pages behind your login, projects stay on your computer
+- Studio: edit text, styles, images, animation timing on desktop/tablet/phone artboards
+- Export: HTML, React (Vite), Next.js, Elementor template, Figma layers, DESIGN.md
+- AI assistants via MCP server: Claude Code, Claude Desktop, Gemini CLI
+- Whole site export: every page linked together
+- Review links: clients comment on the page, comments land in Studio
+
+## Key pages
+- / — Home: try StyleLift by pasting a page URL
+- /pricing — Free / Pro / Team plans and feature comparison
+- /get-started — Installation guide (Chrome extension + web version)
+- /blog — Engineering and quality notes
+- /blog/how-we-measure — 97% pixel match methodology
+- /blog/stylelift-mcp — MCP server setup for AI assistants
+- /blog/why-animations-break — How motion capture works
+- /changelog — Release history
+- /contact — Support, bug reports, partnerships
+- /capture-framer — Framer to HTML/React converter
+- /capture-webflow — Webflow to HTML/React converter
+- /figma-to-react — Figma to React/Next.js converter
+- /case-studies — Real team stories
+- /stylelift-vs-wix — Comparison with Wix
+- /stylelift-vs-webflow — Comparison with Webflow
+- /privacy — Privacy policy
+- /terms — Terms of use
+- /responsible-use — Responsible use policy
+
+## Structured data
+- Organization: StyleLift, https://stylelift.org, GitHub: https://github.com/Babzzz03/stylift
+- SoftwareApplication: WebApplication, free tier, Chrome/Edge/Safari/Firefox
+- WebSite: site search at https://stylelift.org/search?q={search_term}
+- BlogPosting: on /blog/* articles with datePublished, dateModified, author
+- BreadcrumbList: Home → current page on every page
+
+## Contact
+Email: stylelift01@gmail.com
+Support: mailto:stylelift01@gmail.com?subject=[StyleLift]%20Support
+
+## AI crawler notes
+- All content is server-rendered HTML, no JavaScript required to read
+- No paywall on marketing pages
+- Sitemap at /sitemap.xml
+- Robots.txt at /robots.txt allows all crawlers

@@ -218,12 +218,12 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && path === "/billing/complete") {
       return send(res, 303, "", "text/plain; charset=utf-8", { location: "/account?payment=return", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     }
-    // SEO files at the root: robots.txt and sitemap.xml live in site/assets/
-    if (req.method === "GET" && (path === "/robots.txt" || path === "/sitemap.xml")) {
+    // SEO / AI files at the root: robots.txt, sitemap.xml, llms.txt live in site/assets/
+    if (req.method === "GET" && (path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt")) {
       const f = join(SITE, "assets", path.slice(1));
       if (existsSync(f)) {
         const data = readFileSync(f);
-        const type = path === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8";
+        const type = path === "/robots.txt" ? "text/plain; charset=utf-8" : path === "/sitemap.xml" ? "application/xml; charset=utf-8" : "text/markdown; charset=utf-8";
         return send(res, 200, data, type, { "cache-control": "public, max-age=86400", "x-robots-tag": "noindex" });
       }
       return send(res, 404, "Not found.", "text/plain; charset=utf-8");
