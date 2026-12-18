@@ -52,7 +52,7 @@ function renderPage(route) {
   const m = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(src);
   const meta = m ? JSON.parse(m[1]) : {};
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), image: attr(meta.image || "/assets/demo-poster.jpg"), published_time: attr(meta.published_time || ""), modified_time: attr(meta.modified_time || ""), author: attr(meta.author || "StyleLift"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
   const body = (m ? src.slice(m[0].length) : src)
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })

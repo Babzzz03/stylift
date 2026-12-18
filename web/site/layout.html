@@ -18,8 +18,93 @@
 <meta property="og:site_name" content="StyleLift">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
-<meta property="og:image" content="/assets/demo-poster.jpg">
+<meta property="og:image" content="{{image}}">
+<meta property="og:url" content="https://stylelift.org{{page}}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{image}}">
+<meta property="article:published_time" content="{{published_time}}">
+<meta property="article:modified_time" content="{{modified_time}}">
+<meta property="article:author" content="{{author}}">
+<meta property="article:section" content="{{page}}">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "StyleLift",
+  "url": "https://stylelift.org",
+  "logo": "https://stylelift.org/assets/mark.png",
+  "sameAs": [
+    "https://github.com/Babzzz03/stylift"
+  ],
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "email": "{{email}}",
+    "contactType": "customer service"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://stylelift.org/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "{{page}}",
+      "item": "https://stylelift.org{{page}}"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "StyleLift",
+  "url": "https://stylelift.org",
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": "https://stylelift.org/search?q={search_term}",
+    "query-input": "required name=search_term"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "{{title}}",
+  "description": "{{description}}",
+  "image": "{{image}}",
+  "datePublished": "{{published_time}}",
+  "dateModified": "{{modified_time}}",
+  "author": {
+    "@type": "Organization",
+    "name": "{{author}}"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "StyleLift",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://stylelift.org/assets/mark.png"
+    }
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://stylelift.org{{page}}"
+  }
+}
+</script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -37,19 +122,6 @@
   },
   "operatingSystem": "Web",
   "browserRequirements": "Chrome, Edge, Safari, Firefox"
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "StyleLift",
-  "url": "https://stylelift.org",
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": "https://stylelift.org/search?q={search_term}",
-    "query-input": "required name=search_term"
-  }
 }
 </script>
 <script src="/assets/site.js" defer></script>
