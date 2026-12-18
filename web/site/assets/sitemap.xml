@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://stylelift.org/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://stylelift.org/pricing</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stylelift.org/account</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://stylelift.org/blog</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://stylelift.org/changelog</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://stylelift.org/get-started</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://stylelift.org/responsible-use</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://stylelift.org/contact</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://stylelift.org/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://stylelift.org/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://stylelift.org/404</loc><changefreq>yearly</changefreq><priority>0.1</priority></url>
+  <url><loc>https://stylelift.org/blog/how-we-measure</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://stylelift.org/blog/stylelift-mcp</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://stylelift.org/blog/why-animations-break</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+</urlset>

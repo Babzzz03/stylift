@@ -218,12 +218,22 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && path === "/billing/complete") {
       return send(res, 303, "", "text/plain; charset=utf-8", { location: "/account?payment=return", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     }
+    // SEO files at the root: robots.txt and sitemap.xml live in site/assets/
+    if (req.method === "GET" && (path === "/robots.txt" || path === "/sitemap.xml")) {
+      const f = join(SITE, "assets", path.slice(1));
+      if (existsSync(f)) {
+        const data = readFileSync(f);
+        const type = path === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8";
+        return send(res, 200, data, type, { "cache-control": "public, max-age=86400", "x-robots-tag": "noindex" });
+      }
+      return send(res, 404, "Not found.", "text/plain; charset=utf-8");
+    }
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
     const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
     if (req.method === "GET" && am) {
       const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
-      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8" };
+      const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8" };
       if (!existsSync(f) || !TYPES[extname(f)]) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
       // fingerprinted (?v=…, how the pages link them): kept for a year; asked for without one: checked again soon
       const pinned = /[?&]v=[0-9a-f]{6,}/.test(req.url || "");

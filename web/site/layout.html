@@ -6,6 +6,8 @@
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <meta name="theme-color" content="#f5f6f8">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+<link rel="canonical" href="https://stylelift.org{{page}}">
 <link rel="icon" href="/assets/mark.png" type="image/png">
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/theme.js"></script>
@@ -18,6 +20,38 @@
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="/assets/demo-poster.jpg">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "StyleLift",
+  "applicationCategory": "WebApplication",
+  "applicationSuite": "Productivity",
+  "url": "https://stylelift.org",
+  "image": "https://stylelift.org/assets/mark.png",
+  "description": "Capture any website — one page or the whole site — as an editable HTML / React / Elementor project, animations included.",
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "USD",
+    "price": "0"
+  },
+  "operatingSystem": "Web",
+  "browserRequirements": "Chrome, Edge, Safari, Firefox"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "StyleLift",
+  "url": "https://stylelift.org",
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": "https://stylelift.org/search?q={search_term}",
+    "query-input": "required name=search_term"
+  }
+}
+</script>
 <script src="/assets/site.js" defer></script>
 {{analytics}}
 </head>
