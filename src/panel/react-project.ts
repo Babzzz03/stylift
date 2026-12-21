@@ -12,6 +12,7 @@
 
 import { MODEL_VIEWER_SRC, extractModels, hasModels } from "../shared/model-viewer";
 import { prettifyCode } from "../shared/format-code";
+import { LINK_MARK, keepSetLink } from "../shared/links";
 import { convertNode, newJsxContext, JSX_RUNTIME, type JsxContext } from "./jsx";
 import { absUrl, collectCss, makeCollector, missingAssets, noteMissing, rewriteElementAssets, type FileMap, type ProjectResolvers } from "./project";
 
@@ -360,7 +361,13 @@ async function analyze(
     const st = el.getAttribute("style");
     if (st && st.includes("/public/assets/")) el.setAttribute("style", st.split("/public/assets/").join("/assets/"));
   }
-  for (const a of Array.from(doc.querySelectorAll("a[href]"))) a.setAttribute("href", linkMapper(a.getAttribute("href") || "", base));
+  // a link set in Studio keeps what it says (shared/links.ts), unless it leads to one of the exported pages
+  for (const a of Array.from(doc.querySelectorAll("a[href]"))) {
+    const href = a.getAttribute("href") || "";
+    const mapped = linkMapper(href, base);
+    a.setAttribute("href", a.hasAttribute(LINK_MARK) ? keepSetLink(href, mapped) : mapped);
+  }
+  doc.querySelectorAll(`[${LINK_MARK}]`).forEach((el) => el.removeAttribute(LINK_MARK));
   // hydration / build metadata that only the original runtime reads
   const breakpointsHolder = doc.querySelector("[data-framer-hydrate-v2]");
   const savedBreakpoints = breakpointsHolder?.getAttribute("data-framer-hydrate-v2") || null;

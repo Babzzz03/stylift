@@ -6,6 +6,8 @@ import { harderToRead, lookAt, type PageLook } from "./brand-measure";
 
 export interface BrandHost {
   el: HTMLElement; // where the tab draws
+  /** the Brand tab is the one showing (a slow load must not draw over another tab) */
+  active(): boolean;
   project(): string;
   pages(): number;
   /** a page's own address */
@@ -586,6 +588,7 @@ export function createBrandPanel(host: BrandHost) {
     /** Show the tab. */
     async show(): Promise<void> {
       if (project !== host.project()) await load();
+      if (!host.active()) return;
       render();
       void refresh();
     },

@@ -358,7 +358,8 @@ body.panning, body.panning * { cursor: grabbing !important; user-select: none !i
 .mini.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* Design | Inspect */
-.panel-tabs { display: flex; gap: 0; padding: 8px 6px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+/* flex: none: the panel is a column, and a tall tab (Brand, a big layer) would otherwise squash the tabs out of sight */
+.panel-tabs { flex: none; display: flex; gap: 0; padding: 8px 6px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
 .panel-tabs button { flex: none; white-space: nowrap; background: transparent; border: 0; padding: 7px 7px 9px; color: var(--muted); font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .panel-tabs button:hover { color: var(--ink); }
 .panel-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
@@ -542,3 +543,49 @@ pre.code { margin: 0; max-height: 300px; overflow: auto; background: #141417; bo
 .rv-upgrade .rv-plans { justify-content: center; text-decoration: none; }
 .rv-upgrade .rv-check { justify-content: center; }
 .rv-upgrade .ai-small { margin-top: 2px; user-select: all; }
+
+/* ── Links tool (links-panel.ts): every link on the page, where it goes, fixed in one go ── */
+.menu button[data-links] { margin-bottom: 4px; border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; padding-bottom: 10px; }
+.menu button[data-links].warn svg, .menu button[data-links].warn small { color: var(--warn); }
+.links-dialog { width: min(640px, calc(100vw - 48px)); max-height: min(760px, calc(100vh - 64px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.links-dialog[open] { display: flex; flex-direction: column; }
+.links-dialog:focus { outline: none; }
+.links-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.links-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.links-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.links-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.links-close { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.links-close:hover { background: var(--panel-3); color: var(--ink); }
+.links-fix { margin: 14px 20px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.07); display: grid; gap: 10px; }
+.links-fix.ok { display: flex; align-items: center; gap: 8px; border-color: rgba(74, 222, 128, 0.3); background: rgba(74, 222, 128, 0.06); color: var(--ink); }
+.links-fix.ok svg { color: var(--good); }
+.lf-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; }
+.lf-title svg { color: var(--warn); }
+.lf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-weight: 500; white-space: nowrap; }
+.lf-btn:hover { background: var(--panel-3); }
+.lf-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.lf-btn.primary:hover { filter: brightness(1.08); }
+.lf-btn small { font-family: var(--mono); font-size: 10.5px; opacity: 0.75; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.lf-domain { display: flex; gap: 8px; }
+.lf-domain input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+.lf-every { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); cursor: pointer; width: fit-content; }
+.links-body { overflow-y: auto; padding: 6px 20px 20px; min-height: 0; }
+.lk-group { margin-top: 16px; }
+.lk-ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lk-ghead h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; }
+.lk-count { min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 9px; background: var(--panel-3); color: var(--muted); font-size: 10.5px; font-weight: 600; }
+.lk-gbtn { border: 0; background: transparent; color: var(--accent); cursor: pointer; font-weight: 500; padding: 2px 4px; border-radius: 5px; }
+.lk-gbtn:hover { background: var(--accent-soft); }
+.lk-ghint { margin: 3px 0 8px; color: var(--dim); font-size: 11.5px; }
+.lk-row { display: grid; grid-template-columns: 28px 1fr 28px; gap: 10px; align-items: start; padding: 8px 6px; border-radius: 8px; }
+.lk-row:hover { background: var(--panel-2); }
+.lk-ic { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: var(--panel-3); color: var(--muted); }
+.lk-main { min-width: 0; display: grid; gap: 4px; }
+.lk-label { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-url { width: 100%; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 11.5px var(--mono); }
+.lk-url:hover { border-color: var(--panel-3); }
+.lk-to { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-show { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.lk-show:hover { background: var(--panel-3); color: var(--ink); }
+.lk-empty { color: var(--muted); text-align: center; padding: 30px 0; }

@@ -2,6 +2,7 @@
 // + binary assets), instead of one giant dumped file. Used by the HTML-project
 // and React-project zip exports. Resolvers are injected for testability.
 
+import { LINK_MARK } from "../shared/links";
 import { addModelViewerTag, extractModels, hasModels } from "../shared/model-viewer";
 import { formatCss } from "../shared/format-css";
 import { collectCssUrls, rewriteCssUrlsWith, safeCss } from "./css-url";
@@ -326,8 +327,9 @@ export async function buildSiteProject(pages: SitePage[], r: ProjectResolvers, h
       }
       const hit = pages.find((p) => samePage(p.url, target.href));
       if (hit) a.setAttribute("href", prefix + hit.path + (target.hash || ""));
-      else a.setAttribute("href", target.href);
+      else if (!a.hasAttribute(LINK_MARK)) a.setAttribute("href", target.href); // a link set in Studio keeps what it says
     }
+    doc.querySelectorAll(`[${LINK_MARK}]`).forEach((el) => el.removeAttribute(LINK_MARK));
     const link = doc.createElement("link");
     link.setAttribute("rel", "stylesheet");
     link.setAttribute("href", `${prefix}styles/${cssName}`);
@@ -371,6 +373,8 @@ export async function buildHtmlProject(
   (doc.head || doc.documentElement).appendChild(link);
   // drop the offline <base> if present (we use relative paths now)
   doc.querySelectorAll("base").forEach((b) => b.remove());
+  // links set in Studio already say what they should: their mark comes off (shared/links.ts)
+  doc.querySelectorAll(`[${LINK_MARK}]`).forEach((el) => el.removeAttribute(LINK_MARK));
 
   files["styles.css"] = css;
   files["index.html"] = "<!doctype html>\n" + doc.documentElement.outerHTML;

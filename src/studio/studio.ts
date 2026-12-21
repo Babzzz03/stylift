@@ -48,6 +48,8 @@ import { describePart, markedText, safeCss, safeWords, setWords, type AiPlan, ty
 import { textKind } from "./ai";
 import { createAiPanel, type AiDone } from "./ai-panel";
 import { createReviewPanel } from "./review-panel";
+import { createLinksPanel } from "./links-panel";
+import { LINK_MARK, readLinks, retarget, retargetAll, stripLinkMarks, type Retarget } from "../shared/links";
 import { harderToRead, lookAtDocument } from "./brand-measure";
 import { contrast as ratioOf, hex as rgbHex, parseColor as readColor, readableOn, type BrandKit } from "./brand";
 import { closeMenu, menuOpen, openMenu, type MenuEntry } from "./menu";
@@ -327,6 +329,7 @@ function exportHtml(doc: Document, edits: StyleEdits, page = S.page): string {
 }
 const brandPanel = createBrandPanel({
   el: propsEl,
+  active: () => panelTab === "brand",
   project: () => S.project?.id || "",
   pages: () => S.project?.pageList?.length || 1,
   url: (i) => S.project?.pageList?.[i]?.url || S.project?.url || "",
@@ -413,6 +416,96 @@ const reviewPanel = createReviewPanel({
     if (tab) tab.dataset.count = n ? String(n) : "";
   },
 });
+// ── links: where every link goes (links-panel.ts); what's set here is what every export writes ─────────────
+const pageAddress = (i = S.page) => S.project?.pageList?.[i]?.url || S.project?.url || "";
+/** Set one link's address (by layer id) on the page and every artboard, marked as set in Studio. One undo step. */
+function setLink(id: string, href: string): void {
+  checkpoint();
+  mirror((d) => {
+    const el = byId(d, id);
+    if (!el) return;
+    if (href) {
+      el.setAttribute("href", href);
+      el.setAttribute(LINK_MARK, "");
+    } else {
+      el.removeAttribute("href");
+      el.removeAttribute(LINK_MARK);
+    }
+  });
+  commit(true);
+  renderProps();
+}
+/** Change the links that go back to the original site (or the paths you set) on this page, and on every page of a
+ *  whole-site project when asked. This page is one undo step; another page's own undo puts its links back. */
+async function retargetLinks(to: Retarget, everyPage: boolean): Promise<{ links: number; pages: number }> {
+  if (!S.project || !S.doc) return { links: 0, pages: 0 };
+  const original = S.project.url;
+  const pages = (S.project.pageList || []).map((p) => p.url);
+  const changes = readLinks(S.doc, pageAddress(), original, pages)
+    .map((l) => ({ id: l.id, next: retarget(l, to) }))
+    .filter((c): c is { id: string; next: string } => !!c.id && c.next != null);
+  let links = changes.length, touched = changes.length ? 1 : 0;
+  if (changes.length) {
+    checkpoint();
+    mirror((d) => {
+      for (const c of changes) {
+        const el = byId(d, c.id);
+        if (!el) continue;
+        el.setAttribute("href", c.next);
+        el.setAttribute(LINK_MARK, "");
+      }
+    });
+    commit(true);
+  }
+  if (everyPage && isSite()) {
+    for (let i = 0; i < pages.length; i++) {
+      if (i === S.page) continue;
+      const d = await getPage(S.project.id, i);
+      if (!d) continue;
+      const doc = new DOMParser().parseFromString(d.html, "text/html");
+      const n = retargetAll(doc, pages[i], original, pages, to);
+      if (!n) continue;
+      await savePage(S.project.id, i, { html: serialize(doc), edits: d.edits });
+      const h = S.pageHistory.get(i) || { history: [], future: [] };
+      h.history.push({ html: d.html, edits: d.edits });
+      h.future = [];
+      S.pageHistory.set(i, h);
+      links += n;
+      touched++;
+    }
+  }
+  renderProps();
+  return { links, pages: touched };
+}
+const linksPanel = createLinksPanel({
+  doc: () => S.doc,
+  pageUrl: () => pageAddress(),
+  original: () => S.project?.url || "",
+  pages: () => (S.project?.pageList || []).map((p) => p.url),
+  setHref: setLink,
+  retargetAll: retargetLinks,
+  show(id) {
+    setPanelTab("design");
+    select(id);
+  },
+  toast,
+});
+/** The Export menu's Links entry: how many links on this page still go back to the original site. */
+function renderLinksNote(): void {
+  const note = document.getElementById("links-note");
+  const item = document.querySelector<HTMLElement>("#export-menu [data-links]");
+  if (!note || !item || !S.project) return;
+  const n = linksPanel.backCount();
+  let host = "the original site";
+  try {
+    host = new URL(S.project.url).host.replace(/^www\./, "");
+  } catch {
+    /* keep the words */
+  }
+  item.classList.toggle("warn", n > 0);
+  note.textContent = n ? `${n} still go${n === 1 ? "es" : ""} back to ${host}` : "Check where every link goes";
+}
+
 /** The selected part as it's seen on the artboard being edited, ready to send. */
 function aiPlan(): AiPlan | null | "big" {
   const d = frameDoc(S.scope);
@@ -1747,8 +1840,13 @@ function renderProps(): void {
   }
   if (kind === "link" || el.localName === "a") {
     const sec = section("Link");
-    sec.appendChild(textField("URL", el.getAttribute("href") || "", "", (v) => setAttr("href", v)));
+    const id = S.sel;
+    sec.appendChild(textField("URL", el.getAttribute("href") || "", "", (v) => id && setLink(id, v.trim())));
     sec.appendChild(textField("Target", el.getAttribute("target") || "", "_self", (v) => setAttr("target", v)));
+    const all = document.createElement("div");
+    all.className = "btn-row";
+    all.append(miniBtn("All links on this page", () => linksPanel.open(), false, "link"));
+    sec.appendChild(all);
     wrap.appendChild(sec);
   }
   if (kind === "image") {
@@ -3047,10 +3145,10 @@ async function exportAs(kind: string): Promise<void> {
   toast("Building your export: downloading assets…");
   try {
     if (kind === "single") {
-      const out = await inlineForOffline(html, url, { fetchText, fetchData: makeDataFetcher() });
+      const out = await inlineForOffline(stripLinkMarks(html), url, { fetchText, fetchData: makeDataFetcher() });
       downloadBlob(out, `${host}.studio.html`, "text/html");
     } else if (kind === "elementor") {
-      const tpl = buildElementorTemplate(html, S.project.title || host);
+      const tpl = buildElementorTemplate(stripLinkMarks(html), S.project.title || host);
       downloadBlob(JSON.stringify(tpl, null, 2), `${host}.elementor.json`, "application/json");
     } else if (kind === "figma-copy") {
       // the page with its edits at the artboard size being edited, as Figma layers on the clipboard (no plugin)
@@ -4772,10 +4870,14 @@ async function boot(): Promise<void> {
     menu.hidden = !open;
     exportBtn.setAttribute("aria-expanded", String(open));
   };
-  exportBtn.addEventListener("click", () => setMenu(menu.hidden));
+  exportBtn.addEventListener("click", () => {
+    if (menu.hidden) renderLinksNote();
+    setMenu(menu.hidden);
+  });
   menu.querySelectorAll<HTMLButtonElement>("button").forEach((b) =>
     b.addEventListener("click", () => {
       setMenu(false);
+      if (b.hasAttribute("data-links")) return linksPanel.open();
       exportAs(b.dataset.export || "next");
     }),
   );
@@ -4936,7 +5038,7 @@ async function boot(): Promise<void> {
   if (changed) scheduleSave();
   else setSaveState("saved");
   // test hook
-  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, aiPanel, aiPlan, applyAi, reviewPanel, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
+  (window as unknown as { __studio: unknown }).__studio = { S, brandPanel, aiPanel, linksPanel, setLink, retargetLinks, aiPlan, applyAi, reviewPanel, exportHtml, shownHtml, setPanelTab, select, setStyle, setScope, setText, duplicate, remove, undo, redo, exportAs, openPage, moveTo, setArtboardSize, fitHeight, sizeOf, setTools, UI, setTool, insertWidget, WIDGETS, arrange, wrapLayer, ungroupLayer, flip, toggleLock, copyLayer, pasteClip, readClip, setMotion, playMotion, motionOf, placeImage, selection, selectMany, toggleSelect, alignSelection, distributeSelection, wrapSelection };
 }
 /** Show a document on the canvas (the project's page, or one page of a site). True if ids were added. */
 function openDoc(html: string, edits: StyleEdits): boolean {
