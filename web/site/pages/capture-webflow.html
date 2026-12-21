@@ -1,10 +1,10 @@
-<!-- {"title": "Export Webflow to HTML React | StyleLift", "description": "Turn a Webflow site into clean editable code — HTML, React, Next.js or Elementor — with interactions, CMS structure and responsive layouts kept. Paste your Webflow link and lift it.", "page": "capture-webflow", "image": "/assets/img/hero-glow.webp"} -->
+<!-- {"title": "Export a Webflow site to HTML, React or Next.js | StyleLift", "description": "Turn a Webflow site you own into editable code: HTML, React, Next.js, an Elementor template or Figma layers, with its interactions and responsive layouts.", "page": "capture-webflow", "crumb": "Webflow to code", "image": "/assets/img/hero-glow.webp", "modified_time": "2026-12-21"} -->
 
 <section class="page-head">
   <div class="wrap">
     <span class="chip" data-reveal>{{icon:webflow}}Webflow to code</span>
     <h1 class="h1" data-reveal style="--d:.06s">Lift your Webflow site <span class="grad">into code</span></h1>
-    <p class="lead" data-reveal style="--d:.12s">Paste your Webflow page and StyleLift captures it — layout, interactions, CMS collections and all — then exports it as HTML, React, Next.js, Elementor or Figma layers.</p>
+    <p class="lead" data-reveal style="--d:.12s">Paste the link to a Webflow site you own and StyleLift captures the published page, with its layout, interactions and every breakpoint. Edit it in Studio, then export it as HTML, React, Next.js, an Elementor template or Figma layers.</p>
   </div>
 </section>
 
@@ -14,10 +14,10 @@
       <span class="chip">{{icon:zap}}What comes across</span>
       <h2 class="h2">Your Webflow site, as real code</h2>
     </div>
-    <div class="tray" data-stagger=".08">
-      <div class="card" data-reveal><span class="slot">{{icon:layers}}</span><h3>All breakpoints</h3><p>Desktop, tablet and phone layouts merged into one responsive project.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:play}}</span><h3>Interactions &amp; animations</h3><p>Webflow interactions replayed as CSS animations and scroll effects.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:database}}</span><h3>CMS structure</h3><p>Collection lists and dynamic content mapped to editable components.</p></div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:monitor-smartphone}}</span></span><h3>All breakpoints</h3><p>Desktop, tablet and phone layouts, each captured at its own size and merged into one responsive project.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:play}}</span></span><h3>Interactions and animations</h3><p>Webflow interactions are recorded while the page runs and replayed as CSS animations and scroll effects.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:layers}}</span></span><h3>CMS pages as they're published</h3><p>A collection list comes across with the items it showed, and on Pro the CMS pages it links to come as pages of their own.</p></div>
     </div>
   </div>
 </section>
@@ -28,12 +28,29 @@
       <span class="chip">{{icon:download}}Export formats</span>
       <h2 class="h2">Export the way you build</h2>
     </div>
-    <div class="tray" data-stagger=".08">
-      <div class="card" data-reveal><span class="slot">{{icon:code-xml}}</span><h3>HTML &amp; CSS</h3><p>Works offline, no framework required.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:react}}</span><h3>React (Vite)</h3><p>One component per section, props for content.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:nextdotjs}}</span><h3>Next.js</h3><p>App Router, server components ready.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:elementor}}</span><h3>Elementor template</h3><p>Import into WordPress, edit in the visual builder.</p></div>
-      <div class="card" data-reveal><span class="slot">{{brand:figma-color}}</span><h3>Figma layers</h3><p>Auto Layout, text styles, ready to redesign.</p></div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code-xml}}</span></span><h3>HTML and CSS</h3><p>A folder that works offline and hosts anywhere, no framework needed. On every plan.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:react}}</span></span><h3>React (Vite)</h3><p>Each section of the page becomes its own component, named after what the page calls it.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:nextdotjs}}</span></span><h3>Next.js</h3><p>An App Router project. Sections stay server components unless they need the browser.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:elementor}}</span></span><h3>Elementor template</h3><p>Import it in WordPress. Each section arrives as its own container you can reorder and build on.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:figma}}</span></span><h3>Figma layers</h3><p>Real layers with Auto Layout, text styles and colour variables, ready to redesign.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:circle-help}}FAQ</span>
+      <h2 class="h2">Moving a Webflow site</h2>
+      <p class="lead">What to expect before you start. For how the two tools compare, see <a class="link" href="/stylelift-vs-webflow">StyleLift vs Webflow</a>.</p>
+    </div>
+    <div class="faq-list" data-stagger=".05">
+      <details name="faq" data-reveal open><summary>Doesn't Webflow export code already?<i></i></summary><p>On paid Workspace plans, Webflow exports a site's HTML, CSS and JavaScript, without its CMS content. StyleLift works from the published page instead, so the CMS items it shows come across too, and it adds React, Next.js, Elementor and Figma exports and Studio for edits before you export.</p></details>
+      <details name="faq" data-reveal><summary>Do Webflow interactions come across?<i></i></summary><p>Scroll effects, entrances, hovers, tickers and pinned sections are recorded from the running page and replayed with CSS, plus a small script for what CSS can't do. The export moves like the published site, without Webflow's own scripts.</p></details>
+      <details name="faq" data-reveal><summary>What happens to the Webflow CMS?<i></i></summary><p>StyleLift captures pages, not the CMS itself, so you get the content as it was published rather than collections you can keep adding to. On Pro, whole site export follows the site's links and its sitemap and brings the CMS pages they lead to.</p></details>
+      <details name="faq" data-reveal><summary>Will forms, search and logins keep working?<i></i></summary><p>They come across as they look, but they run on Webflow's servers. After the move, connect forms to your own form service and set up search or logins in the stack you're moving to.</p></details>
+      <details name="faq" data-reveal><summary>Can I move a Webflow site to WordPress?<i></i></summary><p>Yes. The Elementor export is a template you import in WordPress. Each section of the page arrives as its own container with the page's styles, so you can reorder sections and add new ones in Elementor. The text inside a section is edited in its HTML widget.</p></details>
     </div>
   </div>
 </section>

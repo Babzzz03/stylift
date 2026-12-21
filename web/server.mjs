@@ -25,6 +25,7 @@ import { createPaystack } from "./paystack.mjs";
 import { createStripe } from "./stripe.mjs";
 import { createAuth } from "./auth.mjs";
 import { createPartners } from "./partners.mjs";
+import { headFor, llmsTxt, robotsTxt, siteUrl, sitemapXml } from "./seo.mjs";
 import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -43,18 +44,27 @@ const POSTHOG_HOST = /^https:\/\/[a-z0-9.-]+$/.test(PH_HOST.replace(/\/+$/, ""))
 const POSTHOG_ASSETS = POSTHOG_HOST.replace(/^https:\/\/([a-z]+)\.i\.posthog\.com$/, "https://$1-assets.i.posthog.com");
 const ANALYTICS = POSTHOG_KEY ? `<script src="/assets/analytics.js" defer data-key="${POSTHOG_KEY}" data-host="${POSTHOG_HOST}" data-assets="${POSTHOG_ASSETS}"></script>` : "";
 const SITE = join(here, "site");
+const SITE_URL = siteUrl(ANALYTICS_ENV); // the site's public address, for canonical links, the sitemap and llms.txt (seo.mjs)
+// INDEXNOW_KEY: lets Bing and other IndexNow search engines (Bing's index feeds ChatGPT search and Copilot) be told
+// about changed pages at once (web/indexnow.mjs); the key is published at /<key>.txt to prove the site is ours
+const INDEXNOW_KEY = /^[A-Za-z0-9-]{8,128}$/.test(ANALYTICS_ENV.INDEXNOW_KEY || "") ? ANALYTICS_ENV.INDEXNOW_KEY : "";
+// old addresses that moved: they answer with a permanent redirect, so links and search results carry over
+const MOVED = { "case-studies": "use-cases" };
 
 // A page: site/pages/<route>.html — a first-line comment {"title", "description", "page"} and the body — set in the layout.
 // Routes are "" (home), "pricing", "blog/<slug>"…: lower-case words only, so nothing outside the folder is reachable.
+const META = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/;
 function renderPage(route) {
   if (!/^(?:[a-z0-9-]+(?:\/[a-z0-9-]+)?)?$/.test(route)) return null;
   const f = join(SITE, "pages", (route || "index") + ".html");
   if (!existsSync(f)) return null;
   const src = readFileSync(f, "utf8");
-  const m = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(src);
+  const m = META.exec(src);
   const meta = m ? JSON.parse(m[1]) : {};
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), image: attr(meta.image || "/assets/demo-poster.jpg"), published_time: attr(meta.published_time || ""), modified_time: attr(meta.modified_time || ""), author: attr(meta.author || "StyleLift"), robots: attr(meta.robots || "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
+  // its address, share card and structured data (seo.mjs): what search engines and AI assistants read
+  const head = headFor({ site: SITE_URL, route, meta, email: EMAIL, body: m ? src.slice(m[0].length) : src });
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), url: attr(head.url), image: attr(head.image), og_type: head.ogType, robots: attr(head.robots), schema: head.schema, article: head.article, store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
   const body = (m ? src.slice(m[0].length) : src)
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
@@ -120,6 +130,18 @@ function svgIcon(kind, name) {
 function routes(dir = join(SITE, "pages"), pre = "") {
   return readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? routes(join(dir, n), pre + n + "/") : n.endsWith(".html") ? [pre + n.slice(0, -5)] : []));
 }
+/** Every page and what its first line says about it ("" is the home page). */
+const pagesWithMeta = () => routes().map((r) => {
+  const route = r === "index" ? "" : r;
+  const m = META.exec(readFileSync(join(SITE, "pages", r + ".html"), "utf8"));
+  return { route, meta: m ? JSON.parse(m[1]) : {} };
+});
+/** robots.txt, sitemap.xml and llms.txt, made from the pages as they are now. */
+const siteFiles = () => {
+  const pages = pagesWithMeta();
+  const intro = existsSync(join(SITE, "llms.md")) ? readFileSync(join(SITE, "llms.md"), "utf8") : "# StyleLift";
+  return { "robots.txt": robotsTxt(SITE_URL), "sitemap.xml": sitemapXml(SITE_URL, pages), "llms.txt": llmsTxt(SITE_URL, pages, intro) };
+};
 // pages: same-origin everything; inline styles allowed (style="--d:…"), scripts only from the site's own files
 const DEMO_HEADERS = { "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'none'; frame-ancestors 'self'; base-uri 'none'" };
 // (with analytics on, PostHog's script and its address are allowed too, nothing else)
@@ -136,7 +158,9 @@ if (args.includes("--static")) {
     writeFileSync(dest, html);
   }
   cpSync(join(SITE, "assets"), join(out, "assets"), { recursive: true });
-  console.error(`Wrote ${routes().length} pages and the assets to ${out}`);
+  for (const [name, text] of Object.entries(siteFiles())) writeFileSync(join(out, name), text);
+  if (INDEXNOW_KEY) writeFileSync(join(out, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY);
+  console.error(`Wrote ${routes().length} pages, robots.txt, sitemap.xml, llms.txt and the assets to ${out}`);
   process.exit(0);
 }
 
@@ -229,16 +253,12 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && path === "/billing/complete") {
       return send(res, 303, "", "text/plain; charset=utf-8", { location: "/account?payment=return", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
     }
-    // SEO / AI files at the root: robots.txt, sitemap.xml, llms.txt live in site/assets/
-    if (req.method === "GET" && (path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt")) {
-      const f = join(SITE, "assets", path.slice(1));
-      if (existsSync(f)) {
-        const data = readFileSync(f);
-        const type = path === "/robots.txt" ? "text/plain; charset=utf-8" : path === "/sitemap.xml" ? "application/xml; charset=utf-8" : "text/markdown; charset=utf-8";
-        return send(res, 200, data, type, { "cache-control": "public, max-age=86400", "x-robots-tag": "noindex" });
-      }
-      return send(res, 404, "Not found.", "text/plain; charset=utf-8");
+    // for search engines and AI assistants, made from the pages (seo.mjs): robots.txt, sitemap.xml, llms.txt
+    if ((req.method === "GET" || req.method === "HEAD") && (path === "/robots.txt" || path === "/sitemap.xml" || path === "/llms.txt")) {
+      const type = path === "/robots.txt" ? "text/plain; charset=utf-8" : path === "/sitemap.xml" ? "application/xml; charset=utf-8" : "text/markdown; charset=utf-8";
+      return send(res, 200, siteFiles()[path.slice(1)], type, { "cache-control": "public, max-age=3600" });
     }
+    if (INDEXNOW_KEY && req.method === "GET" && path === `/${INDEXNOW_KEY}.txt`) return send(res, 200, INDEXNOW_KEY, "text/plain; charset=utf-8");
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
     const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
@@ -303,9 +323,16 @@ const server = createServer(async (req, res) => {
       const headers = m[1] === "download" ? { "content-disposition": `attachment; filename="${host}.html"` } : { "content-security-policy": "sandbox allow-popups; script-src 'none'" };
       return send(res, 200, j.result.html, "text/html; charset=utf-8", headers);
     }
-    // the pages: /, /pricing, /blog/<slug>… (a trailing slash and .html are accepted); anything else is the 404 page
+    // the pages: /, /pricing, /blog/<slug>… (a trailing slash or .html redirects to the clean address); anything else is the 404 page
     if (req.method === "GET" || req.method === "HEAD") {
       const route = path.replace(/^\/+|\/+$/g, "").replace(/\.html$/, "").replace(/^index$/, "");
+      // one address per page: /pricing/, /pricing.html and /index answer with a permanent redirect to the clean one,
+      // and so does an address that moved (search engines then keep one copy, with all its links)
+      const clean = MOVED[route] ?? route;
+      if ((clean !== route || path !== (route ? "/" + route : "/")) && renderPage(clean)) {
+        const q = (req.url || "").includes("?") ? (req.url || "").slice((req.url || "").indexOf("?")) : "";
+        return send(res, 301, "", "text/plain; charset=utf-8", { location: (clean ? "/" + clean : "/") + q, "cache-control": "public, max-age=86400" });
+      }
       const html = route === "404" ? null : renderPage(route);
       if (html) return send(res, 200, html, "text/html; charset=utf-8", PAGE_HEADERS);
       return send(res, 404, renderPage("404") || "Not found.", "text/html; charset=utf-8", PAGE_HEADERS);

@@ -1,10 +1,10 @@
-<!-- {"title": "Figma to React Next.js Converter | StyleLift", "description": "Turn a Figma design into clean React or Next.js code. Open any Figma file in StyleLift Studio and export it as HTML, React, Next.js, Elementor or back to Figma layers.", "page": "figma-to-react", "image": "/assets/img/hero-glow.webp"} -->
+<!-- {"title": "Figma to React and Next.js | StyleLift", "description": "Turn a Figma design into React, Next.js or HTML: save frames with the StyleLift plugin for Figma, open them in Studio, edit and export. Pages go back to Figma too.", "page": "figma-to-react", "crumb": "Figma to React", "image": "/assets/img/hero-glow.webp", "modified_time": "2026-12-21"} -->
 
 <section class="page-head">
   <div class="wrap">
     <span class="chip" data-reveal>{{brand:figma-color}}Figma to code</span>
     <h1 class="h1" data-reveal style="--d:.06s">Turn Figma designs <span class="grad">into React</span></h1>
-    <p class="lead" data-reveal style="--d:.12s">Open a Figma file in StyleLift Studio and export it as clean React, Next.js, HTML or Elementor code — with Auto Layout, text styles and components preserved.</p>
+    <p class="lead" data-reveal style="--d:.12s">Save your frames with the StyleLift plugin for Figma, open them in StyleLift Studio, and export them as React, Next.js, HTML or an Elementor template. Auto Layout becomes flexbox, and text keeps its fonts and styles.</p>
   </div>
 </section>
 
@@ -14,10 +14,10 @@
       <span class="chip">{{icon:zap}}How it works</span>
       <h2 class="h2">From Figma to production code</h2>
     </div>
-    <div class="tray" data-stagger=".08">
-      <div class="card" data-reveal><span class="slot">{{icon:play}}</span><h3>Open in Studio</h3><p>Paste a Figma file URL or import from the StyleLift Figma plugin.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:layers}}</span><h3>Edit visually</h3><p>Change text, styles and layout on desktop, tablet and phone artboards.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:download}}</span><h3>Export code</h3><p>React, Next.js, HTML, Elementor or Figma layers — one click.</p></div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:figma}}</span></span><h3>Save from Figma</h3><p>Select the frames you want and run the StyleLift plugin. It saves them, with their pictures, as one .stylelift.zip file.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:layers}}</span></span><h3>Open in Studio</h3><p>Each frame becomes a page in Studio, where you can change its words, styles and layout before you export.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:download}}</span></span><h3>Export code</h3><p>React, Next.js, HTML or Elementor, like any page you capture with StyleLift.</p></div>
     </div>
   </div>
 </section>
@@ -28,12 +28,29 @@
       <span class="chip">{{icon:download}}Export formats</span>
       <h2 class="h2">Export the way you build</h2>
     </div>
-    <div class="tray" data-stagger=".08">
-      <div class="card" data-reveal><span class="slot">{{icon:react}}</span><h3>React (Vite)</h3><p>One component per section, props for content, Tailwind ready.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:nextdotjs}}</span><h3>Next.js</h3><p>App Router, server components, image optimization.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:code-xml}}</span><h3>HTML &amp; CSS</h3><p>Works offline, no framework required.</p></div>
-      <div class="card" data-reveal><span class="slot">{{icon:elementor}}</span><h3>Elementor template</h3><p>Import into WordPress, edit in the visual builder.</p></div>
-      <div class="card" data-reveal><span class="slot">{{brand:figma-color}}</span><h3>Figma layers</h3><p>Round-trip: edit in Studio, export back to Figma.</p></div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:react}}</span></span><h3>React (Vite)</h3><p>A Vite project where each section of the design becomes its own component file.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:nextdotjs}}</span></span><h3>Next.js</h3><p>An App Router project. Sections stay server components unless they need the browser.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code-xml}}</span></span><h3>HTML and CSS</h3><p>A folder that works offline and hosts anywhere, no framework needed.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:elementor}}</span></span><h3>Elementor template</h3><p>Import it in WordPress. Each section arrives as its own container you can reorder and build on.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:arrow-left-right}}</span></span><h3>Back to Figma</h3><p>Any page in StyleLift, a live site you captured included, goes to Figma as real layers: export a .zip for the plugin, or Copy to Figma and paste.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:circle-help}}FAQ</span>
+      <h2 class="h2">Figma and StyleLift</h2>
+      <p class="lead">What to expect before you start.</p>
+    </div>
+    <div class="faq-list" data-stagger=".05">
+      <details name="faq" data-reveal open><summary>How do I get the StyleLift plugin for Figma?<i></i></summary><p>It comes in every Figma export StyleLift makes, in a folder called figma-plugin. In the Figma desktop app, add it once from Plugins, Development, Import plugin from manifest, and pick its manifest.json. A listing in the Figma Community is on its way.</p></details>
+      <details name="faq" data-reveal><summary>Which plan do I need?<i></i></summary><p>Bringing Figma designs into Studio and sending pages to Figma are part of Pro and Team. The Free plan exports pages you capture as HTML.</p></details>
+      <details name="faq" data-reveal><summary>Does it keep Auto Layout?<i></i></summary><p>Yes. Auto Layout frames become flexbox with their direction, gap, padding and alignment. Everything else is placed where Figma put it, text keeps its runs of fonts and styles, pictures come with the file and vectors stay vectors.</p></details>
+      <details name="faq" data-reveal><summary>Can I paste a link to a Figma file instead?<i></i></summary><p>Not yet. Designs come in through the plugin, which reads the frames you select in Figma and saves them for Studio.</p></details>
+      <details name="faq" data-reveal><summary>Can I turn a live website into a Figma file?<i></i></summary><p>Yes, for sites you own or have permission to use. Capture the page, then choose Copy to Figma and paste into any Figma file, with frames, editable text, pictures, vectors and Auto Layout. A Figma .zip for the plugin also brings colour variables and text styles.</p></details>
     </div>
   </div>
 </section>
@@ -43,8 +60,8 @@
     <div class="final" data-reveal="scale">
       <div class="diamond"><i></i></div>
       <h2 class="h2">Export your first Figma design</h2>
-      <p class="lead">No account needed to try. Open a Figma file and export it as code.</p>
-      <div class="ctas"><a class="btn primary lg" href="/#try">Try it free {{icon:chevron-right}}</a><a class="btn ghost lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a></div>
+      <p class="lead">Start with the Chrome extension: every Figma export includes the plugin.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/pricing">See plans {{icon:chevron-right}}</a></div>
     </div>
   </div>
 </section>

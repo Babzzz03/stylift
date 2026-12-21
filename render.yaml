@@ -44,3 +44,5 @@ services:
         sync: false
       - key: STYLELIFT_POSTHOG_HOST
         sync: false
+      - key: INDEXNOW_KEY
+        sync: false

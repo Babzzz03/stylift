@@ -7,124 +7,27 @@
 <meta name="description" content="{{description}}">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="{{robots}}">
-<link rel="canonical" href="https://stylelift.org{{page}}">
+<link rel="canonical" href="{{url}}">
 <link rel="icon" href="/assets/mark.png" type="image/png">
-<link rel="llms.txt" href="/llms.txt">
+<link rel="alternate" type="text/markdown" title="StyleLift for AI assistants (llms.txt)" href="/llms.txt">
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/theme.js"></script>
 <script src="/assets/currency.js" defer></script>
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/billing.css">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{{og_type}}">
 <meta property="og:site_name" content="StyleLift">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="{{image}}">
-<meta property="og:url" content="https://stylelift.org{{page}}">
+<meta property="og:url" content="{{url}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{title}}">
 <meta name="twitter:description" content="{{description}}">
 <meta name="twitter:image" content="{{image}}">
-<meta property="article:published_time" content="{{published_time}}">
-<meta property="article:modified_time" content="{{modified_time}}">
-<meta property="article:author" content="{{author}}">
-<meta property="article:section" content="{{page}}">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "name": "StyleLift",
-  "url": "https://stylelift.org",
-  "logo": "https://stylelift.org/assets/mark.png",
-  "sameAs": [
-    "https://github.com/Babzzz03/stylift"
-  ],
-  "contactPoint": {
-    "@type": "ContactPoint",
-    "email": "{{email}}",
-    "contactType": "customer service"
-  }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
-    {
-      "@type": "ListItem",
-      "position": 1,
-      "name": "Home",
-      "item": "https://stylelift.org/"
-    },
-    {
-      "@type": "ListItem",
-      "position": 2,
-      "name": "{{page}}",
-      "item": "https://stylelift.org{{page}}"
-    }
-  ]
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "StyleLift",
-  "url": "https://stylelift.org",
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": "https://stylelift.org/search?q={search_term}",
-    "query-input": "required name=search_term"
-  }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  "headline": "{{title}}",
-  "description": "{{description}}",
-  "image": "{{image}}",
-  "datePublished": "{{published_time}}",
-  "dateModified": "{{modified_time}}",
-  "author": {
-    "@type": "Organization",
-    "name": "{{author}}"
-  },
-  "publisher": {
-    "@type": "Organization",
-    "name": "StyleLift",
-    "logo": {
-      "@type": "ImageObject",
-      "url": "https://stylelift.org/assets/mark.png"
-    }
-  },
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": "https://stylelift.org{{page}}"
-  }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "StyleLift",
-  "applicationCategory": "WebApplication",
-  "applicationSuite": "Productivity",
-  "url": "https://stylelift.org",
-  "image": "https://stylelift.org/assets/mark.png",
-  "description": "Capture any website — one page or the whole site — as an editable HTML / React / Elementor project, animations included.",
-  "offers": {
-    "@type": "Offer",
-    "priceCurrency": "USD",
-    "price": "0"
-  },
-  "operatingSystem": "Web",
-  "browserRequirements": "Chrome, Edge, Safari, Firefox"
-}
-</script>
+{{article}}
+{{schema}}
 <script src="/assets/site.js" defer></script>
 {{analytics}}
 </head>
@@ -144,6 +47,7 @@
         <button type="button" aria-expanded="false" aria-controls="more-menu">All pages {{icon:chevron-down}}</button>
         <div class="nav-menu" id="more-menu">
           <a href="/get-started">{{icon:rocket}}<b>Get started</b><span>Install, capture, export</span></a>
+          <a href="/use-cases">{{icon:briefcase}}<b>Use cases</b><span>Moves, redesigns, client work</span></a>
           <a href="/#ai">{{icon:wand-sparkles}}<b>AI assistants</b><span>Claude, Gemini and MCP</span></a>
           <a href="/responsible-use">{{icon:shield-check}}<b>Responsible use</b><span>What StyleLift is for</span></a>
           <a href="/contact">{{icon:mail}}<b>Contact</b><span>Support and site owners</span></a>
@@ -160,7 +64,7 @@
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
     <a href="/">Home {{icon:chevron-right}}</a><a href="/pricing">Pricing {{icon:chevron-right}}</a><a href="/account">Account {{icon:chevron-right}}</a><a href="/blog">Blog {{icon:chevron-right}}</a><a href="/changelog">Changelog {{icon:chevron-right}}</a>
-    <a href="/get-started">Get started {{icon:chevron-right}}</a><a href="/responsible-use">Responsible use {{icon:chevron-right}}</a><a href="/contact">Contact {{icon:chevron-right}}</a>
+    <a href="/get-started">Get started {{icon:chevron-right}}</a><a href="/use-cases">Use cases {{icon:chevron-right}}</a><a href="/responsible-use">Responsible use {{icon:chevron-right}}</a><a href="/contact">Contact {{icon:chevron-right}}</a>
     <a class="btn primary" href="/#try">Try it free {{icon:chevron-right}}</a>
   </div>
 </header>
@@ -181,6 +85,10 @@
       <div>
         <h4>Product</h4>
         <a href="/#tour">See it at work</a><a href="/#studio-ai">AI edits and reviews</a><a href="/#exports">Exports</a><a href="/#ai">AI assistants</a><a href="/pricing">Pricing</a>
+      </div>
+      <div>
+        <h4>Guides</h4>
+        <a href="/use-cases">Use cases</a><a href="/capture-framer">Framer to code</a><a href="/capture-webflow">Webflow to code</a><a href="/figma-to-react">Figma to React</a><a href="/stylelift-vs-webflow">StyleLift vs Webflow</a><a href="/stylelift-vs-wix">StyleLift vs Wix</a>
       </div>
       <div>
         <h4>Resources</h4>
