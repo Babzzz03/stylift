@@ -1035,13 +1035,34 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 .faq details p a { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 
 /* ---------- final CTA (dark) ---------- */
-.final { position: relative; border-radius: 34px; overflow: hidden; padding: clamp(64px, 9vw, 112px) 24px; text-align: center; background: radial-gradient(60% 80% at 50% 110%, rgba(110, 139, 255, .55), transparent 70%), linear-gradient(180deg, #0f1118, #0a0b10); isolation: isolate; color: rgba(255, 255, 255, .7); }
-.final::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-radial-gradient(ellipse at 50% 120%, transparent 0 40px, rgba(163, 180, 255, .09) 41px 42px, transparent 43px 80px); -webkit-mask-image: radial-gradient(70% 80% at 50% 100%, #000, transparent); mask-image: radial-gradient(70% 80% at 50% 100%, #000, transparent); }
-.final-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; z-index: -1; opacity: .9; }
-/* a soft dark wash behind the words, so the bright arcs of the artwork never run through the buttons or the ticks */
-.final::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(52% 46% at 50% 56%, rgba(6, 9, 26, .62), rgba(6, 9, 26, .3) 60%, transparent 85%); }
-.final .diamond { width: 68px; height: 68px; margin: 0 auto 26px; border-radius: 20px; background: #171a21; border: 1px solid rgba(255, 255, 255, .14); display: grid; place-items: center; box-shadow: 0 0 0 8px rgba(110, 139, 255, .1), 0 20px 50px -10px rgba(110, 139, 255, .7); }
-.final .diamond i { width: 26px; height: 26px; background: var(--brand); transform: rotate(45deg); border-radius: 3px; }
+/* Drawn in CSS only, the same on every page: a night sky with two soft colour fields, a fine grid fading out from the
+   middle (::before), and a planet's horizon along the bottom (::after): a thin bright rim with light rising off it. */
+.final { position: relative; border-radius: 34px; overflow: hidden; padding: clamp(68px, 9vw, 116px) 24px clamp(104px, 13vw, 168px); text-align: center; isolation: isolate; color: rgba(255, 255, 255, .7);
+  --rim: clamp(64px, 8vw, 104px); /* how far the horizon sits above the bottom edge */
+  --stars: radial-gradient(1.2px 1.2px at 8% 22%, rgba(255, 255, 255, .7), transparent 100%), radial-gradient(1px 1px at 19% 64%, rgba(255, 255, 255, .45), transparent 100%),
+    radial-gradient(1.4px 1.4px at 27% 9%, rgba(200, 212, 255, .8), transparent 100%), radial-gradient(1px 1px at 36% 41%, rgba(255, 255, 255, .35), transparent 100%),
+    radial-gradient(1px 1px at 63% 12%, rgba(255, 255, 255, .5), transparent 100%), radial-gradient(1.3px 1.3px at 74% 52%, rgba(200, 212, 255, .6), transparent 100%),
+    radial-gradient(1px 1px at 83% 8%, rgba(255, 255, 255, .55), transparent 100%), radial-gradient(1.2px 1.2px at 93% 38%, rgba(255, 255, 255, .5), transparent 100%),
+    radial-gradient(1px 1px at 4% 48%, rgba(255, 255, 255, .4), transparent 100%), radial-gradient(1px 1px at 55% 30%, rgba(255, 255, 255, .3), transparent 100%);
+  background:
+    var(--stars),
+    /* the light rising off the horizon: blue in the middle, violet to the left, cyan to the right */
+    radial-gradient(34% 34% at 50% calc(100% - var(--rim)), rgba(132, 156, 255, .62), transparent 72%),
+    radial-gradient(30% 30% at 28% calc(100% - var(--rim)), rgba(139, 92, 246, .34), transparent 75%),
+    radial-gradient(30% 30% at 72% calc(100% - var(--rim)), rgba(34, 190, 238, .26), transparent 75%),
+    /* a soft light from above, behind the words */
+    radial-gradient(60% 50% at 50% -8%, rgba(86, 110, 236, .3), transparent 72%),
+    linear-gradient(180deg, #0a0d26 0%, #070918 58%, #05060f 100%); }
+.final::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(176, 190, 255, .075) 1px, transparent 1px), linear-gradient(90deg, rgba(176, 190, 255, .075) 1px, transparent 1px);
+  background-size: 52px 52px; background-position: center -1px;
+  -webkit-mask-image: radial-gradient(58% 72% at 50% 38%, #000 10%, transparent 78%); mask-image: radial-gradient(58% 72% at 50% 38%, #000 10%, transparent 78%); }
+.final::after { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: calc(100% - var(--rim)); width: max(1500px, 190%); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(closest-side, #070a1c 88%, #0d1336 99%, #1a2466);
+  box-shadow: inset 0 1.5px 0 rgba(224, 231, 255, 1), inset 0 20px 50px -14px rgba(126, 150, 255, .62), 0 -1px 16px rgba(160, 180, 255, .75), 0 -20px 90px 10px rgba(92, 118, 240, .4); }
+/* the mark on a light tile, like an app icon, with a soft halo */
+.final-mark { width: 78px; height: 78px; margin: 0 auto 28px; border-radius: 23px; display: grid; place-items: center; background: linear-gradient(180deg, #ffffff, #e8ecff); box-shadow: inset 0 -2px 6px rgba(60, 80, 190, .12), 0 0 0 1px rgba(255, 255, 255, .5), 0 0 0 10px rgba(120, 146, 255, .1), 0 0 0 22px rgba(120, 146, 255, .05), 0 26px 60px -14px rgba(90, 120, 255, .85); }
+.final-mark img { width: 48px; height: 48px; display: block; }
 .final h2 { max-width: 760px; margin: 0 auto; color: #fff; }
 .final .lead { max-width: 540px; margin: 16px auto 0; color: rgba(255, 255, 255, .65); }
 .final .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 32px; }

@@ -191,14 +191,19 @@ document.documentElement.classList.add("js");
         option.textContent = `${code} · ${label}`;
         currencySelect.append(option);
       }
-      currencySelect.value = currencyTools.get();
+      // the visitor's choice, or "auto": the server shows their country's currency (dollars if it can't tell)
+      currencySelect.value = currencyTools.chosen();
       let currencyRun = 0;
+      const countryName = (code) => { try { return new Intl.DisplayNames([navigator.language || "en"], { type: "region" }).of(code) || code; } catch { return code; } };
       const applyCurrency = async (currency) => {
         const run = ++currencyRun;
         try {
           const result = await currencyTools.prices(currency);
           if (run !== currencyRun) return;
-          const fmt = (amount) => new Intl.NumberFormat(navigator.language || "en", { style: "currency", currency: result.currency }).format(amount);
+          currencySelect.value = result.currency;
+          // whole amounts without cents ($7, not $7.00)
+          const fmt = (amount) => new Intl.NumberFormat(navigator.language || "en", { style: "currency", currencyDisplay: "narrowSymbol", currency: result.currency, ...(Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount);
+          for (const el of $$("[data-price-free]")) el.textContent = fmt(0);
           for (const el of priceEls) {
             const monthly = result.prices[el.dataset.priceMonthly], annual = result.prices[el.dataset.priceYearly];
             if (!Number.isFinite(monthly) || !Number.isFinite(annual)) continue;
@@ -213,19 +218,19 @@ document.documentElement.classList.add("js");
               note.textContent = yearly ? note.dataset.yearly : note.dataset.monthly;
             }
           }
-          if (currencyNote) currencyNote.textContent = result.approximate
-            ? `Approximate ${result.currency} prices using a daily reference rate. Stripe checkout uses ${result.currency} when available; NGN uses Paystack.`
-            : "Prices are shown in NGN. NGN checkout uses Paystack.";
-        } catch {
-          if (currency !== "NGN") {
-            currencySelect.value = "NGN";
-            currencyTools.set("NGN");
-            void applyCurrency("NGN");
+          if (currencyNote) {
+            const where = currency === "auto" && result.country ? `Shown in ${result.currency} for ${countryName(result.country)}. ` : "";
+            currencyNote.textContent = where + (result.currency === "NGN" ? "Naira checkout uses Paystack."
+              : result.approximate ? `Approximate ${result.currency} prices at a daily reference rate. Checkout uses Stripe in ${result.currency} when available.`
+              : "Checkout uses Stripe.");
           }
-          if (currencyNote) currencyNote.textContent = "Local conversion is unavailable right now. NGN checkout uses Paystack.";
+        } catch {
+          // a currency with no rate right now: dollars, which need none (not saved, so their choice comes back)
+          if (currency !== "USD") void applyCurrency("USD");
+          if (currencyNote) currencyNote.textContent = "Local conversion is unavailable right now, so prices are in US dollars.";
         }
       };
-      void applyCurrency(currencySelect.value);
+      void applyCurrency(currencyTools.get());
       currencySelect.addEventListener("change", () => {
         currencyTools.set(currencySelect.value);
         void applyCurrency(currencySelect.value);

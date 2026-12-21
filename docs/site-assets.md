@@ -54,11 +54,11 @@ Style for all three:
 | `cover-measure.webp` | two translucent glass frames of the same website layout overlapping slightly, one outlined in white and one in mint green (#4FD99B), with a fine pixel grid and a precise measuring crosshair |
 | `cover-mcp.webp` | a friendly abstract orb of soft light connected by glowing lines to a floating glass browser window and a small palette of color swatches, like an assistant reading a design system |
 
-## Final call to action background (`cta-glow.webp`)
+## Final call to action background (no longer artwork)
 
-> Very dark navy to black background (#0A0B10). A soft dome of periwinkle blue (#6E8BFF) light rising from the bottom
-> center with thin concentric arcs, like a horizon glow. The upper two thirds dark and empty, for a headline. Minimal,
-> premium. No text. Wide, about 2400 × 1000.
+Drawn in CSS since 2026-12-22 (`.final` in site.css: a night sky with faint stars and a fading grid, a planet's horizon
+with a bright rim and violet, blue and cyan light rising off it, and the StyleLift mark on a light tile), so it is the
+same on all 14 pages that end with it and needs no image. `cta-glow.webp` is no longer used.
 
 ## Not needed from ChatGPT
 

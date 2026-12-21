@@ -429,7 +429,7 @@ export function createAiPanel(host: AiHost) {
     if (billingTestAvailable && view?.plan === "free" && !signin) {
       const test = h("div", "ai-note");
       test.append(h("span", "", "Paystack sandbox only. These checkouts do not take real payments."));
-      const PRICES: Record<string, string> = { "pro-monthly": "Pro monthly · ₦15,000 test", "pro-annual": "Pro yearly · ₦150,000 test", "team-monthly": "Team monthly · ₦45,000 test", "team-annual": "Team yearly · ₦450,000 test" };
+      const PRICES: Record<string, string> = { "pro-monthly": "Pro monthly · ₦10,000 test", "pro-annual": "Pro yearly · ₦100,000 test", "team-monthly": "Team monthly · ₦20,000 test", "team-annual": "Team yearly · ₦200,000 test" } // web/prices.mjs;
       for (const offer of billingPlans.filter((p) => p in PRICES)) {
         const [plan, interval] = offer.split("-") as ["pro" | "team", "monthly" | "annual"];
         const b = h("button", "ai-link", billingBusy ? "Opening test checkout…" : PRICES[offer]);

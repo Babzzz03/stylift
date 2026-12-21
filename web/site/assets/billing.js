@@ -12,7 +12,7 @@
   let emailToVerify = "";
   let config = { email: false };
   let billing = { enabled: false, mode: "test", plans: [], currency: "NGN" };
-  let localPrices = { currency: "NGN", approximate: false, prices: {} };
+  let localPrices = { currency: "USD", approximate: false, prices: {} };
   let busy = false;
 
   const el = (tag, className, text) => {
@@ -55,11 +55,12 @@
     note.setAttribute("role", "status");
     return note;
   }
-  function renderSignIn(note = "") {
+  function renderSignIn(note = "", kind = "bad") {
     root.replaceChildren();
     root.append(el("h2", "", "Sign in to StyleLift"));
     root.append(el("p", "", "Use your email address. We’ll send you a one-time code; no password needed."));
-    if (note) root.append(message(note, "bad"));
+    const status = message(note, kind);
+    if (note) root.append(status);
     if (!config.email) {
       root.append(message("Email sign-in is not available right now. Please try again later or contact StyleLift support.", "bad"));
       return;
@@ -67,36 +68,65 @@
     const form = el("form", "account-form");
     form.noValidate = true;
     const label = el("label", "", emailToVerify ? "6-digit code" : "Email address");
-    const input = el("input");
+    // the code: six boxes over one real input (code-field.js); a plain field if that script is missing
+    const CodeField = emailToVerify ? window.StyleLiftCodeField : null;
+    const code = CodeField ? CodeField({ id: "account-code", onComplete: () => form.requestSubmit() }) : null;
+    const input = code ? code.input : el("input");
     input.required = true;
     if (emailToVerify) {
+      input.id = "account-code";
       input.inputMode = "numeric";
       input.autocomplete = "one-time-code";
-      input.maxLength = 6;
-      input.placeholder = "Enter the code from your email";
+      if (!code) {
+        input.maxLength = 6;
+        input.placeholder = "Enter the code from your email";
+      }
     } else {
+      input.id = "account-email";
       input.type = "email";
       input.autocomplete = "email";
       input.placeholder = "you@example.com";
       input.value = email;
     }
+    label.htmlFor = input.id;
     const submit = el("button", "btn primary", busy ? "Please wait…" : emailToVerify ? "Verify and sign in" : "Email me a sign-in code");
     submit.type = "submit";
     submit.disabled = busy;
-    form.append(label, input, submit);
+    const actions = el("div", "account-actions");
+    actions.append(submit);
+    if (emailToVerify) actions.append(button("Use another email", "light", () => { emailToVerify = ""; renderSignIn(); }));
+    form.append(label, code ? code.el : input, actions);
+    const say = (text, kind) => {
+      Object.assign(status, { className: `account-note ${kind}`, textContent: text });
+      if (!status.isConnected) root.insertBefore(status, form);
+    };
+    if (emailToVerify && CodeField) {
+      form.append(CodeField.resendLine(async () => {
+        try {
+          await api("/api/auth/start", { email: emailToVerify }, false);
+          say(`We sent a new code to ${emailToVerify}. It expires in 10 minutes.`, "");
+        } catch (error) {
+          say(error instanceof Error ? error.message : String(error), "bad");
+          throw error;
+        }
+      }));
+    }
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (busy) return;
-      busy = true;
       const value = input.value.trim();
+      if (emailToVerify && value.length < 6) { say("Enter all 6 digits of the code from your email.", "bad"); input.focus(); return; }
+      busy = true;
       try {
         if (!emailToVerify) {
           email = value;
           await api("/api/auth/start", { email }, false);
           emailToVerify = email;
           busy = false;
-          renderSignIn(`We sent a code to ${email}. It expires in 10 minutes.`);
+          renderSignIn(`We sent a code to ${email}. It expires in 10 minutes.`, "");
         } else {
+          submit.textContent = "Checking…";
+          submit.disabled = true;
           const result = await api("/api/auth/verify", { email: emailToVerify, code: value }, false);
           token = String(result.token || "");
           if (!token) throw new Error("Sign-in did not return an account token. Try again.");
@@ -116,11 +146,6 @@
       }
     });
     root.append(form);
-    if (emailToVerify) {
-      const change = button("Use another email", "", () => { emailToVerify = ""; renderSignIn(); });
-      change.classList.add("account-change-email");
-      root.append(change);
-    }
     if (wanted) root.append(message(`After sign-in, we’ll continue to the ${wanted === "pro" ? "Pro" : "Team"} ${intervalWanted === "annual" ? "yearly" : "monthly"} checkout.`));
       if (billing.mode === "test") root.append(message("Payment checkout is in test mode. Test checkouts do not collect real payments."));
     input.focus({ preventScroll: true });
@@ -132,7 +157,7 @@
     if (!providerReady) return null;
     const price = billing.prices?.[key];
     const amount = localPrices.prices?.[key] ?? (Number(price?.amount || 0) / 100);
-    const formatted = new Intl.NumberFormat(navigator.language || "en", { style: "currency", currency: localPrices.currency || "NGN" }).format(amount);
+    const formatted = new Intl.NumberFormat(navigator.language || "en", { style: "currency", currencyDisplay: "narrowSymbol", currency: localPrices.currency || "USD", ...(Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount);
     const shown = price ? `${localPrices.approximate ? "≈ " : ""}${formatted} · ${interval === "annual" ? "yearly" : "monthly"}` : label;
     return button(`${shown} · Continue`, plan === "pro" ? "primary" : "dark", () => void checkout(plan, interval));
   }
@@ -163,7 +188,7 @@
     token = "";
     sessionStorage.removeItem(tokenKey);
     email = "";
-    renderSignIn("You’ve signed out.");
+    renderSignIn("You’ve signed out.", "");
   }
   async function renderAccount(note = "", tone = "") {
     try {
@@ -226,7 +251,7 @@
       if (error?.status === 401) {
         token = "";
         sessionStorage.removeItem(tokenKey);
-        renderSignIn(note || "Sign in to continue.");
+        renderSignIn(note || "Sign in to continue.", "");
       } else renderSignIn(error instanceof Error ? error.message : String(error));
     }
   }
@@ -236,7 +261,7 @@
       if (billing.currency !== "NGN") billing.currency = "NGN";
       if (window.StyleLiftCurrency) {
         try { localPrices = await window.StyleLiftCurrency.prices(window.StyleLiftCurrency.get()); }
-        catch { try { localPrices = await window.StyleLiftCurrency.prices("NGN"); } catch { /* show the known NGN plan amounts */ } }
+        catch { try { localPrices = await window.StyleLiftCurrency.prices("USD"); } catch { /* the plan buttons keep their labels */ } }
       }
     } catch {
       renderSignIn("Couldn’t load account settings. Check your connection and refresh the page.");
@@ -244,7 +269,7 @@
     }
   if (token) await claimReferral();
   if (token) await renderAccount(returnedFromPayment ? "Returned from checkout. The payment provider may take a moment to update your plan." : "");
-  else renderSignIn(returnedFromPayment ? "Returned from checkout. Sign in to view your plan status." : "");
+  else renderSignIn(returnedFromPayment ? "Returned from checkout. Sign in to view your plan status." : "", "");
   }
   void init();
 })();

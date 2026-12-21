@@ -8,12 +8,14 @@ Create recurring plans in Paystack's **Test** environment using the exact NGN pr
 
 | Plan | Interval | Amount |
 | --- | --- | ---: |
-| Pro | Monthly | ₦15,000 |
-| Pro | Annually | ₦150,000 |
-| Team | Monthly | ₦45,000 |
-| Team | Annually | ₦450,000 |
+| Pro | Monthly | ₦10,000 |
+| Pro | Annually | ₦100,000 |
+| Team | Monthly | ₦20,000 |
+| Team | Annually | ₦200,000 |
 
-The yearly price equals ten monthly payments. The amounts are set in `web/paystack.mjs`; make the Paystack test plans match exactly. Copy each generated plan code into its matching Render variable below. For Stripe, the site converts these NGN base prices to the selected currency using the daily reference rate at checkout. Exchange Rate API attribution is shown wherever estimates appear.
+The yearly price equals ten monthly payments. All prices are set in `web/prices.mjs`: US dollars are the base (Pro $7 monthly or $70 yearly, Team $15 monthly or $150 yearly) and naira is fixed, so make the Paystack test plans match these naira amounts exactly. A Paystack plan's amount can't follow a changed price: when the prices change, create new plans and replace the plan codes. Copy each generated plan code into its matching Render variable below. Stripe charges US dollars exactly and converts the dollar price to any other selected currency using the daily reference rate at checkout.
+
+Which currency a visitor sees first is decided by the server (`web/geo.mjs`): the country the hosting network reports when it passes one on (Cloudflare's `cf-ipcountry`), then the browser's time zone, then the region in its language setting, then US dollars. A currency the visitor picks in the menu is kept in their browser and wins over all of these. Exchange Rate API attribution is shown wherever estimates appear.
 
 ## Render test environment
 
@@ -23,10 +25,10 @@ Configure MongoDB as described in [mongodb-setup.md](./mongodb-setup.md). Checko
 | --- | --- |
 | `PAYSTACK_TEST_SECRET_KEY` | Paystack test secret (`sk_test_…`) |
 | `PAYSTACK_TEST_WEBHOOK_SECRET` | Paystack test webhook signing secret (`whsec_…`) |
-| `PAYSTACK_TEST_PLAN_PRO_MONTHLY` | Test plan code for Pro at ₦15,000 monthly |
-| `PAYSTACK_TEST_PLAN_PRO_ANNUAL` | Test plan code for Pro at ₦150,000 yearly |
-| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY` | Test plan code for Team at ₦45,000 monthly |
-| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL` | Test plan code for Team at ₦450,000 yearly |
+| `PAYSTACK_TEST_PLAN_PRO_MONTHLY` | Test plan code for Pro at ₦10,000 monthly |
+| `PAYSTACK_TEST_PLAN_PRO_ANNUAL` | Test plan code for Pro at ₦100,000 yearly |
+| `PAYSTACK_TEST_PLAN_TEAM_MONTHLY` | Test plan code for Team at ₦20,000 monthly |
+| `PAYSTACK_TEST_PLAN_TEAM_ANNUAL` | Test plan code for Team at ₦200,000 yearly |
 | `STRIPE_TEST_SECRET_KEY` | Stripe test secret key (`sk_test_…`) |
 | `STRIPE_TEST_WEBHOOK_SECRET` | Stripe test webhook signing secret (`whsec_…`) |
 

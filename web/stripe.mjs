@@ -1,14 +1,10 @@
 // Stripe Checkout subscriptions for non-NGN visitor currencies. This module accepts test keys only.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { PLANS, digitsOf, priceIn } from "./prices.mjs";
 
 const API = "https://api.stripe.com/v1";
 const NGN = "NGN";
-const PLAN_AMOUNTS = {
-  "pro:monthly": { plan: "pro", interval: "monthly", naira: 15000 },
-  "pro:annual": { plan: "pro", interval: "annual", naira: 150000 },
-  "team:monthly": { plan: "team", interval: "monthly", naira: 45000 },
-  "team:annual": { plan: "team", interval: "annual", naira: 450000 },
-};
+const PLAN_AMOUNTS = PLANS; // prices.mjs: dollars, converted for other currencies
 const offerKey = (plan, interval) => `${plan === "team" ? "team" : "pro"}:${interval}`;
 const positiveInt = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
 
@@ -78,11 +74,10 @@ export function createStripe({ send, readBody, ledger, accounts, paystack, setti
     const spec = PLAN_AMOUNTS[key];
     if (!spec) throw problem(400, "Choose a valid StyleLift plan.");
     if (currency === NGN) return Math.round(spec.naira * 100);
-    const exchange = await paystack.getRates();
-    const rate = Number(exchange?.rates?.[currency]);
-    if (!Number.isFinite(rate) || rate <= 0) throw problem(400, "That currency isn't available for checkout. Choose another currency or NGN.");
-    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
-    const amount = Math.round(Number((spec.naira * rate).toFixed(digits)) * (10 ** digits));
+    const exchange = currency === "USD" ? null : await paystack.getRates();
+    const price = priceIn(key, currency, exchange?.rates);
+    if (!(price > 0)) throw problem(400, "That currency isn't available for checkout. Choose another currency or NGN.");
+    const amount = Math.round(price * (10 ** digitsOf(currency)));
     if (!positiveInt(amount)) throw problem(400, "That plan price isn't valid in the selected currency.");
     return amount;
   };

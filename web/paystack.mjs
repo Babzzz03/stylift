@@ -1,17 +1,15 @@
 // Paystack subscription checkout for development only. This module deliberately accepts test keys only;
 // live billing must wait for durable storage, reviewed billing terms, and a separate live-mode implementation.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { PLANS, isExact, pricesIn } from "./prices.mjs";
+import { currencyFor, whereIs } from "./geo.mjs";
 
 const API = "https://api.paystack.co";
 const FX_API = "https://open.er-api.com/v6/latest/NGN";
 const FX_CACHE_MS = 24 * 60 * 60 * 1000;
 const CURRENCY = "NGN";
-const PLAN_SPECS = {
-  "pro:monthly": { plan: "pro", interval: "monthly", planEnv: "PAYSTACK_TEST_PLAN_PRO_MONTHLY_NGN", naira: 15000 },
-  "pro:annual": { plan: "pro", interval: "annual", planEnv: "PAYSTACK_TEST_PLAN_PRO_ANNUAL_NGN", naira: 150000 },
-  "team:monthly": { plan: "team", interval: "monthly", planEnv: "PAYSTACK_TEST_PLAN_TEAM_MONTHLY_NGN", naira: 45000 },
-  "team:annual": { plan: "team", interval: "annual", planEnv: "PAYSTACK_TEST_PLAN_TEAM_ANNUAL_NGN", naira: 450000 },
-};
+// naira amounts from prices.mjs: each Paystack plan must be made at exactly its amount
+const PLAN_SPECS = Object.fromEntries(Object.entries(PLANS).map(([key, p]) => [key, { plan: p.plan, interval: p.interval, planEnv: `PAYSTACK_TEST_PLAN_${p.plan.toUpperCase()}_${p.interval.toUpperCase()}_NGN`, naira: p.naira }]));
 const offerKey = (plan, interval) => `${plan === "team" ? "team" : "pro"}:${interval}`;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -333,15 +331,20 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
     async handle(req, res, path, ip) {
       if (path === "/api/paystack/webhook") return handleWebhook(req, res);
       if (path === "/api/pricing/currency" && req.method === "GET") {
-        const currency = String(new URL(req.url, "https://stylelift.org").searchParams.get("currency") || "").toUpperCase();
+        const query = new URL(req.url, "https://stylelift.org").searchParams;
+        let currency = String(query.get("currency") || "").toUpperCase();
+        // currency=auto: the visitor's own, from where they are (geo.mjs); tz is the browser's time zone
+        const where = currency === "AUTO" ? whereIs(req.headers, query.get("tz") || "") : null;
+        if (where) currency = currencyFor(where.country);
         if (!/^[A-Z]{3}$/.test(currency)) return reply(res, 400, { error: "Choose a valid currency code." });
-        if (currency === CURRENCY) return reply(res, 200, { currency, approximate: false, prices: Object.fromEntries(Object.entries(settings.amounts || {}).map(([key, amount]) => [key.replace(":", "-"), Number(amount) / 100])) });
+        const place = where ? { country: where.country, from: where.from } : {};
+        if (isExact(currency)) return reply(res, 200, { currency, approximate: false, ...place, prices: pricesIn(currency) });
         const exchange = await rates();
-        const rate = Number(exchange?.rates?.[currency]);
-        if (!Number.isFinite(rate) || rate <= 0) return reply(res, 503, { error: "A conversion rate is not available right now." });
-        const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
-        const prices = Object.fromEntries(Object.entries(settings.amounts || {}).map(([key, amount]) => [key.replace(":", "-"), Number(((Number(amount) / 100) * rate).toFixed(digits))]));
-        return reply(res, 200, { currency, approximate: true, updatedAt: exchange.updatedAt, prices });
+        const prices = pricesIn(currency, exchange?.rates);
+        // no rate for their currency right now: a visitor who didn't choose one sees dollars, which need none
+        if (!prices && where) return reply(res, 200, { currency: "USD", approximate: false, ...place, prices: pricesIn("USD") });
+        if (!prices) return reply(res, 503, { error: "A conversion rate is not available right now." });
+        return reply(res, 200, { currency, approximate: true, updatedAt: exchange.updatedAt, ...place, prices });
       }
       if (path === "/api/billing/status" && req.method === "GET") return reply(res, 200, publicStatus());
       if (!/^\/api\/billing\/(checkout|manage|subscription)$/.test(path)) return false;

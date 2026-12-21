@@ -6,10 +6,28 @@
 .account-card .account-note { margin: 14px 0 0; font-size: 14px; }
 .account-card .account-note.bad { color: #b42318; }
 .account-card .account-note.ok { color: var(--ok); }
-.account-form { display: grid; gap: 12px; margin-top: 20px; }
+.account-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 20px; }
 .account-form label { color: var(--ink-2); font-size: 14px; font-weight: 600; }
 .account-form input { width: 100%; min-height: 50px; padding: 0 15px; border: 1px solid var(--line-2); border-radius: 13px; background: var(--bg); color: var(--ink); }
 .account-form .btn { justify-self: start; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+/* the 6-digit code (code-field.js): six boxes, with one real input laid over them that takes the typing */
+.code-field { position: relative; width: 100%; max-width: 384px; }
+.code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 1.8vw, 10px); }
+.code-box { position: relative; display: grid; place-items: center; height: clamp(50px, 13vw, 62px); border: 1px solid var(--line-2); border-radius: 13px; background: var(--bg); color: var(--ink); font: 600 clamp(21px, 5.4vw, 26px)/1 var(--font); font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s, background .15s; }
+.code-box.filled { border-color: var(--accent-line); }
+.code-box.here { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.code-box.here:empty::after { content: ""; width: 2px; height: 42%; border-radius: 1px; background: var(--ink); animation: code-caret 1.1s steps(1) infinite; }
+@keyframes code-caret { 50% { opacity: 0; } }
+.account-form .code-field input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 13px; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; letter-spacing: 2em; outline: none; cursor: text; }
+.account-form .code-field input::selection { background: transparent; }
+.account-form .code-field input:-webkit-autofill { -webkit-text-fill-color: transparent; transition: background-color 600000s 0s; }
+.code-resend { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.code-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.code-link:disabled { color: var(--muted); font-weight: 500; text-decoration: none; cursor: default; }
+[data-theme="dark"] .code-link:not(:disabled) { color: #a9b8ff; }
+@media (prefers-reduced-motion: reduce) { .code-box.here:empty::after { animation: none; } }
+@media (max-width: 520px) { .account-actions .btn { flex: 1 1 100%; } }
 .account-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .account-billing { display: grid; gap: 12px; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
 .account-billing .plan-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; }

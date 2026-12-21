@@ -48,22 +48,49 @@
   function renderSignIn(message = "", bad = false) {
     const box = card();
     add(box, el("h2", "", "Sign in to your partner dashboard"), el("p", "", "Use the email you partner with StyleLift on. We'll email you a one-time code; no password needed."));
-    if (message) box.append(note(message, bad ? "bad" : ""));
+    const status = note(message, bad ? "bad" : "");
+    if (message) box.append(status);
     if (!config.email) { box.append(note("Email sign-in isn't available right now. Please try again later.", "bad")); root.replaceChildren(box); return; }
     const form = el("form", "account-form");
     form.noValidate = true;
-    const input = el("input");
+    // the code: six boxes over one real input (code-field.js); a plain field if that script is missing
+    const CodeField = step === "code" ? window.StyleLiftCodeField : null;
+    const code = CodeField ? CodeField({ id: "partner-code", onComplete: () => form.requestSubmit() }) : null;
+    const input = code ? code.input : el("input");
     input.required = true;
-    if (step === "code") Object.assign(input, { inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6, placeholder: "Enter the code from your email" });
-    else Object.assign(input, { type: "email", autocomplete: "email", placeholder: "you@example.com", value: email });
+    if (step === "code") Object.assign(input, { id: "partner-code", inputMode: "numeric", autocomplete: "one-time-code" }, code ? {} : { maxLength: 6, placeholder: "Enter the code from your email" });
+    else Object.assign(input, { id: "partner-email", type: "email", autocomplete: "email", placeholder: "you@example.com", value: email });
     const label = el("label", "", step === "code" ? "6-digit code" : "Email address");
+    label.htmlFor = input.id;
     const go = el("button", "btn primary", busy ? "Please wait…" : step === "code" ? "Verify and sign in" : "Email me a sign-in code");
     go.type = "submit";
     go.disabled = busy;
-    add(form, label, input, go);
+    const actions = el("div", "account-actions");
+    actions.append(go);
+    if (step === "code") {
+      const other = el("button", "btn light", "Use another email");
+      other.type = "button";
+      other.addEventListener("click", () => { step = "email"; renderSignIn(); });
+      actions.append(other);
+    }
+    add(form, label, code ? code.el : input, actions);
+    if (step === "code" && CodeField) {
+      form.append(CodeField.resendLine(async () => {
+        try {
+          await api("/api/auth/start", { email });
+          Object.assign(status, { className: "account-note", textContent: `We sent a new code to ${email}. It works for 10 minutes.` });
+        } catch (err) {
+          Object.assign(status, { className: "account-note bad", textContent: err.message });
+          throw err;
+        } finally {
+          if (!status.isConnected) box.insertBefore(status, form);
+        }
+      }));
+    }
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (busy) return;
+      if (step === "code" && input.value.trim().length < 6) { Object.assign(status, { className: "account-note bad", textContent: "Enter all 6 digits of the code from your email." }); if (!status.isConnected) box.insertBefore(status, form); input.focus(); return; }
       busy = true;
       try {
         if (step === "email") {
@@ -73,6 +100,8 @@
           busy = false;
           renderSignIn(`We sent a code to ${email}. It works for 10 minutes.`);
         } else {
+          go.textContent = "Checking…";
+          go.disabled = true;
           const r = await api("/api/auth/verify", { email, code: input.value.trim() });
           token = String(r.token || "");
           sessionStorage.setItem(tokenKey, token);
@@ -87,12 +116,6 @@
       }
     });
     box.append(form);
-    if (step === "code") {
-      const other = el("button", "btn sm account-change-email", "Use another email");
-      other.type = "button";
-      other.addEventListener("click", () => { step = "email"; renderSignIn(); });
-      box.append(other);
-    }
     root.replaceChildren(box);
     input.focus({ preventScroll: true });
   }
