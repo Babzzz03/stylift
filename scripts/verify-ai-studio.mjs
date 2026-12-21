@@ -6,7 +6,7 @@
 // The Chrome profile is one folder in the system's temp folder, used again by every run.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -178,7 +178,18 @@ await waitFor(`!!${q(".ai-signin input")}`);
 await st.ev(`(() => { ${q(".ai-signin input")}.value = "studio-user@example.com"; ${q(".ai-signin")}.requestSubmit(); return true; })()`);
 ok(await waitFor(`/We sent a 6-digit code/.test(${q(".ai-signin")}?.textContent || "")`), "it emails a 6-digit code");
 const mailed = existsSync(OUTBOX) ? JSON.parse(readFileSync(OUTBOX, "utf8").trim().split("\n").at(-1)).code : "";
-await st.ev(`(() => { ${q(".ai-signin input")}.value = ${JSON.stringify(mailed)}; ${q(".ai-signin")}.requestSubmit(); return true; })()`);
+ok(await st.ev(`document.querySelectorAll(".ai-signin .ai-code-box").length === 6`), "the code is six boxes");
+ok(await waitFor(`document.activeElement === ${q(".ai-code input")}`, 3000), "ready to type (the field has the focus)");
+ok(await st.ev(`/Send a new code in \\d+s/.test(${q(".ai-resend")}?.textContent || "")`), "with a Send a new code link that waits a little first");
+await st.ev(`(() => { const i = ${q(".ai-code input")}; i.value = "12"; i.dispatchEvent(new Event("input", { bubbles: true })); ${q(".ai-signin")}.requestSubmit(); return true; })()`);
+ok(await st.ev(`/Enter all 6 digits/.test(${q(".ai-signin p.bad")}?.textContent || "") && [...document.querySelectorAll(".ai-code-box")].map((b) => b.textContent).join("") === "12"`), "a short code asks for all 6 digits and keeps what was typed");
+if (process.env.SL_SHOTS) {
+  const b = await st.ev(`(() => { const r = ${q(".ai-signin")}.getBoundingClientRect(); return { x: r.left - 12, y: r.top - 12, width: r.width + 24, height: r.height + 24 }; })()`);
+  const shot = await st.send("Page.captureScreenshot", { format: "png", clip: { ...b, scale: 2 } });
+  writeFileSync(join(process.env.SL_SHOTS, "studio-code.png"), Buffer.from(shot.data, "base64"));
+}
+// a code pasted from the email, with words and a space in it, fills the boxes and signs in without a click
+await st.ev(`(() => { const i = ${q(".ai-code input")}; i.focus(); i.value = ""; const dt = new DataTransfer(); dt.setData("text/plain", "Your StyleLift code is ${mailed.slice(0, 3)} ${mailed.slice(3)}"); i.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); return true; })()`);
 ok(await waitFor(`/Signed in as studio-user@example.com/.test(${q(".ai-acct")}?.textContent || "")`), "the code signs in");
 ok(/14 credits left/.test(await st.ev(`${q(".ai-credits")}.textContent`)), "the same account: its credits came along");
 ok(!st.errors.length, st.errors.length ? "no script errors: " + st.errors.join("; ").slice(0, 300) : "no script errors");

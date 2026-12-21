@@ -478,7 +478,8 @@ pre.code { margin: 0; max-height: 300px; overflow: auto; background: #141417; bo
 .ai-work small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ai-note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 11px; border-radius: 10px; background: var(--panel-2); color: var(--muted); line-height: 1.5; }
 .ai-note.bad { background: rgba(240, 93, 93, 0.1); color: #ffb4b4; }
-.ai-link { color: #a5c4ff; }
+.ai-link { padding: 0; border: 0; background: none; color: #a5c4ff; font: inherit; text-align: left; cursor: pointer; text-underline-offset: 3px; }
+.ai-link:hover:not(:disabled) { text-decoration: underline; }
 .ai-acct { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--panel-2); color: var(--muted); font-size: 11.5px; line-height: 1.4; }
 .ai-acct span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ai-acct .ai-link { flex: none; }
@@ -490,6 +491,23 @@ pre.code { margin: 0; max-height: 300px; overflow: auto; background: #141417; bo
 .ai-google { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #1f1f1f; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ai-google:disabled { opacity: 0.5; cursor: default; }
 .ai-signin .ai-link { align-self: center; font-size: 11.5px; }
+.ai-signin-links { display: flex; justify-content: center; gap: 16px; }
+.ai-signin .ai-link:disabled { color: var(--muted); cursor: default; }
+/* the 6-digit code (code-field.ts): six boxes, with one real input laid over them that takes the typing */
+.ai-code-label { color: var(--ink); font-size: 12px; font-weight: 600; }
+.ai-code { position: relative; }
+.ai-code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.ai-code-box { display: grid; place-items: center; height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; transition: border-color 0.15s, box-shadow 0.15s; }
+.ai-code-box.filled { border-color: rgba(139, 92, 246, 0.45); }
+.ai-code-box.here { border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18); }
+.ai-code-box.here:empty::after { content: ""; width: 1.5px; height: 42%; background: var(--ink); animation: ai-caret 1.1s steps(1) infinite; }
+@keyframes ai-caret { 50% { opacity: 0; } }
+.ai-code input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 8px; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; letter-spacing: 2em; outline: none; cursor: text; }
+.ai-code input::selection { background: transparent; }
+.ai-code input:disabled { cursor: default; }
+.ai-code:has(input:disabled) .ai-code-box { opacity: 0.6; }
+.ai-resend { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .ai-code-box.here:empty::after { animation: none; } }
 .ai-wait { color: var(--muted); }
 .ai-log { display: flex; flex-direction: column; gap: 8px; }
 .ai-entry { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); animation: ai-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }

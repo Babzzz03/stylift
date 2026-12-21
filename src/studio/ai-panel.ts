@@ -4,6 +4,7 @@
 import { icon, type IconName } from "../shared/icons";
 import { posthog } from "../shared/posthog";
 import { identifyAccount } from "./account";
+import { codeField, resendLine } from "./code-field";
 import { AI_SERVER, LOCAL_SERVER, MAX_ASK, priceOf, type AiPlan, type AiReply, type AiSize } from "./ai";
 
 export interface AiTarget { id: string; name: string; icon: IconName; words: boolean }
@@ -55,7 +56,7 @@ export function createAiPanel(host: AiHost) {
   let auth: { email: boolean; google: string } = { email: false, google: "" };
   let signedIn = "";
   // (ref: a partner's referral code typed at sign-in, counted for that partner once the sign-in works: web/partners.mjs)
-  let signin: { step: "email" | "code"; email: string; ref?: string; busy: boolean; note: string; bad?: boolean; then?: () => void } | null = null;
+  let signin: { step: "email" | "code"; email: string; ref?: string; busy: boolean; note: string; bad?: boolean; sentAt?: number; then?: () => void } | null = null;
   let problem = "";
   let busy = "";
   let error: { text: string; plans?: boolean } | null = null;
@@ -212,9 +213,20 @@ export function createAiPanel(host: AiHost) {
     render();
     try {
       await api("/api/auth/start", { email });
-      signin = { ...signin, step: "code", busy: false, note: `We sent a 6-digit code to ${email}. It works for 10 minutes.` };
+      signin = { ...signin, step: "code", busy: false, sentAt: Date.now(), note: `We sent a 6-digit code to ${email}. It works for 10 minutes.` };
     } catch (e) {
       signin = { ...signin, busy: false, note: e instanceof Error ? e.message : String(e), bad: true };
+    }
+    render();
+  }
+  async function resendCode(): Promise<void> {
+    if (!signin) return;
+    const email = signin.email;
+    try {
+      await api("/api/auth/start", { email });
+      signin = signin && { ...signin, sentAt: Date.now(), note: `We sent a new code to ${email}. It works for 10 minutes.`, bad: false };
+    } catch (e) {
+      signin = signin && { ...signin, note: e instanceof Error ? e.message : String(e), bad: true };
     }
     render();
   }
@@ -280,8 +292,11 @@ export function createAiPanel(host: AiHost) {
     }
     const box = h("form", "ai-signin");
     box.noValidate = true;
-    if (signin.note) box.append(h("p", signin.bad ? "bad" : "", signin.note));
+    const status = h("p", signin.bad ? "bad" : "", signin.note);
+    if (signin.note) box.append(status);
     const field = h("input", "ai-field");
+    let focusOn: HTMLInputElement = field;
+    const links = h("div", "ai-signin-links");
     if (signin.step === "email") {
       field.type = "email";
       field.autocomplete = "email";
@@ -311,26 +326,35 @@ export function createAiPanel(host: AiHost) {
         box.append(g);
       }
     } else {
-      field.inputMode = "numeric";
-      field.autocomplete = "one-time-code";
-      field.maxLength = 6;
-      field.placeholder = "6-digit code";
-      field.disabled = signin.busy;
+      // six boxes over one real input (code-field.ts); a full code signs in by itself
+      const code = codeField({ id: "ai-code", disabled: signin.busy, onComplete: (v) => void verifyCode(v) });
+      const label = h("label", "ai-code-label", "6-digit code");
+      label.htmlFor = "ai-code";
       const go = h("button", "tb-primary ai-wide", signin.busy ? "Checking…" : "Sign in");
       go.type = "submit";
       go.disabled = signin.busy;
-      box.append(field, go);
-      box.addEventListener("submit", (e) => { e.preventDefault(); void verifyCode(field.value.trim()); });
+      box.append(label, code.el, go);
+      box.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = code.input.value;
+        if (v.length === 6) return void verifyCode(v);
+        Object.assign(status, { className: "bad", textContent: "Enter all 6 digits of the code from your email." });
+        if (!status.isConnected) box.prepend(status);
+        code.input.focus();
+      });
+      if (signin.sentAt && !signin.busy) box.append(resendLine(signin.sentAt, () => void resendCode()));
       const again = h("button", "ai-link", "Use another email");
       again.type = "button";
       again.addEventListener("click", () => { if (signin) { signin = { ...signin, step: "email", note: "", bad: false }; render(); } });
-      box.append(again);
+      links.append(again);
+      focusOn = code.input;
     }
     const cancel = h("button", "ai-link", "Not now");
     cancel.type = "button";
     cancel.addEventListener("click", () => { signin = null; render(); });
-    box.append(cancel);
-    requestAnimationFrame(() => { if (!field.disabled) field.focus(); });
+    links.append(cancel);
+    box.append(links);
+    requestAnimationFrame(() => { if (!focusOn.disabled) focusOn.focus(); });
     return box;
   }
 
