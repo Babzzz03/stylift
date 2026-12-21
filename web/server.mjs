@@ -9,6 +9,7 @@
 // STYLELIFT_BEHIND_PROXY=1 when a proxy in front adds the visitor's address (X-Forwarded-For). AI edits: see ai.mjs;
 // review links: see review.mjs. STYLELIFT_ADMIN_KEY (24+ characters) turns on the admin dashboard (/admin).
 // Sign-in: see auth.mjs (RESEND_API_KEY, STYLELIFT_AUTH_FROM, GOOGLE_CLIENT_ID). Billing: see paystack.mjs.
+// Partners (referral links, each partner's dashboard at /partners, the admin's Partners tab): see partners.mjs.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -23,6 +24,7 @@ import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
 import { createStripe } from "./stripe.mjs";
 import { createAuth } from "./auth.mjs";
+import { createPartners } from "./partners.mjs";
 import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +54,7 @@ function renderPage(route) {
   const m = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/.exec(src);
   const meta = m ? JSON.parse(m[1]) : {};
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), image: attr(meta.image || "/assets/demo-poster.jpg"), published_time: attr(meta.published_time || ""), modified_time: attr(meta.modified_time || ""), author: attr(meta.author || "StyleLift"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), image: attr(meta.image || "/assets/demo-poster.jpg"), published_time: attr(meta.published_time || ""), modified_time: attr(meta.modified_time || ""), author: attr(meta.author || "StyleLift"), robots: attr(meta.robots || "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"), store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
   const body = (m ? src.slice(m[0].length) : src)
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
@@ -81,12 +83,18 @@ const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (
 const ADMIN_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>StyleLift Admin</title><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin.js" defer></script></head>
 <body><header class="top"><div class="brand"><img src="/assets/mark.png" alt=""><div>StyleLift <span class="sub">ADMIN</span></div></div><button class="logout" id="logout" hidden>Sign out</button></header>
-<main class="wrap" id="dashboard" hidden><div class="intro"><div><h1>Accounts & billing</h1><p>Manage StyleLift access and review subscription status.</p></div><button class="refresh" id="refresh">Refresh data</button></div>
-<section class="cards" aria-label="Account totals"><div class="stat"><span>All accounts</span><strong id="stat-all">—</strong></div><div class="stat"><span>Signed in</span><strong id="stat-signed">—</strong></div><div class="stat"><span>Pro</span><strong id="stat-pro">—</strong></div><div class="stat"><span>Team</span><strong id="stat-team">—</strong></div><div class="stat"><span>Active subscriptions</span><strong id="stat-billed">—</strong></div><div class="stat wide"><span>Revenue, last 30 days</span><strong id="stat-revenue">—</strong><small id="stat-revenue-note"></small></div></section>
+<main class="wrap" id="dashboard" hidden><div class="intro"><div><h1 id="intro-title">Accounts & billing</h1><p id="intro-text">Manage StyleLift access and review subscription status.</p></div><button class="refresh" id="refresh">Refresh data</button></div>
+<nav class="tabs" aria-label="Sections"><button type="button" class="tab" data-tab="accounts" aria-pressed="true">Accounts</button><button type="button" class="tab" data-tab="partners" aria-pressed="false">Partners</button></nav>
+<div id="tab-accounts"><section class="cards" aria-label="Account totals"><div class="stat"><span>All accounts</span><strong id="stat-all">—</strong></div><div class="stat"><span>Signed in</span><strong id="stat-signed">—</strong></div><div class="stat"><span>Pro</span><strong id="stat-pro">—</strong></div><div class="stat"><span>Team</span><strong id="stat-team">—</strong></div><div class="stat"><span>Active subscriptions</span><strong id="stat-billed">—</strong></div><div class="stat wide"><span>Revenue, last 30 days</span><strong id="stat-revenue">—</strong><small id="stat-revenue-note"></small></div></section>
 <section class="panel"><div class="toolbar"><input id="query" type="search" placeholder="Search email or account ID" autocomplete="off"><select id="plan-filter" aria-label="Filter by plan"><option value="all">All plans</option><option value="free">Free</option><option value="pro">Pro</option><option value="team">Team</option></select><span class="notice" id="status" role="status"></span></div>
 <div class="table-scroll"><table><thead><tr><th>Email</th><th>Account ID</th><th>Created</th><th>Credits used</th><th>Billing</th><th>Access plan</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
 <div class="pager"><span id="page-label">—</span><div><button id="prev" disabled>Previous</button><button id="next" disabled>Next</button></div></div>
-<div class="footnote">Cancel and refund (in Details) act on the payment provider shown for each subscription or payment. Changing the access plan here changes StyleLift access only; it doesn't charge, refund or cancel the subscription.</div></section></main>
+<div class="footnote">Cancel and refund (in Details) act on the payment provider shown for each subscription or payment. Changing the access plan here changes StyleLift access only; it doesn't charge, refund or cancel the subscription.</div></section></div>
+<div id="tab-partners" hidden><section class="cards" aria-label="Partner totals"><div class="stat"><span>Partners</span><strong id="pt-partners">—</strong><small id="pt-active"></small></div><div class="stat"><span>Clicks, last 30 days</span><strong id="pt-clicks">—</strong><small id="pt-visitors"></small></div><div class="stat"><span>Sign-ups</span><strong id="pt-signups">—</strong></div><div class="stat"><span>Subscribers</span><strong id="pt-subs">—</strong></div><div class="stat"><span>Verified</span><strong id="pt-verified">—</strong></div><div class="stat"><span>Owed to partners</span><strong id="pt-owed">—</strong><small id="pt-paid"></small></div></section>
+<section class="panel"><div class="toolbar"><button type="button" class="refresh" id="pt-new">New partner</button><span class="notice" id="pt-status" role="status"></span></div>
+<div class="table-scroll"><table><thead><tr><th>Partner</th><th>Code</th><th>Deal</th><th>Clicks</th><th>Sign-ups</th><th>Subscribers</th><th>Verified</th><th>Earned</th><th>Owed</th><th>Status</th><th></th></tr></thead><tbody id="partners"></tbody></table></div>
+<div class="footnote" id="pt-foot">Each partner signs in at /partners with their email to see their own dashboard. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout here so it shows on their dashboard.</div></section></div></main>
+<dialog class="detail" id="partner" aria-labelledby="partner-title"><header><div><small>Partner</small><h2 id="partner-title">—</h2></div><button type="button" class="ghost" id="partner-close" aria-label="Close">Close</button></header><div id="partner-body"></div><footer class="notice" id="partner-status" role="status"></footer></dialog>
 <dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="ghost" id="detail-close" aria-label="Close">Close</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
 <section class="login" id="login"><div class="login-box"><h2>Admin sign in</h2><p>Enter the server admin key to view accounts and billing status.</p><form id="login-form"><input id="admin-key" type="password" autocomplete="current-password" placeholder="Admin key" required><button type="submit">Continue</button><div id="login-error" class="error" role="status"></div></form></div></section>
 </body></html>`;
@@ -197,6 +205,8 @@ accounts.billing = {
   },
 }; // admin actions follow the account's payment provider
 const auth = createAuth({ send, readBody, ledger, accounts }); // sign-in: email code or Google (auth.mjs)
+const partners = createPartners({ send, readBody, ledger, accounts }); // referral links and partner dashboards (partners.mjs)
+accounts.signedIn = partners.signedIn;
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -207,6 +217,7 @@ const server = createServer(async (req, res) => {
     // Lightweight Render health check and optional external uptime ping. Keep this ahead of
     // account/API handlers so a probe never creates state or starts an expensive capture.
     if (req.method === "GET" && path === "/healthz") return send(res, 200, { status: "ok" });
+    if (await partners.handle(req, res, path, ip)) return; // (before accounts: it answers its own /api/admin/partners)
     if (await accounts.handle(req, res, path, ip)) return;
     if (await auth.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
@@ -309,4 +320,4 @@ server.listen(PORT, () => {
   console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`);
   log.info("web server started", { port: PORT, live_demo: Boolean(settings().token), ai_edits: Boolean(ai.on()) });
 });
-for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs(), partners.flush()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s

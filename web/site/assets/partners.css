@@ -1,0 +1,86 @@
+/* The partner dashboard (/partners): partners.js draws it inside the account cards of billing.css. */
+.partner-wrap { width: min(1040px, 100% - 40px); display: grid; gap: 18px; }
+#partner-root { display: grid; gap: 18px; }
+.partner-wrap > *, #partner-root > * { min-width: 0; } /* (a wide table scrolls inside its card instead of widening the page) */
+#partner-root > .account-card:only-child { width: min(760px, 100%); justify-self: center; }
+.account-card h3 { margin: 0 0 12px; font-size: 17px; }
+
+.pd-hello { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.pd-hello h2 { margin: 0; }
+.pd-deal { padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+.pd-deal.paused, .pd-deal.ended { background: var(--soft); color: var(--muted); }
+.pd-link { display: flex; gap: 10px; }
+.pd-link .btn { min-height: 46px; }
+.pd-link input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg); color: var(--ink); font: 500 15px var(--mono); }
+.pd-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.pd-code b { color: var(--ink); font-family: var(--mono); }
+.pd-help { margin: 10px 0 0; font-size: 14px; }
+.pd-deep { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.pd-deep li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.pd-deep span { color: var(--ink-2); font-weight: 600; min-width: 130px; }
+.pd-deep code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pd-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pd-tile { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.pd-tile span { display: block; color: var(--muted); font-size: 13.5px; }
+.pd-tile strong { display: block; margin-top: 6px; color: var(--ink); font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pd-tile small { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+
+.pd-goal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 22px 0 8px; font-size: 14.5px; }
+.pd-goal b { color: var(--ink); }
+.pd-goal span { color: var(--muted); }
+.pd-meter { display: flex; gap: 2px; height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.pd-meter i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.pd-meter i.held { background: var(--accent-line); }
+
+.pd-chart { margin-top: 26px; }
+.pd-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.pd-chart-head span { color: var(--muted); font-size: 13.5px; }
+.pd-plot { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 10px; height: 150px; }
+.pd-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.pd-bars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; align-items: end; margin: 0; padding: 0 0 8px; list-style: none; border-bottom: 1px solid var(--line-2); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat; }
+.pd-bars li { position: relative; display: flex; align-items: flex-end; height: 100%; cursor: default; outline: none; }
+.pd-bars li i { display: block; width: 100%; max-width: 18px; margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--accent); }
+.pd-bars li:hover i, .pd-bars li:focus-visible i { background: var(--accent-2); }
+.pd-bars li:focus-visible { box-shadow: 0 0 0 2px var(--accent-line); border-radius: 4px; }
+.pd-bars li.has-signup::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ink); }
+.pd-tip { position: absolute; top: 6px; display: grid; gap: 2px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-lg); color: var(--ink-2); font-size: 12.5px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.pd-tip b { color: var(--ink); }
+.pd-dates { display: flex; justify-content: space-between; margin: 8px 0 0 28px; color: var(--muted); font-size: 12px; }
+.pd-key { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12.5px; }
+.pd-key i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.pd-table { margin-top: 12px; font-size: 14px; overflow-x: auto; }
+.pd-table summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.pd-table table, .pd-people table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; }
+.pd-table th, .pd-table td, .pd-people th, .pd-people td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pd-table th, .pd-people th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.pd-table td { font-variant-numeric: tabular-nums; }
+
+.pd-scroll { overflow-x: auto; }
+.pd-people table { min-width: 560px; }
+.pd-people td small { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.pd-who { color: var(--ink); font-family: var(--mono); font-size: 13.5px; }
+.pd-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.pd-pill.verified { background: rgba(13, 138, 97, .12); color: var(--ok); }
+.pd-pill.subscribed { background: var(--accent-soft); color: var(--accent); }
+.pd-pill.refunded, .pd-pill.not-counted { color: var(--muted); }
+
+.pd-payouts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pd-payouts li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.pd-payouts b { color: var(--ink); }
+.pd-payouts span { color: var(--muted); font-size: 14px; }
+
+.pd-how dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 22px; margin: 0; font-size: 14.5px; }
+.pd-how dt { color: var(--ink); font-weight: 600; }
+.pd-how dd { margin: 0; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .pd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-tile strong { font-size: 23px; }
+  .pd-link { flex-direction: column; }
+  .pd-deep li { justify-content: space-between; }
+  .pd-deep code { order: 3; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .pd-how dl { grid-template-columns: 1fr; gap: 2px; }
+  .pd-how dd { margin-bottom: 10px; }
+  .pd-bars { gap: 1px; }
+}

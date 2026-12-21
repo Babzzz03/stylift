@@ -54,7 +54,8 @@ export function createAiPanel(host: AiHost) {
   // sign-in (web/auth.mjs): what the server offers, who is signed in, and the form while it's open
   let auth: { email: boolean; google: string } = { email: false, google: "" };
   let signedIn = "";
-  let signin: { step: "email" | "code"; email: string; busy: boolean; note: string; bad?: boolean; then?: () => void } | null = null;
+  // (ref: a partner's referral code typed at sign-in, counted for that partner once the sign-in works: web/partners.mjs)
+  let signin: { step: "email" | "code"; email: string; ref?: string; busy: boolean; note: string; bad?: boolean; then?: () => void } | null = null;
   let problem = "";
   let busy = "";
   let error: { text: string; plans?: boolean } | null = null;
@@ -192,10 +193,17 @@ export function createAiPanel(host: AiHost) {
     token = String(result.token || "");
     signedIn = String(result.email || "");
     await store()?.set({ [ACCOUNT]: { server, token } });
-    const then = signin?.then;
+    const then = signin?.then, ref = signin?.ref || "";
     signin = null;
     host.toast(`Signed in as ${signedIn}`);
     await connect();
+    if (ref) {
+      try {
+        const r = await api("/api/partners/claim", { code: ref, how: "code" });
+        if (r.claimed) host.toast(`Referral code applied: ${String(r.partner || ref)}`);
+        else if (r.reason === "unknown") host.toast("That referral code isn't one we know.", true);
+      } catch { /* an older server, without partners: the sign-in still worked */ }
+    }
     then?.();
   }
   async function sendCode(email: string): Promise<void> {
@@ -280,13 +288,20 @@ export function createAiPanel(host: AiHost) {
       field.placeholder = "you@example.com";
       field.value = signin.email;
       field.disabled = signin.busy;
+      const ref = h("input", "ai-field");
+      ref.placeholder = "Referral code (optional)";
+      ref.autocomplete = "off";
+      ref.maxLength = 32;
+      ref.value = signin.ref || "";
+      ref.disabled = signin.busy;
+      ref.addEventListener("input", () => { if (signin) signin.ref = ref.value.trim().toLowerCase(); });
       if (auth.email) {
         const go = h("button", "tb-primary ai-wide", signin.busy ? "Sending…" : "Email me a code");
         go.type = "submit";
         go.disabled = signin.busy;
-        box.append(field, go);
+        box.append(field, ref, go);
         box.addEventListener("submit", (e) => { e.preventDefault(); void sendCode(field.value.trim()); });
-      }
+      } else box.append(ref);
       if (auth.google) {
         const g = h("button", "ai-google ai-wide");
         g.type = "button";

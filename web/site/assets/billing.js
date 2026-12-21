@@ -38,6 +38,18 @@
     if (!response.ok) throw Object.assign(new Error(result.error || `Request failed (${response.status}).`), { status: response.status, code: result.code });
     return result;
   }
+  // a partner's link remembered by site.js (60 days): this signed-in account is counted for that partner (partners.mjs
+  // decides whether it can be: new customers only, one partner each); it's forgotten once the server has answered
+  async function claimReferral() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem("sl-ref") || "null"); } catch { /* nothing kept */ }
+    if (!saved?.code || !token) return;
+    if (!(Date.now() - Number(saved.at) < 60 * 86400000)) { localStorage.removeItem("sl-ref"); return; }
+    try {
+      await api("/api/partners/claim", { code: saved.code, how: "link" });
+      localStorage.removeItem("sl-ref");
+    } catch { /* kept, to try again at the next sign-in or checkout */ }
+  }
   function message(text, kind = "") {
     const note = el("p", `account-note ${kind}`, text);
     note.setAttribute("role", "status");
@@ -92,6 +104,7 @@
           email = String(result.email || emailToVerify);
           emailToVerify = "";
           busy = false;
+          await claimReferral();
           await renderAccount();
           if (wanted) await checkout(wanted, intervalWanted);
         }
@@ -134,6 +147,7 @@
     busy = true;
     renderAccount(`Opening ${currency === "NGN" ? "Paystack" : "Stripe"} checkout…`);
     try {
+      await claimReferral();
       const result = await api("/api/billing/checkout", { plan, interval, currency });
       const url = new URL(String(result.url || ""));
       const valid = result.provider === "stripe-test" ? url.origin === "https://checkout.stripe.com" : url.origin === "https://checkout.paystack.com";
@@ -228,6 +242,7 @@
       renderSignIn("Couldn’t load account settings. Check your connection and refresh the page.");
       return;
     }
+  if (token) await claimReferral();
   if (token) await renderAccount(returnedFromPayment ? "Returned from checkout. The payment provider may take a moment to update your plan." : "");
   else renderSignIn(returnedFromPayment ? "Returned from checkout. Sign in to view your plan status." : "");
   }

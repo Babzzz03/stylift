@@ -122,7 +122,8 @@
         row("Account ID", d.id), row("Sign-in email", dash(d.signInEmail)), row("Billing email", dash(d.billingEmail)),
         row("Created", dash(d.createdAt)), row("Signed-in devices", dash(d.devices))),
       h("section", {}, h("h3", {}, "Plan and credits"),
-        row("Plan", `${d.plan}${d.planSource === "manual" ? " (given by hand)" : ""}`),
+        row("Plan", `${d.plan}${d.planSource === "manual" ? " (given by hand)" : d.planSource === "partner" ? " (partner access)" : ""}`),
+        d.referral ? row("Referred by", `${d.referral.partner}${d.referral.code ? ` (${d.referral.code})` : ""} · ${d.referral.how} · ${date(d.referral.at)}${d.referral.counted ? "" : " · not counted"}`) : null,
         row("AI credits this month", `${d.credits.used} used of ${d.credits.total} · resets ${date(d.credits.resets)}`),
         h("div", { className: "acts" }, h("button", { type: "button", className: "ghost", disabled: !d.credits.used, on: { click: () => act("credits", { action: "reset" }, "Give this account all of this month's credits back?") } }, "Reset this month's credits"))),
       h("section", {}, h("h3", {}, "Subscription"),
@@ -173,7 +174,185 @@
   $("#detail-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
 
+  // ── partners (partners.mjs): each one's link, deal and numbers; payouts; referrals ──
+  const ptDialog = $("#partner"), ptBody = $("#partner-body"), ptTitle = $("#partner-title"), ptStatus = $("#partner-status"), ptRows = $("#partners");
+  const usd = (cents) => money(cents, "USD");
+  const PAYS = { paid: "Paying subscribers", signup: "Verified sign-ups" };
+  const STATUS = { verified: "Verified", subscribed: "Subscribed", refunded: "Refunded", "signed-up": "Signed up", linked: "Linked, no purchase", "not-counted": "Not counted" };
+  let partnerId = "", partnerSettings = { countTest: false };
+  const pbadge = (s) => h("span", { className: "pill " + ({ active: "active", paused: "pending", ended: "expired", verified: "active", subscribed: "pending", refunded: "attention", "not-counted": "expired" }[s] || "") }, STATUS[s] || s);
+  async function loadPartners() {
+    $("#pt-status").textContent = "Loading partners…";
+    const r = await api("/api/admin/partners");
+    partnerSettings = r.settings || partnerSettings;
+    const t = r.totals;
+    number("#pt-partners", t.partners); $("#pt-active").textContent = `${t.active} active`;
+    number("#pt-clicks", t.clicks30); $("#pt-visitors").textContent = `${Number(t.visitors30 || 0).toLocaleString()} visitors`;
+    number("#pt-signups", t.signups); number("#pt-subs", t.subscribers); number("#pt-verified", t.verified);
+    $("#pt-owed").textContent = usd(t.owed); $("#pt-paid").textContent = `${usd(t.paid)} paid so far`;
+    ptRows.replaceChildren(...r.partners.map((p) => h("tr", {},
+      h("td", {}, h("span", {}, p.name), h("small", { className: "bits" }, p.email)),
+      h("td", { className: "id" }, p.code),
+      h("td", {}, p.dealText, h("small", { className: "bits" }, `${PAYS[p.pays]}${p.pays === "paid" ? ` · ${p.holdDays} day hold` : ""}${p.access ? ` · ${p.access} access` : ""}`)),
+      h("td", {}, Number(p.stats.clicks).toLocaleString(), h("small", { className: "bits" }, `${Number(p.stats.clicks30).toLocaleString()} in 30 days`)),
+      h("td", {}, p.stats.signups),
+      h("td", {}, p.stats.subscribers, p.stats.pending ? h("small", { className: "bits" }, `${p.stats.pending} on hold`) : null),
+      h("td", {}, p.stats.target ? `${p.stats.verified} / ${p.stats.target}` : p.stats.verified, p.stats.flagged ? h("small", { className: "bits" }, `${p.stats.flagged} flagged`) : null),
+      h("td", {}, usd(p.stats.earned)),
+      h("td", {}, usd(p.stats.owed)),
+      h("td", {}, pbadge(p.status)),
+      h("td", {}, h("button", { type: "button", className: "ghost", on: { click: () => openPartner(p.id) } }, "Details")))));
+    if (!r.partners.length) ptRows.append(h("tr", {}, h("td", { colSpan: 11, className: "empty" }, "No partners yet. Add one with New partner.")));
+    $("#pt-foot").textContent = `Each partner signs in at ${r.settings?.site || ""}/partners with their email to see their own dashboard. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout here so it shows on their dashboard.${partnerSettings.countTest ? "" : " Test-mode payments aren't counted as subscribers on this server."}`;
+    $("#pt-status").textContent = "Partners updated.";
+  }
+  /** The partner form: new (p null) or a change to p. */
+  function partnerForm(p, onSave) {
+    const field = (label, input, hint) => h("label", { className: "field" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
+    const input = (name, value, props = {}) => h("input", { name, value: value ?? "", ...props });
+    const select = (name, value, options) => { const s = h("select", { name }, ...Object.entries(options).map(([v, t]) => h("option", { value: v }, t))); s.value = value; return s; };
+    const d = p?.deal || { type: "per", amount: 1000, target: 15, cap: 0 };
+    const f = {
+      name: input("name", p?.name, { required: true, maxLength: 80, placeholder: "Ada Designs" }),
+      email: input("email", p?.email, { type: "email", required: true, placeholder: "ada@example.com" }),
+      code: input("code", p?.code, { required: true, maxLength: 32, placeholder: "ada", pattern: "[a-z0-9][a-z0-9\\-]{1,30}[a-z0-9]" }),
+      pays: select("pays", p?.pays || "paid", { paid: "Paying subscribers", signup: "Verified sign-ups (free accounts)" }),
+      type: select("type", d.type, { per: "An amount for each one", fixed: "A fixed amount at a target" }),
+      amount: input("amount", (d.amount / 100).toString(), { type: "number", min: "0", step: "0.01", required: true }),
+      target: input("target", String(d.target || 15), { type: "number", min: "1", step: "1" }),
+      cap: input("cap", d.cap ? String(d.cap) : "", { type: "number", min: "0", step: "1", placeholder: "No limit" }),
+      holdDays: input("holdDays", String(p?.holdDays ?? 14), { type: "number", min: "0", max: "120", step: "1" }),
+      access: select("access", p ? p.access : "pro", { "": "None", pro: "Pro", team: "Team" }),
+      status: select("status", p?.status || "active", { active: "Active", paused: "Paused (stops new referrals)", ended: "Ended (also removes access)" }),
+      note: h("textarea", { name: "note", value: p?.note || "", maxLength: 500, rows: 2, placeholder: "Private note, for example what was agreed and where" }),
+    };
+    if (!p) f.name.addEventListener("input", () => { if (!f.code.dataset.typed) f.code.value = f.name.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32); });
+    f.code.addEventListener("input", () => { f.code.dataset.typed = "1"; });
+    const targetField = field("Target (verified)", f.target), capField = field("Most paid for", f.cap, "Leave empty for no limit");
+    const holdField = field("Hold before verified (days)", f.holdDays, "Time for a refund to come first");
+    const sync = () => { targetField.hidden = f.type.value !== "fixed"; capField.hidden = f.type.value !== "per"; holdField.hidden = f.pays.value !== "paid"; };
+    f.type.addEventListener("change", sync); f.pays.addEventListener("change", sync);
+    const preset = (type, amount, target) => h("button", { type: "button", className: "ghost", on: { click: () => { f.type.value = type; f.amount.value = String(amount); if (target) f.target.value = String(target); else f.cap.value = ""; f.pays.value = "paid"; sync(); } } }, type === "fixed" ? `$${amount} for ${target} verified` : `$${amount} for each verified`);
+    const save = h("button", { type: "submit", className: "refresh" }, p ? "Save changes" : "Add partner");
+    const form = h("form", { className: "pform", on: { submit: async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(Object.entries(f).filter(([k]) => p || k !== "status").map(([k, el]) => [k, el.value.trim()]));
+      for (const k of ["target", "holdDays"]) if (body[k] !== "") body[k] = Number(body[k]);
+      body.cap = body.cap === "" ? "" : Number(body.cap);
+      body.amount = Number(body.amount);
+      save.disabled = true;
+      try { await onSave(body); } finally { save.disabled = false; }
+    } } },
+      h("div", { className: "grid2" }, field("Name", f.name), field("Email", f.email, "They sign in with this to see their dashboard"), field("Code", f.code, "Their link ends in ?ref= and this code"), field("Premium access", f.access, "Given to their account while the partnership runs")),
+      h("div", { className: "acts" }, h("span", { className: "muted" }, "Quick fill:"), preset("fixed", 150, 15), preset("per", 10, 0)),
+      h("div", { className: "grid2" }, field("What counts", f.pays), field("Deal", f.type), field("Amount (USD)", f.amount), targetField, capField, holdField, p ? field("Status", f.status) : null),
+      field("Note", f.note),
+      h("div", { className: "acts" }, save));
+    sync();
+    return form;
+  }
+  async function newPartner() {
+    partnerId = "";
+    ptTitle.textContent = "New partner";
+    ptStatus.textContent = "";
+    ptBody.replaceChildren(h("section", {}, partnerForm(null, async (body) => {
+      ptStatus.textContent = "Adding…";
+      try { const d = await api("/api/admin/partners", { method: "POST", body: JSON.stringify(body) }); partnerId = d.id; renderPartner(d); ptStatus.textContent = "Partner added. Send them their link and the dashboard address."; loadPartners().catch(() => {}); }
+      catch (e) { ptStatus.textContent = e.message; }
+    })));
+    if (!ptDialog.open) ptDialog.showModal();
+  }
+  async function partnerAct(path, body, confirmText) {
+    if (confirmText && !confirm(confirmText)) return;
+    ptStatus.textContent = "Working…";
+    try {
+      renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}${path}`, { method: "POST", body: JSON.stringify(body || {}) }));
+      ptStatus.textContent = "Done.";
+      loadPartners().catch(() => {});
+    } catch (e) { ptStatus.textContent = e.message; }
+  }
+  function renderPartner(d) {
+    ptTitle.textContent = d.name;
+    const s = d.stats;
+    const copy = (text) => h("button", { type: "button", className: "ghost", on: { click: async (e) => { try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; } catch { prompt("Copy:", text); } } } }, "Copy");
+    const payoutForm = (() => {
+      const amount = h("input", { type: "number", min: "0.01", step: "0.01", placeholder: "Amount (USD)", value: s.owed ? (s.owed / 100).toString() : "" });
+      const when = h("input", { type: "date", value: new Date().toISOString().slice(0, 10), "aria-label": "Paid on" });
+      const method = h("input", { placeholder: "How (Payoneer, bank…)", maxLength: 40 });
+      const note = h("input", { placeholder: "Reference or note", maxLength: 200 });
+      return h("form", { className: "inline", on: { submit: (e) => { e.preventDefault(); partnerAct("/payouts", { amount: Number(amount.value), date: when.value, method: method.value, note: note.value }, `Record a payout of ${usd(Math.round(Number(amount.value) * 100))} to ${d.name}? This only records it; send the money yourself.`); } } },
+        amount, when, method, note, h("button", { type: "submit", className: "ghost" }, "Record payout"));
+    })();
+    const addForm = (() => {
+      const email = h("input", { type: "email", placeholder: "Their StyleLift email", required: true });
+      return h("form", { className: "inline", on: { submit: (e) => { e.preventDefault(); partnerAct("/referrals", { email: email.value.trim() }, `Count ${email.value.trim()} as referred by ${d.name}?`); } } },
+        email, h("button", { type: "submit", className: "ghost" }, "Count by hand"));
+    })();
+    ptBody.replaceChildren(
+      h("section", {}, h("h3", {}, "Link and deal"),
+        h("div", { className: "kv" }, h("span", {}, "Link"), h("b", {}, d.link, " ", copy(d.link))),
+        h("div", { className: "kv" }, h("span", {}, "Dashboard"), h("b", {}, `${location.origin}/partners`, " ", copy(`${location.origin}/partners`))),
+        row("Code", d.code), row("Email", d.email), row("Deal", d.dealText), row("What counts", PAYS[d.pays] + (d.pays === "paid" ? `, verified after ${d.holdDays} days without a refund` : "")),
+        row("Premium access", d.access || "None"), row("Status", pbadge(d.status)), row("Added", date(d.createdAt)), d.note ? row("Note", d.note) : null),
+      h("section", {}, h("h3", {}, "Numbers"),
+        row("Clicks", `${Number(s.clicks).toLocaleString()} (${Number(s.visitors).toLocaleString()} visitors)`),
+        row("Sign-ups", s.signups), row("Subscribers", `${s.subscribers}${s.pending ? ` (${s.pending} still on hold)` : ""}${s.refunded ? ` · ${s.refunded} refunded` : ""}`),
+        row("Verified", s.target ? `${s.verified} of ${s.target}` : s.verified),
+        row("Earned", `${usd(s.earned)}${s.pendingEarnings ? ` · ${usd(s.pendingEarnings)} more once holds end` : ""}`),
+        row("Paid", usd(s.paid)), row("Owed", usd(s.owed)),
+        s.flagged || s.rejected ? row("Checks", `${s.flagged} flagged · ${s.rejected} not counted`) : null,
+        partnerSettings.countTest ? null : h("p", { className: "muted" }, "Test-mode payments aren't counted as subscribers on this server.")),
+      h("section", {}, h("h3", {}, "Payouts"),
+        d.payouts.length ? h("table", { className: "mini" }, h("thead", {}, h("tr", {}, ...["Date", "Amount", "How", "Note", ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, ...d.payouts.map((x) => h("tr", {}, h("td", {}, date(x.at)), h("td", {}, usd(x.amount)), h("td", {}, dash(x.method)), h("td", {}, dash(x.note)),
+            h("td", {}, h("button", { type: "button", className: "ghost", on: { click: () => partnerAct("/payouts", { remove: x.id }, `Remove this ${usd(x.amount)} payout from the record?`) } }, "Remove"))))))
+          : h("p", { className: "muted" }, "No payouts recorded yet."),
+        payoutForm),
+      h("section", {}, h("h3", {}, `Referrals (${d.referrals.length})`),
+        d.referrals.length ? h("div", { className: "table-scroll" }, h("table", { className: "mini" }, h("thead", {}, h("tr", {}, ...["Email", "Came", "How", "Status", "Checks", ""].map((x) => h("th", {}, x)))),
+          h("tbody", {}, ...d.referrals.map((r) => h("tr", {},
+            h("td", {}, dash(r.email), h("small", { className: "bits" }, `${r.plan}${r.subscribedAt ? ` · paid ${date(r.subscribedAt)}` : ""}`)),
+            h("td", {}, date(r.at)), h("td", {}, r.how),
+            h("td", {}, pbadge(r.status), r.verifiesOn && r.status === "subscribed" ? h("small", { className: "bits" }, `verified on ${date(r.verifiesOn)}`) : null),
+            h("td", {}, r.flags.length ? h("small", { className: "bits warn" }, r.flags.join("; ")) : ""),
+            h("td", {}, h("button", { type: "button", className: r.rejected ? "ghost" : "danger", on: { click: () => partnerAct(`/referrals/${encodeURIComponent(r.account)}`, { action: r.rejected ? "restore" : "reject" }, r.rejected ? "Count this referral again?" : "Stop counting this referral for the partner? Use it for fakes, duplicates or self referrals.") } }, r.rejected ? "Count again" : "Don't count")))))))
+          : h("p", { className: "muted" }, "Nobody has come through this partner yet."),
+        h("p", { className: "muted" }, "Someone came through this partner but didn't use the link or code? Count their account by hand:"), addForm),
+      h("section", {}, h("h3", {}, "Change"), partnerForm(d, async (body) => {
+        ptStatus.textContent = "Saving…";
+        if (body.code !== d.code && !confirm(`Change the code from ${d.code} to ${body.code}? Links with the old code will stop working.`)) { ptStatus.textContent = ""; return; }
+        try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { method: "POST", body: JSON.stringify(body) })); ptStatus.textContent = "Saved."; loadPartners().catch(() => {}); }
+        catch (e) { ptStatus.textContent = e.message; }
+      })),
+    );
+  }
+  async function openPartner(id) {
+    partnerId = id;
+    ptTitle.textContent = "Loading…";
+    ptBody.replaceChildren();
+    ptStatus.textContent = "";
+    if (!ptDialog.open) ptDialog.showModal();
+    try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(id)}`)); }
+    catch (e) { ptStatus.textContent = e.message; }
+  }
+  $("#pt-new").addEventListener("click", () => void newPartner());
+  $("#partner-close").addEventListener("click", () => ptDialog.close());
+  ptDialog.addEventListener("click", (e) => { if (e.target === ptDialog) ptDialog.close(); });
+
+  // the two tabs: accounts and partners
+  let tab = "accounts";
+  const TABS = { accounts: ["Accounts & billing", "Manage StyleLift access and review subscription status."], partners: ["Partners", "Referral links, each partner's numbers, and what you owe them."] };
+  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    for (const x of document.querySelectorAll(".tab")) x.setAttribute("aria-pressed", String(x === b));
+    $("#tab-accounts").hidden = tab !== "accounts";
+    $("#tab-partners").hidden = tab !== "partners";
+    [$("#intro-title").textContent, $("#intro-text").textContent] = TABS[tab];
+    refresh().catch((e) => { (tab === "partners" ? $("#pt-status") : status).textContent = e.message; });
+  });
+
   async function refresh() {
+    if (tab === "partners") return loadPartners();
     await loadSummary(); await loadUsers();
   }
   async function signIn(candidate) {

@@ -401,7 +401,7 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
       signInEmail: String(a.email || ""),
       billingEmail: String(b.email || ""),
       plan: a.plan,
-      planSource: a.planSource === "manual" ? "manual" : b.provider || (a.plan === "free" ? "free" : "manual"),
+      planSource: a.planSource === "manual" || a.planSource === "partner" ? a.planSource : b.provider || (a.plan === "free" ? "free" : "manual"),
       createdAt: a.since || "",
       devices: 1 + (a.tokens || []).length,
       credits: { used: a.used || 0, total: view.total, left: view.left, resets: view.resets },
@@ -419,8 +419,11 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
   /** An account in full, for the admin's detail view: its payments and what the admin did to it. */
   const userDetail = async (id) => {
     const a = ledger.data.accounts[id];
+    const partner = a.referral ? ledger.data.partners?.list?.[a.referral.partner] : null;
     return {
       ...(await safeUser(id)),
+      // which partner brought it (partners.mjs), for the admin
+      referral: a.referral ? { partner: partner?.name || "a removed partner", code: partner?.code || "", at: a.referral.at, how: a.referral.how, counted: !a.referral.rejected } : null,
       payments: (a.payments || []).slice(-50).reverse(),
       log: (ledger.data.adminLog || []).filter((x) => x.account === id).slice(-20).reverse(),
     };
@@ -439,6 +442,11 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
     /** The billing module's admin actions ({ sync, cancel, refund }), set by the server once billing is made. */
     billing: null,
     on: () => !!ledger,
+    /** For the other admin routes (partners.mjs): is the admin set up, and is this request the admin. */
+    adminOn: () => !!adminKey,
+    isAdmin: (req, ip) => adminAllowed(req, ip),
+    /** Called after every sign-in (auth.mjs) with the account and its email; the server sets it (partners.mjs). */
+    signedIn: null,
     async create(ip) {
       if (!limit("new:" + ip, 3, DAY)) throw problem(429, "Too many new accounts from this connection today. Try again tomorrow.");
       const made = await ledger.create();

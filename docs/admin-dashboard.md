@@ -23,3 +23,9 @@ shows account tokens, their hashes, or Paystack secrets.
 `render.yaml` declares `STYLELIFT_ADMIN_KEY` as a secret value (`sync: false`). Never put it in Git, a URL, or a shared screenshot.
 
 Customers can still cancel themselves through Paystack's subscription manager (Studio's AI tab → Manage subscription).
+
+## Partners
+
+The **Partners** tab lists referral partners (creators and affiliates) with their clicks, sign-ups, subscribers,
+verified subscribers, earnings and what's owed. Add partners, set each deal, record payouts and stop counting a
+suspicious referral there. Each partner has their own dashboard at `/partners`. See `docs/partners.md`.

@@ -93,6 +93,7 @@ export function createAuth({ send, readBody, ledger, accounts, settings = authSe
     }
     if (!id) id = await ledger.createFor(email);
     const token = await ledger.addToken(id);
+    await accounts.signedIn?.(id, email); // (a partner's account gets the access its deal includes: partners.mjs)
     return { token, email, account: { id, ...(await ledger.view(id)) } };
   }
 

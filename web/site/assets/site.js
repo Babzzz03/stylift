@@ -16,6 +16,23 @@ document.documentElement.classList.add("js");
 
     for (const y of $$("[data-year]")) y.textContent = String(new Date().getFullYear());
 
+    // a partner's link (?ref=<code>, on any page): the visit is counted for the partner, and this browser remembers the
+    // code for 60 days (only once the server knows it), so the partner gets the credit when the visitor signs up or
+    // subscribes (billing.js). The address bar is left without it.
+    try {
+      const here = new URL(location.href), code = (here.searchParams.get("ref") || "").trim().toLowerCase();
+      if (code) {
+        here.searchParams.delete("ref");
+        history.replaceState(history.state, "", here.pathname + here.search + here.hash);
+        if (/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(code)) {
+          fetch("/api/partners/click", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }), keepalive: true })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => { if (d?.ok) localStorage.setItem("sl-ref", JSON.stringify({ code, at: Date.now() })); })
+            .catch(() => {});
+        }
+      }
+    } catch { /* a partner link must never break the page */ }
+
     // light or dark (theme.js chose before the page drew): the sun and moon button switches, and the choice is kept
     for (const b of $$("[data-theme-toggle]")) {
       const root = document.documentElement;

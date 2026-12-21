@@ -136,6 +136,7 @@ export function createPaystack({ send, readBody, ledger, accounts, settings = pa
       paidAt: verified.paid_at || new Date(now()).toISOString(),
       plan: offer.plan,
       interval: offer.interval,
+      provider: "paystack-test", // (partners.mjs leaves test payments out on the real site)
       status: "paid",
       refunded: 0,
     });
