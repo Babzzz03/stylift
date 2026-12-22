@@ -144,8 +144,10 @@ export function extractDesignTokens(): DesignTokens {
     return Number.isNaN(n) ? 400 : n;
   }
   function primaryFamily(stack: string): string {
-    const first = splitTopLevel(stack)[0] || stack;
-    return first.replace(/['"]/g, "").trim();
+    const first = (splitTopLevel(stack)[0] || stack).replace(/['"]/g, "").trim();
+    // Next.js (next/font) renames each font to __Name_hash (and __Name_Fallback_hash): the font people install is Name
+    const next = /^__([A-Za-z0-9_]+?)_(?:Fallback_)?[0-9a-f]{5,8}$/.exec(first);
+    return next ? next[1].replace(/_/g, " ") : first;
   }
   function sizePx(size: string): number {
     const n = parseFloat(size);
@@ -223,7 +225,10 @@ export function extractDesignTokens(): DesignTokens {
       "border-bottom-right-radius",
       "border-bottom-left-radius",
     ]) {
-      const v = cs.getPropertyValue(corner).trim();
+      let v = cs.getPropertyValue(corner).trim();
+      // a pill (Tailwind's rounded-full is calc(infinity * 1px), which Chrome reports as 1.67772e+07px or 3.35544e+07px):
+      // written the way people write it
+      if (/^[\d.]+(e\+?\d+)?px$/i.test(v) && parseFloat(v) >= 999) v = "9999px";
       if (v && v !== "0px" && v !== "0") {
         radiusCounts.set(v, (radiusCounts.get(v) || 0) + 1);
       }

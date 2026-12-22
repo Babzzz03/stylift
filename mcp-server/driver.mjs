@@ -75,8 +75,11 @@ export const SITE_FORMATS = {
 };
 
 export class StyleLift {
-  constructor({ outRoot = process.env.STYLELIFT_OUT || join(homedir(), "StyleLift", "exports"), idleMs = 10 * 60000 } = {}) {
+  // prepare: optional JavaScript run in the page after it loads and before the capture (scripted captures, like
+  // closing a demo's promo banner); the panel's buttons do the rest as usual
+  constructor({ outRoot = process.env.STYLELIFT_OUT || join(homedir(), "StyleLift", "exports"), idleMs = 10 * 60000, prepare = "" } = {}) {
     this.outRoot = outRoot;
+    this.prepare = prepare;
     this.idleMs = idleMs;
     this.queue = Promise.resolve();
     this.proc = null;
@@ -149,6 +152,13 @@ export class StyleLift {
       // the page laid out at 1440 × 900, the size the copies are made for
       try { const st = cdp(site.webSocketDebuggerUrl); await st.ready; await st.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); setTimeout(() => st.close(), 3600000); } catch {}
       await sleep(9000); // load, fonts, the site's own entrance
+      if (this.prepare) {
+        const pg = cdp(site.webSocketDebuggerUrl);
+        await pg.ready;
+        await pg.send("Runtime.evaluate", { expression: this.prepare, awaitPromise: true }).catch((e) => log("prepare failed:", e.message));
+        pg.close();
+        await sleep(800);
+      }
       await this.sw.send("Runtime.evaluate", { expression: `chrome.tabs.create({ url: chrome.runtime.getURL("src/panel/index.html"), active: false })`, awaitPromise: true });
       const want = `chrome-extension://${this.extId}/src/panel/index.html`;
       for (let i = 0; i < 50 && !panelT; i++) { panelT = (await this.json("/json/list")).find((t) => t.url === want); if (!panelT) await sleep(200); }
@@ -161,7 +171,7 @@ export class StyleLift {
         return r.result.value;
       };
       const activate = async () => { await fetch(`http://127.0.0.1:${this.port}/json/activate/${site.id}`); await sleep(300); };
-      const click = (t) => ev(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(t)})); if (!b) throw new Error("no button " + ${JSON.stringify(t)}); b.click(); return true; })()`);
+      const click = (t) => ev(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(t)})); if (!b) throw new Error("no button " + ${JSON.stringify(t)} + " (the panel shows: " + [...document.querySelectorAll("button")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()).filter(Boolean).slice(0, 12).join(" | ") + "; status: " + (document.querySelector("#status")?.textContent || "").trim() + ")"); b.click(); return true; })()`);
       const status = async () => ({ text: await ev(`document.querySelector("#status").textContent`), error: await ev(`document.querySelector("#status").classList.contains("error")`) });
       await activate();
       for (let i = 0; i < 40; i++) { if (await ev(`!!document.querySelector("#source-btn")`)) break; await sleep(300); }
@@ -184,8 +194,12 @@ export class StyleLift {
   /** Clicks scope → button, waits for the panel to say it is done and for the download; moves it to `dir`. */
   async exportWith(url, scope, fmt, { pages, timeoutMs = 25 * 60000, dir } = {}) {
     return this.withPage(url, async ({ ev, click, status, activate, panelLog }) => {
-      await ev(`(document.querySelector("#source-btn").click(), true)`);
-      await sleep(500);
+      // the source view opens once the panel has found the page's tab (slower on some pages): click again if it hasn't
+      const hasScope = () => ev(`[...document.querySelectorAll("button")].some((b) => b.textContent.trim().startsWith(${JSON.stringify(scope)}))`);
+      for (let i = 0; i < 40 && !(await hasScope()); i++) {
+        if (i % 10 === 0) { await activate(); await ev(`(document.querySelector("#source-btn").click(), true)`); }
+        await sleep(500);
+      }
       await click(scope);
       await sleep(300);
       if (pages) await ev(`(() => { const i = document.querySelectorAll(".src-opts input[type=number]")[0]; if (!i) return false; i.value = "${Number(pages)}"; i.dispatchEvent(new Event("change")); i.dispatchEvent(new Event("input")); return true; })()`);

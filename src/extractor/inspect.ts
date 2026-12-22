@@ -220,7 +220,8 @@ export function pickAndInspectComponent(): Promise<ComponentBlueprint | null> {
       const fam = (cs.fontFamily.split(",")[0] || "").replace(/['"]/g, "").trim();
       if (fam) fonts.add(fam);
       for (const corner of ["border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius"]) {
-        const v = cs.getPropertyValue(corner).trim();
+        const raw = cs.getPropertyValue(corner).trim();
+        const v = /^[\d.]+(e\+?\d+)?px$/i.test(raw) && parseFloat(raw) >= 999 ? "9999px" : raw; // a pill, as people write it
         if (v && v !== "0px") radii.add(v);
       }
       if (cs.boxShadow && cs.boxShadow !== "none") shadows.add(cs.boxShadow);
