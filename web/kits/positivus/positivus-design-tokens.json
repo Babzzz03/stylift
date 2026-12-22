@@ -1,0 +1,108 @@
+{
+  "color": {
+    "6": {
+      "$value": "#18181b",
+      "$type": "color"
+    },
+    "7": {
+      "$value": "#292a32",
+      "$type": "color"
+    },
+    "black": {
+      "$value": "#000000",
+      "$type": "color"
+    },
+    "gray": {
+      "$value": "#f3f3f3",
+      "$type": "color"
+    },
+    "dark": {
+      "$value": "#191a23",
+      "$type": "color"
+    },
+    "green": {
+      "$value": "#b9ff66",
+      "$type": "color"
+    },
+    "white": {
+      "$value": "#ffffff",
+      "$type": "color"
+    }
+  },
+  "fontFamily": {
+    "grotesk": {
+      "$value": "Grotesk",
+      "$type": "fontFamily"
+    },
+    "ui-sans-serif": {
+      "$value": "ui-sans-serif",
+      "$type": "fontFamily"
+    }
+  },
+  "radius": {
+    "radius-1": {
+      "$value": "45px",
+      "$type": "dimension"
+    },
+    "radius-2": {
+      "$value": "7px",
+      "$type": "dimension"
+    },
+    "radius-3": {
+      "$value": "50%",
+      "$type": "dimension"
+    },
+    "radius-4": {
+      "$value": "9999px",
+      "$type": "dimension"
+    },
+    "radius-5": {
+      "$value": "8px",
+      "$type": "dimension"
+    },
+    "radius-6": {
+      "$value": "4px",
+      "$type": "dimension"
+    }
+  },
+  "shadow": {
+    "shadow-1": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(25, 26, 35) 0px 5px 0px 0px",
+      "$type": "shadow"
+    }
+  },
+  "spacing": {
+    "spacing-1": {
+      "$value": "60px",
+      "$type": "dimension"
+    },
+    "spacing-2": {
+      "$value": "20px",
+      "$type": "dimension"
+    },
+    "spacing-3": {
+      "$value": "16px",
+      "$type": "dimension"
+    },
+    "spacing-4": {
+      "$value": "7px",
+      "$type": "dimension"
+    },
+    "spacing-5": {
+      "$value": "50px",
+      "$type": "dimension"
+    },
+    "spacing-6": {
+      "$value": "40.875px",
+      "$type": "dimension"
+    },
+    "spacing-7": {
+      "$value": "40px",
+      "$type": "dimension"
+    },
+    "spacing-8": {
+      "$value": "80px",
+      "$type": "dimension"
+    }
+  }
+}

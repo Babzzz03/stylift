@@ -7,6 +7,8 @@
   const returnedFromPayment = query.get("payment") === "return";
   const wanted = ["pro", "team"].includes(query.get("plan")) ? query.get("plan") : "";
   const intervalWanted = query.get("interval") === "annual" ? "annual" : "monthly";
+  // ?next=/kits/<name>: signed in to download a kit, so back to it afterwards
+  const next = /^\/kits\/[a-z0-9-]+$/.test(query.get("next") || "") ? query.get("next") : "";
   let token = sessionStorage.getItem(tokenKey) || "";
   let email = "";
   let emailToVerify = "";
@@ -58,7 +60,7 @@
   function renderSignIn(note = "", kind = "bad") {
     root.replaceChildren();
     root.append(el("h2", "", "Sign in to StyleLift"));
-    root.append(el("p", "", "Use your email address. We’ll send you a one-time code; no password needed."));
+    root.append(el("p", "", next ? "Sign in with your email to download the kit. It’s free: we’ll send you a one-time code, no password needed." : "Use your email address. We’ll send you a one-time code; no password needed."));
     const status = message(note, kind);
     if (note) root.append(status);
     if (!config.email) {
@@ -135,6 +137,7 @@
           emailToVerify = "";
           busy = false;
           await claimReferral();
+          if (next) { location.assign(next + "?signed=1#downloads"); return; }
           await renderAccount();
           if (wanted) await checkout(wanted, intervalWanted);
         }

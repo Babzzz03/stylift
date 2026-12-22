@@ -1,0 +1,37 @@
+@theme {
+  --color-1: #fafaf9;
+  --color-2: #ea580c;
+  --color-3: #f2f2f2;
+  --color-4: #292524;
+  --color-5: #ffffff;
+  --color-6: #a8a29e;
+  --color-7: #161412;
+  --color-8: #0000000d;
+  --color-9: #0c0a09;
+  --color-10: #ea580c33;
+  --color-11: #ea580c1a;
+  --color-12: #a8a29e26;
+
+  --font-inter: "Inter";
+  --font-ui-sans-serif: "ui-sans-serif";
+
+  --radius-1: 8px;
+  --radius-2: 9999px;
+  --radius-3: 6px;
+  --radius-4: 16px;
+
+  --shadow-1: rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px;
+  --shadow-2: rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px;
+  --shadow-3: rgb(255, 255, 255) 0px 0px 0px 0px, rgba(234, 88, 12, 0.1) 0px 0px 0px 8px, rgba(0, 0, 0, 0) 0px 0px 0px 0px;
+  --shadow-4: rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 2px 4px 0px inset;
+  --shadow-5: rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(255, 255, 255, 0.1) 0px 1px 2px 0px;
+
+  --spacing-1: 24px;
+  --spacing-2: 8px;
+  --spacing-3: 16px;
+  --spacing-4: 6px;
+  --spacing-5: 128px;
+  --spacing-6: 2px;
+  --spacing-7: 32px;
+  --spacing-8: 4px;
+}

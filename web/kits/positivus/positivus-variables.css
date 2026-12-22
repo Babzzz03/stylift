@@ -1,0 +1,36 @@
+:root {
+  /* Custom properties read from the page */
+  --black: rgb(0, 0, 0);
+  --dark: #191a23;
+  --gray: #f3f3f3;
+  --green: #b9ff66;
+  --swiper-theme-color: #007aff;
+  --white: #ffffff;
+
+  /* Extracted color palette */
+  --color-black: #000000;
+  --color-gray: #f3f3f3;
+  --color-dark: #191a23;
+  --color-green: #b9ff66;
+  --color-white: #ffffff;
+  --color-6: #18181b;
+  --color-7: #292a32;
+
+  /* Radii */
+  --radius-1: 45px;
+  --radius-2: 7px;
+  --radius-3: 50%;
+  --radius-4: 9999px;
+  --radius-5: 8px;
+  --radius-6: 4px;
+
+  /* Spacing */
+  --spacing-1: 60px;
+  --spacing-2: 20px;
+  --spacing-3: 16px;
+  --spacing-4: 7px;
+  --spacing-5: 50px;
+  --spacing-6: 40.875px;
+  --spacing-7: 40px;
+  --spacing-8: 80px;
+}

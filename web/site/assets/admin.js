@@ -341,18 +341,20 @@
 
   // the two tabs: accounts and partners
   let tab = "accounts";
-  const TABS = { accounts: ["Accounts & billing", "Manage StyleLift access and review subscription status."], partners: ["Partners", "Referral links, each partner's numbers, and what you owe them."] };
+  const TABS = { accounts: ["Accounts & billing", "Manage StyleLift access and review subscription status."], partners: ["Partners", "Referral links, each partner's numbers, and what you owe them."], kits: ["Kits", "The kits gallery at /kits: add kits and design systems, upload their files, choose what's free."] };
   for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
     tab = b.dataset.tab;
     for (const x of document.querySelectorAll(".tab")) x.setAttribute("aria-pressed", String(x === b));
     $("#tab-accounts").hidden = tab !== "accounts";
     $("#tab-partners").hidden = tab !== "partners";
+    $("#tab-kits").hidden = tab !== "kits";
     [$("#intro-title").textContent, $("#intro-text").textContent] = TABS[tab];
-    refresh().catch((e) => { (tab === "partners" ? $("#pt-status") : status).textContent = e.message; });
+    refresh().catch((e) => { (tab === "partners" ? $("#pt-status") : tab === "kits" ? $("#tab-kits") : status).textContent = e.message; });
   });
 
   async function refresh() {
     if (tab === "partners") return loadPartners();
+    if (tab === "kits") return window.StyleLiftAdminKits?.load();
     await loadSummary(); await loadUsers();
   }
   async function signIn(candidate) {

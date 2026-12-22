@@ -26,6 +26,8 @@ import { createStripe } from "./stripe.mjs";
 import { createAuth } from "./auth.mjs";
 import { createPartners } from "./partners.mjs";
 import { headFor, llmsTxt, robotsTxt, siteUrl, sitemapXml } from "./seo.mjs";
+import { builtinKits, createKits, openKitStore } from "./kits.mjs";
+import { renderDesign } from "./engine.mjs";
 import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -60,15 +62,20 @@ function renderPage(route) {
   if (!existsSync(f)) return null;
   const src = readFileSync(f, "utf8");
   const m = META.exec(src);
-  const meta = m ? JSON.parse(m[1]) : {};
-  const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return renderWith(route, m ? JSON.parse(m[1]) : {}, m ? src.slice(m[0].length) : src);
+}
+/** A page in the layout: its route, what its first line would say (title, description, page…) and its body. */
+function renderWith(route, meta, src) {
+  // (a { as a character reference too: {{icon:…}} marks are the page's own, never from what a title says)
+  const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/\{/g, "&#123;");
   // its address, share card and structured data (seo.mjs): what search engines and AI assistants read
-  const head = headFor({ site: SITE_URL, route, meta, email: EMAIL, body: m ? src.slice(m[0].length) : src });
+  const head = headFor({ site: SITE_URL, route, meta, email: EMAIL, body: src });
   const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), url: attr(head.url), image: attr(head.image), og_type: head.ogType, robots: attr(head.robots), schema: head.schema, article: head.article, store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
-  const body = (m ? src.slice(m[0].length) : src)
+  const body = src
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
-    .replace(/\{\{email\}\}/g, fill.email);
+    .replace(/\{\{email\}\}/g, fill.email)
+    .replace(/\{\{kits:teaser\}\}/g, () => kitTeaser());
   const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
   return versioned(withIcons(page));
 }
@@ -91,10 +98,10 @@ function fingerprint(rel) {
 const versioned = (html) => html.replace(/\b(src|href|poster)="\/assets\/([\w\/.-]+\.(?:css|js|png|jpg|webp|svg|mp4|woff2))"/g, (all, a, rel) => { const v = fingerprint(rel); return v ? `${a}="/assets/${rel}?v=${v}"` : all; });
 const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
 const ADMIN_HTML = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>StyleLift Admin</title><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>StyleLift Admin</title><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin-kits.js" defer></script><script src="/assets/admin.js" defer></script></head>
 <body><header class="top"><div class="brand"><img src="/assets/mark.png" alt=""><div>StyleLift <span class="sub">ADMIN</span></div></div><button class="logout" id="logout" hidden>Sign out</button></header>
 <main class="wrap" id="dashboard" hidden><div class="intro"><div><h1 id="intro-title">Accounts & billing</h1><p id="intro-text">Manage StyleLift access and review subscription status.</p></div><button class="refresh" id="refresh">Refresh data</button></div>
-<nav class="tabs" aria-label="Sections"><button type="button" class="tab" data-tab="accounts" aria-pressed="true">Accounts</button><button type="button" class="tab" data-tab="partners" aria-pressed="false">Partners</button></nav>
+<nav class="tabs" aria-label="Sections"><button type="button" class="tab" data-tab="accounts" aria-pressed="true">Accounts</button><button type="button" class="tab" data-tab="partners" aria-pressed="false">Partners</button><button type="button" class="tab" data-tab="kits" aria-pressed="false">Kits</button></nav>
 <div id="tab-accounts"><section class="cards" aria-label="Account totals"><div class="stat"><span>All accounts</span><strong id="stat-all">—</strong></div><div class="stat"><span>Signed in</span><strong id="stat-signed">—</strong></div><div class="stat"><span>Pro</span><strong id="stat-pro">—</strong></div><div class="stat"><span>Team</span><strong id="stat-team">—</strong></div><div class="stat"><span>Active subscriptions</span><strong id="stat-billed">—</strong></div><div class="stat wide"><span>Revenue, last 30 days</span><strong id="stat-revenue">—</strong><small id="stat-revenue-note"></small></div></section>
 <section class="panel"><div class="toolbar"><input id="query" type="search" placeholder="Search email or account ID" autocomplete="off"><select id="plan-filter" aria-label="Filter by plan"><option value="all">All plans</option><option value="free">Free</option><option value="pro">Pro</option><option value="team">Team</option></select><span class="notice" id="status" role="status"></span></div>
 <div class="table-scroll"><table><thead><tr><th>Email</th><th>Account ID</th><th>Created</th><th>Credits used</th><th>Billing</th><th>Access plan</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
@@ -103,7 +110,9 @@ const ADMIN_HTML = `<!doctype html>
 <div id="tab-partners" hidden><section class="cards" aria-label="Partner totals"><div class="stat"><span>Partners</span><strong id="pt-partners">—</strong><small id="pt-active"></small></div><div class="stat"><span>Clicks, last 30 days</span><strong id="pt-clicks">—</strong><small id="pt-visitors"></small></div><div class="stat"><span>Sign-ups</span><strong id="pt-signups">—</strong></div><div class="stat"><span>Subscribers</span><strong id="pt-subs">—</strong></div><div class="stat"><span>Verified</span><strong id="pt-verified">—</strong></div><div class="stat"><span>Owed to partners</span><strong id="pt-owed">—</strong><small id="pt-paid"></small></div></section>
 <section class="panel"><div class="toolbar"><button type="button" class="refresh" id="pt-new">New partner</button><span class="notice" id="pt-status" role="status"></span></div>
 <div class="table-scroll"><table><thead><tr><th>Partner</th><th>Code</th><th>Deal</th><th>Clicks</th><th>Sign-ups</th><th>Subscribers</th><th>Verified</th><th>Earned</th><th>Owed</th><th>Status</th><th></th></tr></thead><tbody id="partners"></tbody></table></div>
-<div class="footnote" id="pt-foot">Each partner signs in at /partners with their email to see their own dashboard. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout here so it shows on their dashboard.</div></section></div></main>
+<div class="footnote" id="pt-foot">Each partner signs in at /partners with their email to see their own dashboard. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout here so it shows on their dashboard.</div></section></div>
+<div id="tab-kits" hidden></div></main>
+<dialog class="detail wide" id="kit" aria-labelledby="kit-title"><header><div><small id="kit-kind">Kit</small><h2 id="kit-title">—</h2></div><div class="acts" style="margin:0"><a class="ghost" id="kit-view" href="/kits" target="_blank" rel="noopener">View page</a><button type="button" class="ghost" id="kit-close" aria-label="Close">Close</button></div></header><div id="kit-body"></div><footer class="notice" id="kit-status" role="status"></footer></dialog>
 <dialog class="detail" id="partner" aria-labelledby="partner-title"><header><div><small>Partner</small><h2 id="partner-title">—</h2></div><button type="button" class="ghost" id="partner-close" aria-label="Close">Close</button></header><div id="partner-body"></div><footer class="notice" id="partner-status" role="status"></footer></dialog>
 <dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="ghost" id="detail-close" aria-label="Close">Close</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
 <section class="login" id="login"><div class="login-box"><h2>Admin sign in</h2><p>Enter the server admin key to view accounts and billing status.</p><form id="login-form"><input id="admin-key" type="password" autocomplete="current-password" placeholder="Admin key" required><button type="submit">Continue</button><div id="login-error" class="error" role="status"></div></form></div></section>
@@ -137,8 +146,9 @@ const pagesWithMeta = () => routes().map((r) => {
   return { route, meta: m ? JSON.parse(m[1]) : {} };
 });
 /** robots.txt, sitemap.xml and llms.txt, made from the pages as they are now. */
+let kitPages = () => [], kitTeaser = () => ""; // (the kits' pages and the homepage's section, once the gallery is open below)
 const siteFiles = () => {
-  const pages = pagesWithMeta();
+  const pages = [...pagesWithMeta(), ...kitPages()];
   const intro = existsSync(join(SITE, "llms.md")) ? readFileSync(join(SITE, "llms.md"), "utf8") : "# StyleLift";
   return { "robots.txt": robotsTxt(SITE_URL), "sitemap.xml": sitemapXml(SITE_URL, pages), "llms.txt": llmsTxt(SITE_URL, pages, intro) };
 };
@@ -151,6 +161,20 @@ const PAGE_HEADERS = { "content-security-policy": `default-src 'self'; img-src '
 if (args.includes("--static")) {
   const out = args[args.indexOf("--static") + 1];
   if (!out || out.startsWith("-")) { console.error("Usage: node web/server.mjs --static <dir>"); process.exit(1); }
+  // the kits gallery, built in kits only (no admin storage here): its pages, and its files where the server serves them
+  const staticKits = createKits({ send: () => {}, accounts: { isAdmin: () => false, find: () => null }, ledger: null, store: null, builtins: builtinKits(join(here, "kits")), kitsRoot: join(here, "kits"),
+    render: { page: (route, meta, body) => renderWith(route, meta, body), headers: PAGE_HEADERS, site: SITE_URL } });
+  kitPages = staticKits.pages;
+  kitTeaser = staticKits.teaser;
+  for (const { route } of staticKits.pages()) {
+    mkdirSync(join(out, route), { recursive: true });
+    writeFileSync(join(out, route, "index.html"), await staticKits.htmlFor(route));
+  }
+  for (const k of staticKits.visible()) for (const f of k.files || []) {
+    const to = join(out, "kits", k.slug, ["video", "poster", "logo"].includes(f.kind) ? "media" : "files", f.name);
+    mkdirSync(dirname(to), { recursive: true });
+    cpSync(f.path, to);
+  }
   for (const r of routes()) {
     const html = renderPage(r === "index" ? "" : r);
     const dest = r === "index" ? join(out, "index.html") : r === "404" ? join(out, "404.html") : join(out, r, "index.html");
@@ -160,7 +184,7 @@ if (args.includes("--static")) {
   cpSync(join(SITE, "assets"), join(out, "assets"), { recursive: true });
   for (const [name, text] of Object.entries(siteFiles())) writeFileSync(join(out, name), text);
   if (INDEXNOW_KEY) writeFileSync(join(out, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY);
-  console.error(`Wrote ${routes().length} pages, robots.txt, sitemap.xml, llms.txt and the assets to ${out}`);
+  console.error(`Wrote ${routes().length} pages, ${staticKits.pages().length} kit pages, robots.txt, sitemap.xml, llms.txt and the assets to ${out}`);
   process.exit(0);
 }
 
@@ -231,6 +255,37 @@ accounts.billing = {
 const auth = createAuth({ send, readBody, ledger, accounts }); // sign-in: email code or Google (auth.mjs)
 const partners = createPartners({ send, readBody, ledger, accounts }); // referral links and partner dashboards (partners.mjs)
 accounts.signedIn = partners.signedIn;
+// the kits gallery (kits.mjs): built-in kits from web/kits, the admin's in MongoDB (GridFS) or the data folder
+const kitStore = await openKitStore({ dir: aiSet.dir, client: ledger?.client || null, database: aiSet.mongoDatabase }).catch((e) => { console.error("Kits storage is off: " + e.message); return null; });
+const kits = createKits({
+  send, accounts, ledger, store: kitStore, builtins: builtinKits(join(here, "kits")), kitsRoot: join(here, "kits"),
+  maxBytes: Math.max(1, Number(process.env.STYLELIFT_KIT_MAX_MB) || 200) * 1e6,
+  render: { page: (route, meta, body) => renderWith(route, meta, body), headers: PAGE_HEADERS, site: SITE_URL },
+  // Extract: a site's design system, picture and icon, read in the hosted browser (Browserless)
+  extract: settings().token ? async (raw) => {
+    const ok = await publicUrl(raw);
+    if (ok.error) throw Object.assign(new Error(ok.error), { status: 400 });
+    let r;
+    try { r = await captureRemote(ok.url, { kind: "design", sessionMs: 90000, shot: true }); }
+    catch (e) { throw Object.assign(new Error("Couldn't read that site: " + (e instanceof Error ? e.message : e)), { status: 502 }); }
+    const as = async (kind) => { try { return await renderDesign(r.tokens, kind); } catch { return ""; } };
+    let logo = null;
+    for (const icon of (r.icons || []).slice(0, 4)) {
+      const safe = await publicUrl(icon.href);
+      if (safe.error) continue;
+      try {
+        const got = await fetch(safe.url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+        const type = String(got.headers.get("content-type") || "").split(";")[0];
+        const ext = { "image/png": ".png", "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" }[type];
+        const bytes = Buffer.from(await got.arrayBuffer());
+        if (got.ok && ext && bytes.length && bytes.length < 400000) { logo = { bytes, ext }; break; }
+      } catch { /* the next one */ }
+    }
+    return { designMd: await as("design-md"), tokens: await as("design-tokens"), tailwind: await as("tailwind"), css: await as("css-variables"), shot: r.shot || "", logo, seconds: r.seconds };
+  } : null,
+});
+kitPages = kits.pages;
+kitTeaser = kits.teaser;
 
 setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now - j.at > KEEP_MS) jobs.delete(id); }, 60000).unref();
 
@@ -241,6 +296,7 @@ const server = createServer(async (req, res) => {
     // Lightweight Render health check and optional external uptime ping. Keep this ahead of
     // account/API handlers so a probe never creates state or starts an expensive capture.
     if (req.method === "GET" && path === "/healthz") return send(res, 200, { status: "ok" });
+    if ((path === "/kits" || path.startsWith("/kits/") || path.startsWith("/api/kits/") || path.startsWith("/api/admin/kits")) && (await kits.handle(req, res, path, ip))) return; // (before accounts, for its /api/admin/kits)
     if (await partners.handle(req, res, path, ip)) return; // (before accounts: it answers its own /api/admin/partners)
     if (await accounts.handle(req, res, path, ip)) return;
     if (await auth.handle(req, res, path, ip)) return;

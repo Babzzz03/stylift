@@ -1,0 +1,32 @@
+:root {
+  /* Extracted color palette */
+  --color-1: #000000;
+  --color-2: #fbbf24;
+  --color-3: #6b7280;
+  --color-4: #ea580c;
+  --color-5: #0000000d;
+  --color-6: #0000001a;
+  --color-7: #a3a3a3;
+  --color-8: #ffffff;
+  --color-9: #4285f4;
+  --color-10: #34a853;
+  --color-11: #fbbc05;
+  --color-12: #eb4335;
+
+  /* Radii */
+  --radius-1: 8px;
+  --radius-2: 9999px;
+  --radius-3: 12px;
+  --radius-4: 4px;
+  --radius-5: 36px;
+
+  /* Spacing */
+  --spacing-1: 12px;
+  --spacing-2: 8px;
+  --spacing-3: 32px;
+  --spacing-4: 16px;
+  --spacing-5: 4px;
+  --spacing-6: 20px;
+  --spacing-7: 24px;
+  --spacing-8: 28px;
+}

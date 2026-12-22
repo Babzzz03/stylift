@@ -61,7 +61,7 @@ export async function designRemote(url, as = "design-md", opts = {}) {
  * kind "html": the capture (the page as StyleLift copies it — styles, motion, pictures linked from the site);
  * kind "figma": the page measured as Figma layers (the snapshot StyleLift's Figma plugin builds).
  */
-export async function captureRemote(url, { kind = "html", sessionMs = 120000, say = () => {} } = {}) {
+export async function captureRemote(url, { kind = "html", sessionMs = 120000, say = () => {}, shot = false } = {}) {
   if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages.");
   const t0 = Date.now();
   const b = await connect({ ...settings(), sessionMs });
@@ -98,7 +98,20 @@ export async function captureRemote(url, { kind = "html", sessionMs = 120000, sa
         /* left as an empty picture */
       }
     }
-    if (kind === "design") return { kind, seconds: Math.round((Date.now() - t0) / 1000), tokens: out };
+    if (kind === "design") {
+      // shot: the top of the page as a visitor first sees it (1440 × 900), for a design system's card in the kits gallery
+      let picture = "";
+      if (shot) {
+        try {
+          await s("Runtime.evaluate", { expression: "window.scrollTo(0, 0)" });
+          await sleep(1200);
+          picture = (await s("Page.captureScreenshot", { format: "jpeg", quality: 82, clip: { x: 0, y: 0, width: 1440, height: 900, scale: 1 } }))?.data || "";
+        } catch { /* no picture */ }
+      }
+      // the site's icons (its favicon and touch icon), largest first: the credit shows the site's own mark
+      const icons = shot ? ((await s("Runtime.evaluate", { expression: `JSON.stringify([...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]')].map((l) => ({ href: l.href, size: parseInt(String(l.sizes && l.sizes.value || "").split("x")[0], 10) || (/apple/.test(l.rel) ? 180 : 32), type: l.type || "" })).filter((i) => /^https?:/.test(i.href)).sort((a, b) => b.size - a.size))`, returnByValue: true }).catch(() => null))?.result?.value || "[]") : "[]";
+      return { kind, seconds: Math.round((Date.now() - t0) / 1000), tokens: out, ...(shot ? { shot: picture, icons: JSON.parse(icons) } : {}) };
+    }
     return { kind, seconds: Math.round((Date.now() - t0) / 1000), ...(kind === "figma" ? { snapshot: out } : out) };
   } finally {
     b.close();

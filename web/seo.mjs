@@ -24,6 +24,7 @@ const SECTIONS = [
   [/^blog(\/|$)/, "Blog"],
   [/^stylelift-vs-/, "Comparisons"],
   [/^(capture-|figma-to-)/, "Guides"],
+  [/^kits(\/|$)/, "Kits"],
   [/^(privacy|terms|responsible-use|contact)$/, "Optional"],
 ];
 export const sectionOf = (route) => SECTIONS.find(([re]) => re.test(route))?.[1] || "Product";
@@ -53,7 +54,7 @@ export function headFor({ site, route, meta, email, body = "" }) {
     ...(email ? { email, contactPoint: { "@type": "ContactPoint", email, contactType: "customer support" } } : {}),
   };
   const graph = [org, { "@type": "WebSite", "@id": `${site}/#website`, url: `${site}/`, name: "StyleLift", description: ABOUT, publisher: { "@id": org["@id"] }, inLanguage: "en" }];
-  const pageType = route === "blog" ? "CollectionPage" : route === "contact" ? "ContactPage" : "WebPage";
+  const pageType = route === "blog" || route === "kits" ? "CollectionPage" : route === "contact" ? "ContactPage" : "WebPage";
   const webpage = {
     "@type": pageType, "@id": `${url}#webpage`, url, name: name(meta), description: meta.description || "", isPartOf: { "@id": `${site}/#website` },
     primaryImageOfPage: { "@type": "ImageObject", url: image }, inLanguage: "en",
@@ -62,11 +63,14 @@ export function headFor({ site, route, meta, email, body = "" }) {
   if (route) {
     const crumbs = [{ name: "Home", item: `${site}/` }];
     if (post) crumbs.push({ name: "Blog", item: `${site}/blog` });
+    else if (meta.parent?.route) crumbs.push({ name: meta.parent.name, item: site + pathOf(meta.parent.route) });
     crumbs.push({ name: name(meta), item: url });
     webpage.breadcrumb = { "@id": `${url}#breadcrumb` };
     graph.push({ "@type": "BreadcrumbList", "@id": `${url}#breadcrumb`, itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.item })) });
   }
   graph.push(webpage);
+  // a page's own things (a kit: what it is, who made it, its license), each one tied to the page
+  for (const node of meta.graph || []) graph.push({ ...JSON.parse(JSON.stringify(node)), mainEntityOfPage: { "@id": `${url}#webpage` } });
   if (["", "pricing", "get-started"].includes(route)) {
     graph.push({
       "@type": "SoftwareApplication", "@id": `${site}/#software`, name: "StyleLift", url: `${site}/`, description: ABOUT,
@@ -90,7 +94,8 @@ export function headFor({ site, route, meta, email, body = "" }) {
     });
   }
   // (</script> can't be ended early from inside the data: every < is written as \u003c)
-  const schema = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>`;
+  // (nor can a {{icon:…}} mark inside a name be filled in: {{ only appears inside strings, written as {\u007b)
+  const schema = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c").replace(/\{\{/g, "{\\u007b")}</script>`;
   const article = post
     ? [day(meta.published_time) && `<meta property="article:published_time" content="${esc(day(meta.published_time))}">`, day(meta.modified_time) && `<meta property="article:modified_time" content="${esc(day(meta.modified_time))}">`, `<meta property="article:author" content="${esc(meta.author || "StyleLift")}">`].filter(Boolean).join("\n")
     : "";
@@ -123,7 +128,7 @@ export function sitemapXml(site, pages) {
 
 /** llms.txt: the hand-written introduction (site/llms.md), then every public page as a link with its description. */
 export function llmsTxt(site, pages, intro) {
-  const groups = new Map(["Product", "Guides", "Comparisons", "Blog", "Optional"].map((s) => [s, []]));
+  const groups = new Map(["Product", "Guides", "Kits", "Comparisons", "Blog", "Optional"].map((s) => [s, []]));
   for (const { route, meta } of pages) {
     if (route === "404" || !indexed(meta)) continue;
     groups.get(sectionOf(route)).push({ route, meta });

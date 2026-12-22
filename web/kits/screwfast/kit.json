@@ -1,0 +1,130 @@
+{
+  "kind": "kit",
+  "title": "ScrewFast",
+  "tagline": "A sleek product and services site for a hardware and construction brand, with a dark mode, pricing, FAQ and a blog.",
+  "category": "Business",
+  "tags": [
+    "Product",
+    "Business",
+    "Dark"
+  ],
+  "accent": "#fbbf24",
+  "order": 2,
+  "featured": true,
+  "published": true,
+  "credit": {
+    "name": "ScrewFast",
+    "by": "Emil Gulamov",
+    "url": "https://screwfast.uk",
+    "source": "https://github.com/mearashadowfax/ScrewFast",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/mearashadowfax/ScrewFast/blob/main/LICENSE",
+    "note": "The product photos, client logos and reviews are sample content from the original template. Swap them for your own before you publish."
+  },
+  "made": {
+    "exports": {
+      "html": {
+        "seconds": 34
+      },
+      "react": {
+        "seconds": 30
+      },
+      "nextjs": {
+        "seconds": 25
+      },
+      "elementor": {
+        "seconds": 20
+      },
+      "figma": {
+        "seconds": 27
+      }
+    },
+    "design": 11,
+    "at": "2026-12-22"
+  },
+  "createdAt": "2026-12-22T00:39:22.990Z",
+  "updatedAt": "2026-12-22T00:39:22.990Z",
+  "files": [
+    {
+      "kind": "html",
+      "name": "screwfast-html.zip",
+      "size": 786629,
+      "access": "free"
+    },
+    {
+      "kind": "react",
+      "name": "screwfast-react.zip",
+      "size": 840155,
+      "access": "signin"
+    },
+    {
+      "kind": "nextjs",
+      "name": "screwfast-nextjs.zip",
+      "size": 841694,
+      "access": "signin"
+    },
+    {
+      "kind": "wordpress",
+      "name": "screwfast-wordpress-elementor.json",
+      "size": 276650,
+      "access": "signin"
+    },
+    {
+      "kind": "figma",
+      "name": "screwfast-figma.zip",
+      "size": 6781041,
+      "access": "signin"
+    },
+    {
+      "kind": "design-md",
+      "name": "screwfast-DESIGN.md",
+      "size": 2932,
+      "access": "free"
+    },
+    {
+      "kind": "tokens",
+      "name": "screwfast-design-tokens.json",
+      "size": 3335,
+      "access": "free"
+    },
+    {
+      "kind": "tailwind",
+      "name": "screwfast-tailwind-theme.css",
+      "size": 1658,
+      "access": "free"
+    },
+    {
+      "kind": "css",
+      "name": "screwfast-variables.css",
+      "size": 610,
+      "access": "free"
+    },
+    {
+      "kind": "prompt",
+      "name": "screwfast-animation-prompt.md",
+      "size": 1150,
+      "access": "free"
+    },
+    {
+      "kind": "guide",
+      "name": "screwfast-guide.md",
+      "size": 1634,
+      "access": "free"
+    },
+    {
+      "kind": "video",
+      "name": "preview.mp4",
+      "size": 1698661
+    },
+    {
+      "kind": "poster",
+      "name": "poster.jpg",
+      "size": 78249
+    },
+    {
+      "kind": "logo",
+      "name": "logo.png",
+      "size": 5881
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "kind": "kit",
+  "title": "Positivus",
+  "tagline": "A bold, playful landing page for a digital marketing agency: lime accents, thick outlines and chunky cards.",
+  "category": "Agency",
+  "tags": [
+    "Marketing",
+    "Agency",
+    "Light"
+  ],
+  "accent": "#b9ff66",
+  "order": 1,
+  "featured": true,
+  "published": true,
+  "credit": {
+    "name": "Positivus",
+    "by": "Olga Averchenko (design) and Manul Thanura (code)",
+    "url": "https://positivustheme.vercel.app",
+    "source": "https://github.com/manulthanura/Positivus",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/manulthanura/Positivus/blob/main/LICENSE",
+    "note": "The client logos (Amazon, Dribbble, HubSpot, Notion, Netflix, Zoom), the team photos and the testimonials are sample content from the original template. Swap them for your own before you publish."
+  },
+  "made": {
+    "exports": {
+      "html": {
+        "seconds": 29
+      },
+      "react": {
+        "seconds": 25
+      },
+      "nextjs": {
+        "seconds": 29
+      },
+      "elementor": {
+        "seconds": 23
+      },
+      "figma": {
+        "seconds": 28
+      }
+    },
+    "design": 16,
+    "at": "2026-12-22"
+  },
+  "createdAt": "2026-12-22T00:39:22.786Z",
+  "updatedAt": "2026-12-22T00:39:22.786Z",
+  "files": [
+    {
+      "kind": "html",
+      "name": "positivus-html.zip",
+      "size": 349731,
+      "access": "free"
+    },
+    {
+      "kind": "react",
+      "name": "positivus-react.zip",
+      "size": 375021,
+      "access": "signin"
+    },
+    {
+      "kind": "nextjs",
+      "name": "positivus-nextjs.zip",
+      "size": 374930,
+      "access": "signin"
+    },
+    {
+      "kind": "wordpress",
+      "name": "positivus-wordpress-elementor.json",
+      "size": 113093,
+      "access": "signin"
+    },
+    {
+      "kind": "figma",
+      "name": "positivus-figma.zip",
+      "size": 594506,
+      "access": "signin"
+    },
+    {
+      "kind": "design-md",
+      "name": "positivus-DESIGN.md",
+      "size": 1617,
+      "access": "free"
+    },
+    {
+      "kind": "tokens",
+      "name": "positivus-design-tokens.json",
+      "size": 2001,
+      "access": "free"
+    },
+    {
+      "kind": "tailwind",
+      "name": "positivus-tailwind-theme.css",
+      "size": 660,
+      "access": "free"
+    },
+    {
+      "kind": "css",
+      "name": "positivus-variables.css",
+      "size": 716,
+      "access": "free"
+    },
+    {
+      "kind": "prompt",
+      "name": "positivus-animation-prompt.md",
+      "size": 1142,
+      "access": "free"
+    },
+    {
+      "kind": "guide",
+      "name": "positivus-guide.md",
+      "size": 1648,
+      "access": "free"
+    },
+    {
+      "kind": "video",
+      "name": "preview.mp4",
+      "size": 1359343
+    },
+    {
+      "kind": "poster",
+      "name": "poster.jpg",
+      "size": 112269
+    },
+    {
+      "kind": "logo",
+      "name": "logo.png",
+      "size": 4761
+    }
+  ]
+}

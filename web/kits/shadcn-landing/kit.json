@@ -1,0 +1,130 @@
+{
+  "kind": "kit",
+  "title": "Shadcn Landing",
+  "tagline": "A modern SaaS landing page in the shadcn/ui style: glowing hero, product shot, sponsor marquee, features, pricing and FAQ.",
+  "category": "SaaS",
+  "tags": [
+    "SaaS",
+    "Startup",
+    "Dark"
+  ],
+  "accent": "#ea580c",
+  "order": 3,
+  "featured": true,
+  "published": true,
+  "credit": {
+    "name": "Shadcn Landing Page",
+    "by": "Bruno Felipy",
+    "url": "https://shadcn-landing-page-livid.vercel.app",
+    "source": "https://github.com/nobruf/shadcn-landing-page",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/nobruf/shadcn-landing-page/blob/main/LICENSE",
+    "note": "The sponsor names, team photos and testimonials are sample content from the original template. Swap them for your own before you publish."
+  },
+  "made": {
+    "exports": {
+      "html": {
+        "seconds": 30
+      },
+      "react": {
+        "seconds": 26
+      },
+      "nextjs": {
+        "seconds": 27
+      },
+      "elementor": {
+        "seconds": 26
+      },
+      "figma": {
+        "seconds": 30
+      }
+    },
+    "design": 15,
+    "at": "2026-12-22"
+  },
+  "createdAt": "2026-12-22T00:39:22.642Z",
+  "updatedAt": "2026-12-22T00:39:22.642Z",
+  "files": [
+    {
+      "kind": "html",
+      "name": "shadcn-landing-html.zip",
+      "size": 879060,
+      "access": "free"
+    },
+    {
+      "kind": "react",
+      "name": "shadcn-landing-react.zip",
+      "size": 938067,
+      "access": "signin"
+    },
+    {
+      "kind": "nextjs",
+      "name": "shadcn-landing-nextjs.zip",
+      "size": 939519,
+      "access": "signin"
+    },
+    {
+      "kind": "wordpress",
+      "name": "shadcn-landing-wordpress-elementor.json",
+      "size": 191994,
+      "access": "signin"
+    },
+    {
+      "kind": "figma",
+      "name": "shadcn-landing-figma.zip",
+      "size": 697449,
+      "access": "signin"
+    },
+    {
+      "kind": "design-md",
+      "name": "shadcn-landing-DESIGN.md",
+      "size": 2590,
+      "access": "free"
+    },
+    {
+      "kind": "tokens",
+      "name": "shadcn-landing-design-tokens.json",
+      "size": 2879,
+      "access": "free"
+    },
+    {
+      "kind": "tailwind",
+      "name": "shadcn-landing-tailwind-theme.css",
+      "size": 1208,
+      "access": "free"
+    },
+    {
+      "kind": "css",
+      "name": "shadcn-landing-variables.css",
+      "size": 1266,
+      "access": "free"
+    },
+    {
+      "kind": "prompt",
+      "name": "shadcn-landing-animation-prompt.md",
+      "size": 1263,
+      "access": "free"
+    },
+    {
+      "kind": "guide",
+      "name": "shadcn-landing-guide.md",
+      "size": 1637,
+      "access": "free"
+    },
+    {
+      "kind": "video",
+      "name": "preview.mp4",
+      "size": 2247986
+    },
+    {
+      "kind": "poster",
+      "name": "poster.jpg",
+      "size": 74425
+    },
+    {
+      "kind": "logo",
+      "name": "logo.png",
+      "size": 7181
+    }
+  ]
+}

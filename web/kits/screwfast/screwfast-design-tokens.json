@@ -1,0 +1,136 @@
+{
+  "color": {
+    "1": {
+      "$value": "#000000",
+      "$type": "color"
+    },
+    "2": {
+      "$value": "#fbbf24",
+      "$type": "color"
+    },
+    "3": {
+      "$value": "#6b7280",
+      "$type": "color"
+    },
+    "4": {
+      "$value": "#ea580c",
+      "$type": "color"
+    },
+    "5": {
+      "$value": "#0000000d",
+      "$type": "color"
+    },
+    "6": {
+      "$value": "#0000001a",
+      "$type": "color"
+    },
+    "7": {
+      "$value": "#a3a3a3",
+      "$type": "color"
+    },
+    "8": {
+      "$value": "#ffffff",
+      "$type": "color"
+    },
+    "9": {
+      "$value": "#4285f4",
+      "$type": "color"
+    },
+    "10": {
+      "$value": "#34a853",
+      "$type": "color"
+    },
+    "11": {
+      "$value": "#fbbc05",
+      "$type": "color"
+    },
+    "12": {
+      "$value": "#eb4335",
+      "$type": "color"
+    }
+  },
+  "fontFamily": {
+    "apple-system": {
+      "$value": "-apple-system",
+      "$type": "fontFamily"
+    }
+  },
+  "radius": {
+    "radius-1": {
+      "$value": "8px",
+      "$type": "dimension"
+    },
+    "radius-2": {
+      "$value": "9999px",
+      "$type": "dimension"
+    },
+    "radius-3": {
+      "$value": "12px",
+      "$type": "dimension"
+    },
+    "radius-4": {
+      "$value": "4px",
+      "$type": "dimension"
+    },
+    "radius-5": {
+      "$value": "36px",
+      "$type": "dimension"
+    }
+  },
+  "shadow": {
+    "shadow-1": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px",
+      "$type": "shadow"
+    },
+    "shadow-2": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.274 0.006 286.033) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "$type": "shadow"
+    },
+    "shadow-3": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.205 0 0 / 0.2) 0px 20px 25px -5px, oklab(0.205 0 0 / 0.2) 0px 8px 10px -6px",
+      "$type": "shadow"
+    },
+    "shadow-4": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px",
+      "$type": "shadow"
+    },
+    "shadow-5": {
+      "$value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 20px 25px -5px, rgba(0, 0, 0, 0.1) 0px 8px 10px -6px",
+      "$type": "shadow"
+    }
+  },
+  "spacing": {
+    "spacing-1": {
+      "$value": "12px",
+      "$type": "dimension"
+    },
+    "spacing-2": {
+      "$value": "8px",
+      "$type": "dimension"
+    },
+    "spacing-3": {
+      "$value": "32px",
+      "$type": "dimension"
+    },
+    "spacing-4": {
+      "$value": "16px",
+      "$type": "dimension"
+    },
+    "spacing-5": {
+      "$value": "4px",
+      "$type": "dimension"
+    },
+    "spacing-6": {
+      "$value": "20px",
+      "$type": "dimension"
+    },
+    "spacing-7": {
+      "$value": "24px",
+      "$type": "dimension"
+    },
+    "spacing-8": {
+      "$value": "28px",
+      "$type": "dimension"
+    }
+  }
+}
