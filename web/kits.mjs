@@ -50,6 +50,7 @@ export const KINDS = {
 };
 const ACCESS = ["free", "signin", "pro"];
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
+const RESERVED = ["media", "files", "bulk", "many"]; // (addresses the admin API uses itself)
 const FILE_ID = /^[\w-]{6,40}$/;
 const TYPES = { ".zip": "application/zip", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8", ".css": "text/css; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".gif": "image/gif", ".fig": "application/octet-stream" };
 const typeOf = (name) => TYPES[extname(String(name)).toLowerCase()] || "application/octet-stream";
@@ -134,7 +135,7 @@ export function builtinKits(root) {
 }
 
 // ── the gallery ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function createKits({ send, accounts, ledger, store, builtins = [], kitsRoot = "", render, extract = null, maxBytes = 200e6, now = Date.now, secret = randomBytes(32) }) {
+export function createKits({ send, accounts, ledger, store, builtins = [], kitsRoot = "", render, extract = null, finish = null, robots = null, storageLimit = 0, maxBytes = 200e6, now = Date.now, secret = randomBytes(32), pause = 1500, resume = 4000, allowLocal = false }) {
   const isOn = () => !!store;
   /** Every kit as the gallery sees it: the built-in ones, with the admin's copies and new kits over them. */
   const all = () => {
@@ -191,6 +192,237 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     await pipeline(src, res).catch(() => res.destroy());
   }
 
+  /** What Extract read (DESIGN.md, tokens, Tailwind, CSS variables, a picture, the icon) kept as the kit's files. */
+  async function applyResult(k, url, r) {
+    const { Readable } = await import("node:stream");
+    const putText = async (kind, name, text) => {
+      if (!text) return;
+      for (const old of k.files.filter((f) => f.kind === kind && f.source === "store")) await store.remove(old.id).catch(() => {});
+      k.files = k.files.filter((f) => f.kind !== kind);
+      const id = randomBytes(12).toString("base64url");
+      const buf = Buffer.isBuffer(text) ? text : Buffer.from(String(text));
+      const size = await store.put(id, Readable.from([buf]), maxBytes);
+      k.files.push({ id, kind, label: KINDS[kind].label, name, size, access: "free", source: "store", addedAt: new Date(now()).toISOString() });
+    };
+    k.files ||= [];
+    await putText("design-md", `${k.slug}-DESIGN.md`, r.designMd);
+    await putText("tokens", `${k.slug}-design-tokens.json`, r.tokens);
+    await putText("tailwind", `${k.slug}-tailwind-theme.css`, r.tailwind);
+    await putText("css", `${k.slug}-variables.css`, r.css);
+    if (r.shot) await putText("poster", `${k.slug}.jpg`, Buffer.from(r.shot, "base64"));
+    if (r.logo && !k.files.some((f) => f.kind === "logo")) await putText("logo", `${k.slug}-logo${r.logo.ext}`, r.logo.bytes);
+    if (!k.credit?.url) k.credit = { ...(k.credit || {}), url, name: k.credit?.name || clean(r.name, 80) || hostOf(url) };
+    // what the measuring found, where the admin hasn't written their own
+    if (!k.tagline && r.tagline) k.tagline = clean(r.tagline, 200);
+    if (!k.accent && /^#[0-9a-f]{6}$/i.test(r.accent || "")) k.accent = r.accent.toLowerCase();
+    k.made = { ...(k.made || {}), design: r.seconds || 0, at: new Date(now()).toISOString().slice(0, 10) };
+    k.updatedAt = new Date(now()).toISOString();
+  }
+
+  // ── adding many sites (the Kits tab's queue) ──────────────────────────────────────────────────────────────────────
+  // Paste addresses; each becomes a design system entry, hidden until the admin shows it. The queue is worked through
+  // by the server (the hosted browser, when the admin starts it) or by `npm run bulk` on the admin's computer (its own
+  // Chrome), which claims one address at a time and sends back what it read; this server writes the files.
+  const PASTE_MAX = 500, QUEUE_MAX = 5000, LEASE_MS = 5 * 60000;
+  const iso = () => new Date(now()).toISOString();
+  const queue = () => (store.data.queue ||= []);
+  const bulkState = () => (store.data.bulk ||= { run: false, made: 0, bytes: 0 });
+  const norm = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase(); } catch { return ""; } };
+  const taken = (slug) => RESERVED.includes(slug) || builtins.some((b) => b.slug === slug) || store.data.kits.some((k) => k.slug === slug);
+  /** A short address for a site: linear.app → linear, docs.acme.co.uk → acme, then the name, then the whole host. */
+  const slugFor = (url, name) => {
+    const host = hostOf(url);
+    const labels = host.split(".").filter((l) => !["www", "app", "en", "home", "web"].includes(l));
+    const main = /^\d+(\.\d+){3}$/.test(host) ? "" : labels.length >= 3 && /^(co|com|org|net|ac|gov)$/.test(labels.at(-2)) ? labels.at(-3) : labels.at(-2) || labels[0];
+    const tidy = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
+    const options = [tidy(main), tidy(name), tidy(host.replace(/\./g, "-"))].filter((x) => SLUG.test(x));
+    for (const x of options) if (!taken(x)) return x;
+    const b = options[0] || "site";
+    for (let i = 2; ; i++) { const x = `${b.slice(0, 55)}-${i}`; if (!taken(x)) return x; }
+  };
+  function addMany(text, category = "") {
+    const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    if (lines.length > PASTE_MAX) throw problem(413, `Up to ${PASTE_MAX} addresses at a time.`);
+    const have = new Map();
+    for (const k of all()) if (!k.deleted && k.credit?.url) have.set(norm(k.credit.url), "kit");
+    for (const q of queue()) have.set(norm(q.url), q);
+    const out = { added: 0, already: 0, bad: [] };
+    for (const line of lines) {
+      const [addr, ...rest] = line.split(/[\s,|]+/);
+      const url = httpUrl(/^https?:\/\//i.test(addr) ? addr : `https://${addr}`);
+      const host = url ? new URL(url).hostname : "";
+      if (!url || (!allowLocal && (!host.includes(".") || /^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(host)))) { if (out.bad.length < 20) out.bad.push(line.slice(0, 80)); continue; }
+      const seen = have.get(norm(url));
+      if (seen && seen !== "kit" && ["failed", "skipped"].includes(seen.status)) { Object.assign(seen, { status: "queued", tries: 0, error: "", category: clean(rest.join(" ") || category, 40) || seen.category }); out.added++; continue; }
+      if (seen) { out.already++; continue; }
+      if (queue().length >= QUEUE_MAX) throw problem(413, `The queue holds ${QUEUE_MAX}; clear the finished ones first.`);
+      const job = { id: randomBytes(8).toString("base64url"), url, category: clean(rest.join(" ") || category, 40), status: "queued", tries: 0, addedAt: iso() };
+      queue().push(job);
+      have.set(norm(url), job);
+      out.added++;
+    }
+    return out;
+  }
+  /** Addresses claimed by a computer that stopped answering go back in the queue. */
+  const reclaim = () => {
+    for (const q of queue()) if (q.status === "running" && q.by === "computer" && (q.lease || 0) < now()) Object.assign(q, { status: q.tries >= 3 ? "failed" : "queued", error: "The computer working on it stopped answering." });
+  };
+  const start = (job, by) => Object.assign(job, { status: "running", by, startedAt: iso(), tries: (job.tries || 0) + 1, error: "", ...(by === "computer" ? { lease: now() + LEASE_MS } : {}) });
+  const fail = (job, message, status = "failed") => { Object.assign(job, { status, error: clean(message, 300) || "It didn't work.", doneAt: iso() }); delete job.lease; };
+  /** The entry for a finished address: a new design system (hidden), or the one it filled before. */
+  async function complete(job, r) {
+    let k = (job.slug && store.data.kits.find((x) => x.slug === job.slug && !x.deleted)) || store.data.kits.find((x) => !x.deleted && norm(x.credit?.url || "") === norm(job.url)) || null;
+    if (!k && builtins.some((b) => norm(b.credit?.url || "") === norm(job.url))) k = own(builtins.find((b) => norm(b.credit?.url || "") === norm(job.url)).slug);
+    if (!k) {
+      const name = clean(r.name, 80) || hostOf(job.url);
+      k = pick({ title: name, kind: "style", published: false, category: job.category || "", credit: { name, url: job.url } }, { slug: slugFor(job.url, r.name), files: [], createdAt: iso(), bulk: true });
+      store.data.kits.push(k);
+    }
+    await applyResult(k, job.url, r);
+    const bytes = (k.files || []).reduce((n, f) => n + (f.source === "store" ? f.size || 0 : 0), 0);
+    const b = bulkState();
+    b.made = (b.made || 0) + 1;
+    b.bytes = (b.bytes || 0) + bytes;
+    Object.assign(job, { status: "done", slug: k.slug, doneAt: iso(), error: "" });
+    delete job.lease;
+  }
+  const storageFull = async () => storageLimit > 0 && ((await store.used().catch(() => ({ bytes: 0 }))).bytes || 0) >= storageLimit;
+  // the server's own worker: one address at a time, while the admin has it running
+  let busy = null;
+  async function pump() {
+    if (busy || !store || !extract || !bulkState().run) return;
+    reclaim();
+    const job = queue().find((q) => q.status === "queued");
+    if (!job) return;
+    if (await storageFull()) {
+      Object.assign(bulkState(), { run: false, note: "Paused: the storage is nearly full. Free some space (or raise STYLELIFT_KIT_STORAGE_MB) and start again." });
+      await store.save();
+      return;
+    }
+    busy = job;
+    start(job, "server");
+    await Promise.resolve(store.save()).catch(() => {});
+    try {
+      const allowed = robots ? await robots(job.url) : { ok: true };
+      if (!allowed.ok) fail(job, allowed.reason, allowed.retry ? "failed" : "skipped");
+      else await complete(job, await extract(job.url));
+    } catch (e) {
+      fail(job, e instanceof Error ? e.message : String(e));
+    } finally {
+      busy = null;
+      await Promise.resolve(store.save()).catch(() => {});
+      setTimeout(pump, pause).unref?.();
+    }
+  }
+  if (store) {
+    // a restart in the middle of one: it goes back in the queue, and the worker carries on if it was running
+    for (const q of store.data.queue || []) if (q.status === "running" && q.by === "server") q.status = "queued";
+    if (store.data.bulk?.run) setTimeout(pump, resume).unref?.();
+  }
+  async function bulkView() {
+    reclaim();
+    const q = queue();
+    const counts = { queued: 0, running: 0, done: 0, failed: 0, skipped: 0 };
+    for (const x of q) counts[x.status] = (counts[x.status] || 0) + 1;
+    const rank = { running: 0, queued: 1, failed: 2, skipped: 3, done: 4 };
+    const items = q.map((x, i) => ({ x, i })).sort((a, b) => rank[a.x.status] - rank[b.x.status] || (a.x.status === "done" ? String(b.x.doneAt).localeCompare(String(a.x.doneAt)) : a.i - b.i)).slice(0, 300).map(({ x }) => ({ id: x.id, url: x.url, category: x.category || "", status: x.status, by: x.by || "", error: x.error || "", slug: x.slug || "", tries: x.tries || 0, at: x.doneAt || x.startedAt || x.addedAt }));
+    const b = bulkState();
+    const used = await store.used().catch(() => ({ files: 0, bytes: 0 }));
+    return { counts, total: q.length, items, run: !!b.run, note: b.note || "", busy: busy?.id || "", server: !!extract, computer: b.computer || null, finish: !!finish, robots: !!robots,
+      perSite: b.made ? Math.round(b.bytes / b.made) : 0, storage: { backend: store.backend, bytes: used.bytes || 0, limit: storageLimit } };
+  }
+  async function handleBulk(req, res, path, readJson) {
+    if (path === "/api/admin/kits/many" && req.method === "POST") {
+      const body = await readJson();
+      const slugs = [...new Set((Array.isArray(body.slugs) ? body.slugs : []).map((x) => String(x)))].slice(0, 1000);
+      if (!["show", "hide", "delete"].includes(body.action)) throw problem(400, "Choose show, hide or delete.");
+      let n = 0;
+      for (const slug of slugs) {
+        const k = find(slug);
+        if (!k) continue;
+        if (body.action === "delete") {
+          const mine = store.data.kits.find((x) => x.slug === slug);
+          for (const f of mine?.files || []) if (f.source === "store") await store.remove(f.id).catch(() => {});
+          store.data.kits = store.data.kits.filter((x) => x.slug !== slug);
+          if (k.builtin) store.data.kits.push({ slug, deleted: true });
+        } else {
+          const mine = own(slug);
+          mine.published = body.action === "show";
+          mine.updatedAt = iso();
+        }
+        n++;
+      }
+      await store.save();
+      return send(res, 200, { ...(await adminView()), changed: n });
+    }
+    if (path === "/api/admin/kits/bulk" && req.method === "GET") return send(res, 200, await bulkView(), undefined, { "cache-control": "no-store" });
+    if (path === "/api/admin/kits/bulk" && req.method === "POST") {
+      const body = await readJson(400000);
+      const added = addMany(body.text, clean(body.category, 40));
+      await store.save();
+      if (added.added) setTimeout(pump, 50);
+      return send(res, 200, { ...(await bulkView()), added });
+    }
+    if (path === "/api/admin/kits/bulk/run" && req.method === "POST") {
+      const body = await readJson();
+      if (body.run && !extract) throw problem(503, "The server needs the hosted browser (BROWSERLESS_TOKEN) for this. Run it on your computer instead: npm run bulk.");
+      Object.assign(bulkState(), { run: !!body.run, note: "" });
+      await store.save();
+      if (body.run) setTimeout(pump, 50);
+      return send(res, 200, await bulkView());
+    }
+    if (path === "/api/admin/kits/bulk/clear" && req.method === "POST") {
+      const body = await readJson();
+      const which = ["done", "failed", "skipped", "queued"].includes(body.which) ? body.which : "done";
+      store.data.queue = queue().filter((q) => (which === "failed" ? !["failed", "skipped"].includes(q.status) : q.status !== which));
+      await store.save();
+      return send(res, 200, await bulkView());
+    }
+    if (path === "/api/admin/kits/bulk/retry" && req.method === "POST") {
+      for (const q of queue()) if (q.status === "failed") Object.assign(q, { status: "queued", tries: 0, error: "" });
+      await store.save();
+      setTimeout(pump, 50);
+      return send(res, 200, await bulkView());
+    }
+    // the computer's side: one address at a time, and what it read
+    if (path === "/api/admin/kits/bulk/claim" && req.method === "POST") {
+      const body = await readJson();
+      if (!finish) throw problem(503, "This server can't take results from a computer.");
+      reclaim();
+      bulkState().computer = { seen: iso(), name: clean(body.name, 60) };
+      if (await storageFull()) { await store.save(); return send(res, 200, { job: null, left: 0, stop: "The storage is nearly full. Free some space (or raise STYLELIFT_KIT_STORAGE_MB) first." }); }
+      const job = queue().find((q) => q.status === "queued");
+      if (job) start(job, "computer");
+      await store.save();
+      return send(res, 200, { job: job ? { id: job.id, url: job.url } : null, left: queue().filter((q) => q.status === "queued").length });
+    }
+    const m = /^\/api\/admin\/kits\/bulk\/([\w-]{6,40})(\/result)?$/.exec(path);
+    if (m && req.method === "POST") {
+      const job = queue().find((q) => q.id === m[1]);
+      if (!job) throw problem(404, "That address isn't in the queue any more.");
+      if (m[2]) {
+        if (job.status === "done") throw problem(409, "That one is done already.");
+        const body = await readJson(12e6);
+        if (body.skipped) fail(job, body.skipped, "skipped");
+        else if (body.error || !body.capture) fail(job, body.error || "Nothing came back.");
+        else {
+          try { await complete(job, await finish(job.url, body.capture)); }
+          catch (e) { fail(job, e instanceof Error ? e.message : String(e)); }
+        }
+        bulkState().computer = { ...(bulkState().computer || {}), seen: iso() };
+        await store.save();
+        return send(res, 200, { status: job.status, slug: job.slug || "", error: job.error || "" });
+      }
+      const body = await readJson();
+      if (body.action === "remove") store.data.queue = queue().filter((q) => q !== job || job === busy);
+      else if (body.action === "retry" && job !== busy) Object.assign(job, { status: "queued", tries: 0, error: "" });
+      await store.save();
+      if (body.action === "retry") setTimeout(pump, 50);
+      return send(res, 200, await bulkView());
+    }
+    return send(res, 404, { error: "Not found." });
+  }
+
   // ── the admin's side ──
   const pick = (body, k = {}) => {
     const out = { ...k };
@@ -237,13 +469,14 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
   async function handleAdmin(req, res, path, ip) {
     if (!accounts.isAdmin(req, ip)) throw problem(401, "Admin access wasn't accepted.");
     if (!store) throw problem(503, "Kits need storage: set MONGODB_URI on Render (or run with a data folder).");
-    const readJson = async () => { const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > 200000) throw problem(413, "Too large."); parts.push(c); } try { return JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"); } catch { throw problem(400, "Bad request."); } };
+    const readJson = async (most = 200000) => { const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > most) throw problem(413, "Too large."); parts.push(c); } try { return JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"); } catch { throw problem(400, "Bad request."); } };
+    if (path === "/api/admin/kits/many" || path.startsWith("/api/admin/kits/bulk")) return handleBulk(req, res, path, readJson);
     if (path === "/api/admin/kits" && req.method === "GET") return send(res, 200, await adminView(), undefined, { "cache-control": "no-store" });
     if (path === "/api/admin/kits" && req.method === "POST") {
       const body = await readJson();
       const slug = clean(body.slug, 60).toLowerCase();
       if (!SLUG.test(slug)) throw problem(400, "The address name: lower-case letters, numbers and dashes (like acme-saas).");
-      if (find(slug) || ["media", "files"].includes(slug)) throw problem(409, "A kit already has that address.");
+      if (find(slug) || RESERVED.includes(slug)) throw problem(409, "A kit already has that address.");
       store.data.kits = store.data.kits.filter((x) => x.slug !== slug);
       store.data.kits.push(pick({ title: slug, published: false, kind: "kit", ...body }, { slug, files: [], createdAt: new Date(now()).toISOString() }));
       await store.save();
@@ -339,26 +572,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       const url = httpUrl(body.url);
       if (!url) throw problem(400, "Paste the site's address (https://…).");
       const r = await extract(url);
-      const putText = async (kind, name, text) => {
-        if (!text) return;
-        for (const old of k.files.filter((f) => f.kind === kind && f.source === "store")) await store.remove(old.id).catch(() => {});
-        k.files = k.files.filter((f) => f.kind !== kind);
-        const id = randomBytes(12).toString("base64url");
-        const buf = Buffer.isBuffer(text) ? text : Buffer.from(String(text));
-        const { Readable } = await import("node:stream");
-        const size = await store.put(id, Readable.from([buf]), maxBytes);
-        k.files.push({ id, kind, label: KINDS[kind].label, name, size, access: kind === "poster" ? "free" : "free", source: "store", addedAt: new Date(now()).toISOString() });
-      };
-      k.files ||= [];
-      await putText("design-md", `${k.slug}-DESIGN.md`, r.designMd);
-      await putText("tokens", `${k.slug}-design-tokens.json`, r.tokens);
-      await putText("tailwind", `${k.slug}-tailwind-theme.css`, r.tailwind);
-      await putText("css", `${k.slug}-variables.css`, r.css);
-      if (r.shot) await putText("poster", `${k.slug}.jpg`, Buffer.from(r.shot, "base64"));
-      if (r.logo && !k.files.some((f) => f.kind === "logo")) await putText("logo", `${k.slug}-logo${r.logo.ext}`, r.logo.bytes);
-      if (!k.credit?.url) k.credit = { ...(k.credit || {}), url, name: k.credit?.name || hostOf(url) };
-      k.made = { ...(k.made || {}), design: r.seconds || 0, at: new Date(now()).toISOString().slice(0, 10) };
-      k.updatedAt = new Date(now()).toISOString();
+      await applyResult(k, url, r);
       await store.save();
       return send(res, 200, await adminView());
     }
@@ -634,9 +848,9 @@ ${texts.prompt || texts.guide ? `<section class="section tight kit-words">
       ${mark(k, "kc-mark")}
       <div>
         <h2 class="h3">Credit${style ? "" : " and license"}</h2>
-        <p>${style ? `The design of <b>${esc(c.name || hostOf(c.url))}</b> belongs to its owners. StyleLift measured its colours, type and spacing from the live site; it shares no code, text, logos or pictures of theirs.` : `<b>${esc(c.name || k.title)}</b> was designed by <b>${esc(c.by || "its authors")}</b>${c.license ? ` and shared under the ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" rel="nofollow noopener" target="_blank">${esc(c.license)} license</a>` : `${esc(c.license)} license`}, which lets anyone use and change it with credit` : ""}. StyleLift lifted it into these formats; keep the credit when you use it.`}</p>
+        <p>${style ? `The design of <b>${esc(c.name || hostOf(c.url))}</b> belongs to its owners. StyleLift measured its colours, type and spacing from the live site; it shares no code, text, logos or pictures of theirs. StyleLift isn't affiliated with or endorsed by ${esc(c.name || hostOf(c.url))}.` : `<b>${esc(c.name || k.title)}</b> was designed by <b>${esc(c.by || "its authors")}</b>${c.license ? ` and shared under the ${c.licenseUrl ? `<a href="${esc(c.licenseUrl)}" rel="nofollow noopener" target="_blank">${esc(c.license)} license</a>` : `${esc(c.license)} license`}, which lets anyone use and change it with credit` : ""}. StyleLift lifted it into these formats; keep the credit when you use it.`}</p>
         ${c.note ? `<p class="kc-note">${esc(c.note)}</p>` : ""}
-        <div class="kc-links">${c.url ? `<a href="${esc(c.url)}" rel="nofollow noopener" target="_blank">{{icon:globe}}${style ? "Visit the site" : "See the original"}</a>` : ""}${c.source ? `<a href="${esc(c.source)}" rel="nofollow noopener" target="_blank">{{icon:github}}Source</a>` : ""}</div>
+        <div class="kc-links">${c.url ? `<a href="${esc(c.url)}" rel="nofollow noopener" target="_blank">{{icon:globe}}${style ? "Visit the site" : "See the original"}</a>` : ""}${c.source ? `<a href="${esc(c.source)}" rel="nofollow noopener" target="_blank">{{icon:github}}Source</a>` : ""}${style ? `<a href="mailto:{{email}}?subject=${encodeURIComponent(`Remove /kits/${k.slug}`)}" rel="nofollow">{{icon:mail}}Own this site? Ask us to remove this page</a>` : ""}</div>
       </div>
     </div>
   </div>

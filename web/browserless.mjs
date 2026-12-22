@@ -21,10 +21,10 @@ export function settings() {
   return { token: process.env.BROWSERLESS_TOKEN || env.BROWSERLESS_TOKEN || "", region: process.env.BROWSERLESS_REGION || env.BROWSERLESS_REGION || "production-sfo" };
 }
 
-/** A DevTools connection to a hosted browser, with sessions (one per page). */
-async function connect({ token, region, sessionMs }) {
-  if (!token) throw new Error("No Browserless token (set BROWSERLESS_TOKEN or .env.local).");
-  const ws = new WebSocket(`wss://${region}.browserless.io?token=${encodeURIComponent(token)}&timeout=${sessionMs}`);
+/** A DevTools connection to a hosted browser (or, with `browser`, a Chrome on this computer), with sessions (one per page). */
+async function connect({ token, region, sessionMs, browser = "" }) {
+  if (!browser && !token) throw new Error("No Browserless token (set BROWSERLESS_TOKEN or .env.local).");
+  const ws = new WebSocket(browser || `wss://${region}.browserless.io?token=${encodeURIComponent(token)}&timeout=${sessionMs}`);
   let id = 0;
   const pending = new Map(), listeners = [];
   ws.addEventListener("message", (e) => {
@@ -37,7 +37,7 @@ async function connect({ token, region, sessionMs }) {
   });
   await new Promise((res, rej) => {
     ws.addEventListener("open", () => res());
-    ws.addEventListener("error", () => rej(new Error("Couldn't reach Browserless (token, region or plan limit?)")));
+    ws.addEventListener("error", () => rej(new Error(browser ? "Couldn't reach Chrome on this computer." : "Couldn't reach Browserless (token, region, plan limit, or a session longer than the plan allows?)")));
   });
   const closed = new Promise((r) => ws.addEventListener("close", () => r()));
   const send = (method, params = {}, sessionId, ms = 120000) =>
@@ -61,12 +61,13 @@ export async function designRemote(url, as = "design-md", opts = {}) {
  * kind "html": the capture (the page as StyleLift copies it — styles, motion, pictures linked from the site);
  * kind "figma": the page measured as Figma layers (the snapshot StyleLift's Figma plugin builds).
  */
-export async function captureRemote(url, { kind = "html", sessionMs = 120000, say = () => {}, shot = false } = {}) {
+export async function captureRemote(url, { kind = "html", sessionMs = 120000, say = () => {}, shot = false, browser = "" } = {}) {
   if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages.");
   const t0 = Date.now();
-  const b = await connect({ ...settings(), sessionMs });
+  const b = await connect({ ...settings(), sessionMs, browser });
+  let targetId = "";
   try {
-    const { targetId } = await b.send("Target.createTarget", { url: "about:blank" });
+    ({ targetId } = await b.send("Target.createTarget", { url: "about:blank" }));
     const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
     const s = (m, p, ms) => b.send(m, p, sessionId, ms);
     await s("Page.enable");
@@ -105,7 +106,8 @@ export async function captureRemote(url, { kind = "html", sessionMs = 120000, sa
         try {
           await s("Runtime.evaluate", { expression: "window.scrollTo(0, 0)" });
           await sleep(1200);
-          picture = (await s("Page.captureScreenshot", { format: "jpeg", quality: 82, clip: { x: 0, y: 0, width: 1440, height: 900, scale: 1 } }))?.data || "";
+          // 1280 × 800 at quality 76: sharp on the card and the page, about a third of the bytes of a full-size shot
+          picture = (await s("Page.captureScreenshot", { format: "jpeg", quality: 76, clip: { x: 0, y: 0, width: 1440, height: 900, scale: 1280 / 1440 } }))?.data || "";
         } catch { /* no picture */ }
       }
       // the site's icons (its favicon and touch icon), largest first: the credit shows the site's own mark
@@ -114,6 +116,8 @@ export async function captureRemote(url, { kind = "html", sessionMs = 120000, sa
     }
     return { kind, seconds: Math.round((Date.now() - t0) / 1000), ...(kind === "figma" ? { snapshot: out } : out) };
   } finally {
+    // a Chrome of our own keeps running between pages: close the tab (the hosted one goes with the session)
+    if (browser && targetId) await b.send("Target.closeTarget", { targetId }, undefined, 5000).catch(() => {});
     b.close();
   }
 }

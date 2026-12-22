@@ -19,6 +19,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { captureRemote, localEnv, settings } from "./browserless.mjs";
+import { robotsAllows } from "./robots.mjs";
 import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger, writeDesign } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
@@ -260,38 +261,64 @@ const partners = createPartners({ send, readBody, ledger, accounts }); // referr
 accounts.signedIn = partners.signedIn;
 // the kits gallery (kits.mjs): built-in kits from web/kits, the admin's in MongoDB (GridFS) or the data folder
 const kitStore = await openKitStore({ dir: aiSet.dir, client: ledger?.client || null, database: aiSet.mongoDatabase }).catch((e) => { console.error("Kits storage is off: " + e.message); return null; });
+/** A measured page (tokens, picture, icons) written as a design system entry's files, with the checked AI write-up
+ *  when a key is set, and its name, one line and accent colour for the gallery card. */
+async function designFinish(url, cap) {
+  const t = cap?.tokens;
+  if (!t || typeof t !== "object" || !Array.isArray(t.colors) || !t.typography || typeof t.meta !== "object") throw Object.assign(new Error("What came back isn't a design system."), { status: 422 });
+  let shot = typeof cap.shot === "string" && cap.shot.length < 4e6 && /^[A-Za-z0-9+/=]+$/.test(cap.shot) ? cap.shot : "";
+  if (shot && !Buffer.from(shot.slice(0, 8), "base64").subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) shot = ""; // a JPEG, nothing else
+  // the words written by the AI when it's set up (checked: values stay the measured ones); without it, the measured file
+  let write = null;
+  if (aiSet.key) {
+    try { write = (await writeDesign(t, aiSet, designer, { account: "admin-kits" })).enrichment; }
+    catch (e) { console.error("Design write-up skipped: " + (e instanceof Error ? e.message : e)); }
+  }
+  const as = async (kind) => { try { return await renderDesign(t, kind, write); } catch { return ""; } };
+  let logo = null;
+  for (const icon of (Array.isArray(cap.icons) ? cap.icons : []).slice(0, 4)) {
+    const safe = await publicUrl(String(icon?.href || ""));
+    if (safe.error) continue;
+    try {
+      const got = await fetch(safe.url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+      const type = String(got.headers.get("content-type") || "").split(";")[0];
+      const ext = { "image/png": ".png", "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" }[type];
+      const bytes = Buffer.from(await got.arrayBuffer());
+      if (got.ok && ext && bytes.length && bytes.length < 400000) { logo = { bytes, ext }; break; }
+    } catch { /* the next one */ }
+  }
+  const tokens = await as("design-tokens");
+  // the card's glow: the primary colour when it has a hue, else the first accent
+  let name = "", tagline = "", accent = "";
+  try {
+    const d = JSON.parse(tokens), e = d.$extensions?.["org.stylelift"] || {};
+    const hue = (h) => { const m = /^#([0-9a-f]{6})/i.exec(h || ""); if (!m) return 0; const c = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c); };
+    name = e.name || ""; tagline = e.tagline || "";
+    const p = d.color?.primary?.$value, a = d.color?.accent?.$value;
+    accent = (hue(p) > 40 ? p : hue(a) > 40 ? a : p || a || "").slice(0, 7);
+  } catch { /* the card's defaults */ }
+  return { designMd: await as("design-md"), tokens, tailwind: await as("tailwind"), css: await as("css-variables"), shot, logo, seconds: Math.max(0, Math.round(Number(cap.seconds) || 0)), name, tagline, accent };
+}
 const kits = createKits({
   send, accounts, ledger, store: kitStore, builtins: builtinKits(join(here, "kits")), kitsRoot: join(here, "kits"),
   maxBytes: Math.max(1, Number(process.env.STYLELIFT_KIT_MAX_MB) || 200) * 1e6,
   render: { page: (route, meta, body) => renderWith(route, meta, body), headers: PAGE_HEADERS, site: SITE_URL },
-  // Extract: a site's design system, picture and icon, read in the hosted browser (Browserless)
+  // Extract: a site's design system, picture and icon, read in the hosted browser (Browserless); the same finish for
+  // what `npm run bulk` reads with Chrome on the admin's computer
   extract: settings().token ? async (raw) => {
     const ok = await publicUrl(raw);
     if (ok.error) throw Object.assign(new Error(ok.error), { status: 400 });
     let r;
     try { r = await captureRemote(ok.url, { kind: "design", sessionMs: 90000, shot: true }); }
     catch (e) { throw Object.assign(new Error("Couldn't read that site: " + (e instanceof Error ? e.message : e)), { status: 502 }); }
-    // the words written by the AI when it's set up (checked: values stay the measured ones); without it, the measured file
-    let write = null;
-    if (aiSet.key && designer) {
-      try { write = (await writeDesign(r.tokens, aiSet, designer, { account: "admin-kits" })).enrichment; }
-      catch (e) { console.error("Design write-up skipped: " + (e instanceof Error ? e.message : e)); }
-    }
-    const as = async (kind) => { try { return await renderDesign(r.tokens, kind, write); } catch { return ""; } };
-    let logo = null;
-    for (const icon of (r.icons || []).slice(0, 4)) {
-      const safe = await publicUrl(icon.href);
-      if (safe.error) continue;
-      try {
-        const got = await fetch(safe.url, { redirect: "error", signal: AbortSignal.timeout(8000) });
-        const type = String(got.headers.get("content-type") || "").split(";")[0];
-        const ext = { "image/png": ".png", "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" }[type];
-        const bytes = Buffer.from(await got.arrayBuffer());
-        if (got.ok && ext && bytes.length && bytes.length < 400000) { logo = { bytes, ext }; break; }
-      } catch { /* the next one */ }
-    }
-    return { designMd: await as("design-md"), tokens: await as("design-tokens"), tailwind: await as("tailwind"), css: await as("css-variables"), shot: r.shot || "", logo, seconds: r.seconds };
+    return designFinish(ok.url, r);
   } : null,
+  finish: designFinish,
+  // bulk adding leaves out a page whose robots.txt asks bots not to read it
+  robots: async (raw) => { const ok = await publicUrl(raw); return ok.error ? { ok: false, reason: ok.error } : robotsAllows(ok.url); },
+  // the queue stops before the storage fills (MongoDB's free tier holds 512 MB in all)
+  storageLimit: Math.max(0, Number(process.env.STYLELIFT_KIT_STORAGE_MB) || (kitStore?.backend === "mongodb" ? 450 : 0)) * 1e6,
+  allowLocal: process.env.STYLELIFT_KITS_ALLOW_LOCAL === "1", // (tests only: a page on this computer in the queue)
 });
 kitPages = kits.pages;
 kitTeaser = kits.teaser;
