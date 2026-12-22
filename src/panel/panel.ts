@@ -14,7 +14,7 @@ import type {
 } from "../shared/types";
 import { OVERRIDES_KEY, STRUCT_KEY } from "../shared/types";
 import { countEdits, overridesToCss, textPairs } from "../shared/overrides";
-import { extractDesignTokens } from "../extractor/extract";
+import { extractDesignTokens, revealPage } from "../extractor/extract";
 import { pickAndInspectComponent } from "../extractor/inspect";
 import { injectVisualEditor, stopVisualEditor } from "../extractor/visual-editor";
 import { capturePage, type CaptureOptions, type CaptureResult } from "../extractor/capture";
@@ -84,6 +84,7 @@ const state = {
   componentTab: "guide" as ComponentTab,
   density: "compact" as Density,
   hasKey: false,
+  hasAccount: false, // signed in to StyleLift's AI (Studio's AI tab): write-ups use a credit instead of your own key
   // visual edit
   editorActive: false,
   overrides: {} as StyleOverrides,
@@ -355,10 +356,13 @@ async function activeTabId(): Promise<number> {
 
 // ── extraction (page mode) ────────────────────────────────────────────────────
 async function extract(): Promise<void> {
-  setStatus("Reading the page…", "busy");
+  setStatus("Reading the whole page…", "busy");
   extractBtn.disabled = true;
   try {
     const tabId = await activeTabId();
+    // scroll through once (and back), so lazy sections and on-scroll reveals are measured too
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: false }, func: revealPage }).catch(() => null);
+    setStatus("Measuring colours, type, components and motion…", "busy");
     const results = await chrome.scripting.executeScript({
       target: { tabId, allFrames: false },
       func: extractDesignTokens,
@@ -368,7 +372,7 @@ async function extract(): Promise<void> {
     state.tokens = tokens;
     state.enrichment = null;
     state.mode = "page";
-    metaLine.textContent = `${tokens.colors.length} colors · ${tokens.typography.families.length} fonts · ${tokens.radii.length} radii · ${tokens.shadows.length} shadows`;
+    metaLine.textContent = `${tokens.colors.length} colors · ${tokens.typography.families.length} fonts · ${(tokens.components || []).length} components · ${tokens.shadows.length} shadows`;
     setStatus("Extracted. Values are measured from the page.", "ok");
     posthog.capture("design_extracted", { colors: tokens.colors.length, fonts: tokens.typography.families.length, radii: tokens.radii.length, shadows: tokens.shadows.length });
     renderAll();
@@ -2269,7 +2273,7 @@ async function runAi(): Promise<void> {
 
 async function polish(): Promise<void> {
   if (!state.tokens) return;
-  setStatus("Polishing with DeepSeek…", "busy");
+  setStatus("Writing it up with AI from the measurements…", "busy");
   aiBtn.disabled = true;
   try {
     const resp = (await chrome.runtime.sendMessage({
@@ -2279,7 +2283,8 @@ async function polish(): Promise<void> {
     if (!resp?.ok || !resp.enrichment) throw new Error(resp?.error || "Polish failed.");
     state.enrichment = resp.enrichment;
     state.pageTab = "design";
-    setStatus("Polished: names, roles and guidelines applied.", "ok");
+    const dropped = resp.enrichment.dropped || 0;
+    setStatus(`Written up. Every value was checked against the page${dropped ? `; ${dropped} sentence${dropped === 1 ? "" : "s"} naming other values ${dropped === 1 ? "was" : "were"} left out` : ""}.`, "ok");
     posthog.capture("ai_polish_completed");
     renderAll();
   } catch (err) {
@@ -3407,14 +3412,19 @@ function syncAiButton(): void {
     aiBtn.innerHTML = icon("wand", 15) + "Explain with DeepSeek";
     aiBtn.disabled = !state.hasKey || !state.component;
   } else {
-    aiBtn.innerHTML = icon("wand", 15) + "Polish with DeepSeek";
-    aiBtn.disabled = !state.hasKey || !state.tokens;
+    aiBtn.innerHTML = icon("wand", 15) + "Write it up with AI";
+    aiBtn.disabled = (!state.hasKey && !state.hasAccount) || !state.tokens;
   }
-  aiBtn.title = state.hasKey
-    ? state.mode === "component"
-      ? "Explain how this component is built"
-      : "Name & describe tokens with DeepSeek"
-    : "Add a DeepSeek key in settings to enable";
+  aiBtn.title =
+    state.mode === "component"
+      ? state.hasKey
+        ? "Explain how this component is built"
+        : "Add a DeepSeek key in settings to enable"
+      : state.hasKey
+        ? "Names, roles, notes and guidance, written by AI from the measurements (your DeepSeek key)"
+        : state.hasAccount
+          ? "Names, roles, notes and guidance, written by AI from the measurements (1 credit)"
+          : "Sign in under Studio's AI tab, or add a DeepSeek key in settings";
 }
 
 // ── density wiring ────────────────────────────────────────────────────────────
@@ -3449,8 +3459,9 @@ settingsBtn.addEventListener("click", () => chrome.runtime.openOptionsPage());
 
 // ── settings awareness (enables the AI button) ────────────────────────────────
 async function refreshKeyState(): Promise<void> {
-  const s = (await chrome.storage.local.get(["deepseekApiKey"])) as Partial<Settings>;
+  const s = (await chrome.storage.local.get(["deepseekApiKey", "aiAccount"])) as Partial<Settings> & { aiAccount?: { token?: string } };
   state.hasKey = !!s.deepseekApiKey;
+  state.hasAccount = !!s.aiAccount?.token;
   syncAiButton();
 }
 // the in-page editor pushes the current selection here
@@ -3482,7 +3493,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.deepseekApiKey) refreshKeyState();
+  if (changes.deepseekApiKey || changes.aiAccount) refreshKeyState();
   // the in-page editor writes edits straight to storage — mirror them into the
   // panel, but DON'T re-render the property inputs (that would steal focus while
   // the user is typing). Only update the lightweight mode-bar pill counts.

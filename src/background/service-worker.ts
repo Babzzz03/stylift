@@ -15,6 +15,7 @@ import {
 } from "../shared/types";
 import { overridesToCss, textPairs, htmlPairs, attrTriples } from "../shared/overrides";
 import { applyEdits, applyStructuralOps } from "../extractor/edit";
+import { checkWriteUp, writeRequest } from "../panel/design-ai";
 
 // Open the side panel when the toolbar icon is clicked.
 chrome.runtime.onInstalled.addListener(() => {
@@ -143,39 +144,32 @@ async function aiEdit(req: AiEditRequest): Promise<{ props?: Record<string, stri
 // ── DeepSeek polish ──────────────────────────────────────────────────────────
 
 async function polish(tokens: DesignTokens): Promise<Enrichment> {
-  const s = (await chrome.storage.local.get([
-    "deepseekApiKey",
-    "deepseekModel",
-  ])) as Partial<Settings>;
-  if (!s.deepseekApiKey) {
-    throw new Error("No DeepSeek API key set. Open settings to add one.");
+  const s = (await chrome.storage.local.get(["deepseekApiKey", "deepseekModel", "aiAccount"])) as Partial<Settings> & {
+    aiAccount?: { server?: string; token?: string };
+  };
+  const { system, user, model } = writeRequest(tokens);
+  // your own DeepSeek key, when you've set one in Settings
+  if (s.deepseekApiKey) return checkWriteUp(await chatJSON(system, user, s.deepseekApiKey, currentModel(s.deepseekModel)), model);
+  // otherwise StyleLift's AI, on the account Studio's AI tab made (1 credit); the server runs the same check
+  const server = String(s.aiAccount?.server || "").replace(/\/+$/, "");
+  const token = String(s.aiAccount?.token || "");
+  if (!token || !(/^https:\/\//.test(server) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(server))) {
+    throw new Error("Sign in under Studio's AI tab to write this with StyleLift's AI (1 credit), or add your own DeepSeek key in Settings.");
   }
-  const model = currentModel(s.deepseekModel);
-
-  const payload = compactForPrompt(tokens);
-  const system =
-    "You are a design-system documentarian. You are given design tokens that were " +
-    "measured deterministically from a live web page. You must NOT invent or change any " +
-    "values — you only NAME and DESCRIBE what was measured. Every color role MUST be " +
-    "justified by the supplied `usedOn` counts and `sampleSelectors`; do not claim a usage " +
-    "the data does not support. Respond with STRICT JSON only — no prose, no markdown fences.";
-
-  const user =
-    "Token data (values are ground truth, do not alter them):\n" +
-    JSON.stringify(payload) +
-    "\n\nReturn JSON with EXACTLY this shape:\n" +
-    `{
-  "theme": "one-line poetic tagline for the overall aesthetic",
-  "colors": [{"value":"<echo an exact measured hex>","name":"evocative name","role":"role grounded in usedOn/sampleSelectors"}],
-  "fonts": [{"family":"<measured family>","role":"role","substitutes":["open-source substitute fonts"]}],
-  "do": ["actionable DO guidelines inferred from the patterns"],
-  "dont": ["actionable DON'T guidelines, e.g. a color seen only in SVG fills is decorative, never a UI affordance"]
-}\n` +
-    "Echo each color's `value` exactly as given. Cover the most significant colors and every font.";
-
-  const content = await chatJSON(system, user, s.deepseekApiKey, model);
-  const parsed = parseEnrichment(content);
-  return sanitizeAgainstTokens(parsed, tokens);
+  let r: Response;
+  try {
+    r = await fetch(server + "/api/ai/design", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ tokens: { ...tokens, assets: { fonts: [], images: [], videos: [], models: [] }, cssVariables: {} } }),
+      signal: AbortSignal.timeout(95000),
+    });
+  } catch {
+    throw new Error("Couldn't reach StyleLift's AI server. Check your connection, then try again.");
+  }
+  const data = (await r.json().catch(() => ({}))) as { error?: string; enrichment?: Enrichment };
+  if (!r.ok || !data.enrichment) throw new Error(data.error || `The AI server answered ${r.status}.`);
+  return data.enrichment;
 }
 
 // Shared OpenAI-compatible chat call that returns the raw assistant message text.
@@ -311,79 +305,3 @@ function sanitizeExplanation(e: ComponentExplanation): ComponentExplanation {
   };
 }
 
-// Trim the token object down to what the model needs to name/describe.
-function compactForPrompt(t: DesignTokens) {
-  return {
-    meta: { title: t.meta.title, url: t.meta.url },
-    colors: t.colors.slice(0, 24).map((c) => ({
-      value: c.value,
-      cssVar: c.cssVar,
-      count: c.count,
-      usedOn: c.usedOn,
-      sampleSelectors: c.sampleSelectors,
-    })),
-    typography: {
-      families: t.typography.families.map((f) => ({
-        family: f.family,
-        count: f.count,
-        weights: f.weights,
-        sizes: f.sizes,
-        likelyRole: f.likelyRole,
-      })),
-    },
-    radii: t.radii.slice(0, 8),
-    shadows: t.shadows.slice(0, 8).map((s) => ({ value: s.value, opacity: s.opacity })),
-  };
-}
-
-// Strip stray fences and parse defensively.
-function parseEnrichment(raw: string): Enrichment {
-  let s = raw.trim();
-  s = s.replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
-  // grab the outermost JSON object if there is surrounding prose
-  const first = s.indexOf("{");
-  const last = s.lastIndexOf("}");
-  if (first !== -1 && last !== -1 && last > first) s = s.slice(first, last + 1);
-  let obj: unknown;
-  try {
-    obj = JSON.parse(s);
-  } catch {
-    throw new Error("DeepSeek returned malformed JSON.");
-  }
-  const o = obj as Partial<Enrichment>;
-  return {
-    theme: typeof o.theme === "string" ? o.theme : "",
-    colors: Array.isArray(o.colors) ? o.colors : [],
-    fonts: Array.isArray(o.fonts) ? o.fonts : [],
-    do: Array.isArray(o.do) ? o.do : [],
-    dont: Array.isArray(o.dont) ? o.dont : [],
-  };
-}
-
-// Enforce the core contract: the model may only attach names/roles to values that
-// actually exist in the measured tokens. Anything it invents is dropped.
-function sanitizeAgainstTokens(e: Enrichment, t: DesignTokens): Enrichment {
-  const validColors = new Set(t.colors.map((c) => c.value.toLowerCase()));
-  const validFonts = new Set(t.typography.families.map((f) => f.family.toLowerCase()));
-  return {
-    theme: e.theme.slice(0, 200),
-    colors: e.colors
-      .filter((c) => c && typeof c.value === "string" && validColors.has(c.value.toLowerCase()))
-      .map((c) => ({
-        value: c.value.toLowerCase(),
-        name: String(c.name ?? "").slice(0, 60),
-        role: String(c.role ?? "").slice(0, 160),
-      })),
-    fonts: e.fonts
-      .filter((f) => f && typeof f.family === "string" && validFonts.has(f.family.toLowerCase()))
-      .map((f) => ({
-        family: f.family,
-        role: String(f.role ?? "").slice(0, 120),
-        substitutes: Array.isArray(f.substitutes)
-          ? f.substitutes.map((x) => String(x)).slice(0, 5)
-          : [],
-      })),
-    do: e.do.map((x) => String(x)).slice(0, 8),
-    dont: e.dont.map((x) => String(x)).slice(0, 8),
-  };
-}

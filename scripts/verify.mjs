@@ -49,6 +49,9 @@ const { markdownToHtml } = await import(pathToFileURL(join(outdir, "markdown.js"
 const html = `<!doctype html><html><head>
   <style>
     :root { --color-brand: #6e8bff; --color-ink: #11141a; --space-md: 16px; }
+    :root, .light-theme { --ds-gray-500: #a8a8a8; }
+    @supports (display: grid) { html { --ds-blue: #0072f5; } }
+    .dark-theme { --ds-dark-only: #000000; }
     @font-face { font-family: "Waldenburg"; font-weight: 300; font-style: normal;
       src: url("https://cdn.example.com/waldenburg-300.woff2") format("woff2"); }
   </style></head>
@@ -80,6 +83,7 @@ function css(sel, styles) {
 doc.documentElement.style.setProperty("--color-brand", "#6e8bff");
 doc.documentElement.style.setProperty("--color-ink", "#11141a");
 doc.documentElement.style.setProperty("--space-md", "16px");
+for (const [k, v] of [["--ds-gray-500", "#a8a8a8"], ["--ds-blue", "#0072f5"], ["--ds-dark-only", "#000000"]]) doc.documentElement.style.setProperty(k, v);
 
 css("body", { backgroundColor: "rgb(253, 252, 252)", color: "rgb(17, 20, 26)", fontFamily: "Inter, sans-serif", fontSize: "14px", fontWeight: "400", lineHeight: "1.5", margin: "16px" });
 css("h1", { fontFamily: "Waldenburg, serif", fontSize: "32px", fontWeight: "300", lineHeight: "1.1", letterSpacing: "-0.02em", color: "rgb(17, 20, 26)" });
@@ -123,6 +127,8 @@ ok(!!svgFill, "SVG fill color recorded under usedOn.fill");
 
 ok("--color-brand" in tokens.cssVariables, ":root custom property --color-brand captured");
 ok(tokens.cssVariables["--space-md"] === "16px", "non-color CSS var --space-md captured verbatim");
+ok(tokens.cssVariables["--ds-gray-500"] === "#a8a8a8" && tokens.cssVariables["--ds-blue"] === "#0072f5", "variables in a selector list and inside @supports are read too");
+ok(!("--ds-dark-only" in tokens.cssVariables), "a theme the page isn't using (.dark-theme) is left out");
 
 const fams = tokens.typography.families.map((f) => f.family);
 ok(fams.includes("Inter"), "Inter family detected");
@@ -169,11 +175,11 @@ else console.log("  ~ @font-face src/format empty (jsdom CSSOM gap) — exercise
 console.log("\nAssertions — renderers (no LLM):");
 const cssOut = render.renderCssVariables(tokens, "compact");
 ok(cssOut.startsWith(":root {") && cssOut.includes("--color-brand: #6e8bff;"), "CSS Variables tab emits :root with the var");
-ok(cssOut.includes("--radius-1:") && cssOut.includes("--spacing-1:"), "CSS Variables tab includes radius + spacing scales");
+ok(/--radius-(xs|sm|md|lg|full|card|button)\b/.test(cssOut) && /--spacing-\d+:/.test(cssOut), "CSS Variables tab includes radius + spacing scales");
 
 const twOut = render.renderTailwind(tokens, "extended");
 ok(twOut.startsWith("@theme {") && twOut.includes("--color-"), "Tailwind v4 tab emits @theme color tokens");
-ok(twOut.includes('--font-inter: "Inter";'), "Tailwind v4 tab emits font token");
+ok(/--font-inter: "?Inter"?,/.test(twOut) && /--font-sans: /.test(twOut), "Tailwind v4 tab emits font tokens (by name and --font-sans)");
 
 const dtOut = render.renderDesignTokensJson(tokens, "compact");
 const parsed = JSON.parse(dtOut);

@@ -25,7 +25,7 @@ try {
   ok(/Backend: browserless/.test(setup) && /token set/.test(setup) && !!token && !setup.includes(token.slice(0, 8)), "setup check: the hosted backend, its token set (and not shown)");
   const md = await client.callTool({ name: "stylelift_design_system", arguments: { url, as: "design-md" } }, undefined, { timeout: 600000 });
   const mdText = md.content?.[0]?.text || "";
-  ok(!md.isError && /Design Reference/.test(mdText) && /#[0-9a-f]{6}/i.test(mdText), `design_system in the hosted browser returns a DESIGN.md (${mdText.length} chars)`);
+  ok(!md.isError && /Design System/.test(mdText) && /#[0-9a-f]{6}/i.test(mdText), `design_system in the hosted browser returns a DESIGN.md (${mdText.length} chars)`);
   const ex = await client.callTool({ name: "stylelift_export_page", arguments: { url, format: "html" } }, undefined, { timeout: 600000 });
   const f = fileOf(ex);
   ok(!ex.isError && !!f && existsSync(f) && /<html/i.test(readFileSync(f, "utf8")), `export_page html in the hosted browser: one HTML page (${f ? (readFileSync(f).length / 1024).toFixed(0) + " KB" : ex.content?.[0]?.text})`);

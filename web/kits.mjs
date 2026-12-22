@@ -507,10 +507,13 @@ ${closing("Lift the next one yourself", "Point StyleLift at a page you own and g
     const walk = (o, trail) => {
       if (!o || typeof o !== "object" || colors.length > 40) return;
       for (const [key, v] of Object.entries(o)) {
-        const name = [...trail, key].join(" ");
+        if (key === "$extensions") continue; // components and notes, not the palette
+        // a StyleLift token says "Name: role" in its description; older files only have the path
+        const named = v && typeof v === "object" && typeof v.$description === "string" && /^([^:]{1,40}):/.exec(v.$description);
+        const name = named ? named[1].trim() : [...trail, key].join(" ");
         const val = typeof v === "string" ? v : v && typeof v === "object" && typeof (v.$value ?? v.value) === "string" ? (v.$value ?? v.value) : null;
         if (val && /^(#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|oklch\([^)]*\))$/i.test(val.trim()) && !colors.some((c) => c.value === val.trim())) colors.push({ name, value: val.trim() });
-        else if (val && /font|family/i.test(name) && !/size|weight|height|spacing/i.test(name) && fonts.length < 6 && !fonts.includes(val)) fonts.push(val.split(",")[0].replace(/["']/g, "").trim());
+        else if (val && /font|family/i.test([...trail, key].join(" ")) && !/size|weight|height|spacing/i.test([...trail, key].join(" ")) && fonts.length < 6 && !fonts.includes(val)) fonts.push(val.split(",")[0].replace(/["']/g, "").trim());
         else if (v && typeof v === "object") walk(v, [...trail, key]);
       }
     };

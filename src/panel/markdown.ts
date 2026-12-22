@@ -1,5 +1,5 @@
 // Minimal, dependency-free markdown -> HTML for the DESIGN.md preview.
-// Supports: #/##/### headings, > blockquote, GFM tables, - lists,
+// Supports: # to #### headings, > blockquote, GFM tables, - and 1. lists, ``` code blocks,
 // `inline code`, **bold**, *em*. All text is HTML-escaped first.
 
 function esc(s: string): string {
@@ -27,16 +27,27 @@ export function markdownToHtml(md: string): string {
   const lines = md.split("\n");
   const html: string[] = [];
   let i = 0;
-  let inList = false;
+  let inList: "" | "ul" | "ol" = "";
   const closeList = () => {
     if (inList) {
-      html.push("</ul>");
-      inList = false;
+      html.push(`</${inList}>`);
+      inList = "";
     }
   };
 
   while (i < lines.length) {
     const line = lines[i];
+
+    // fenced code block
+    if (/^```/.test(line)) {
+      closeList();
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i])) body.push(lines[i++]);
+      i++;
+      html.push(`<pre><code>${esc(body.join("\n"))}</code></pre>`);
+      continue;
+    }
 
     // table: header row followed by a separator row of ---
     if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || "")) {
@@ -62,7 +73,7 @@ export function markdownToHtml(md: string): string {
       continue;
     }
 
-    const h = line.match(/^(#{1,3})\s+(.*)$/);
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
     if (h) {
       closeList();
       const level = h[1].length;
@@ -79,12 +90,15 @@ export function markdownToHtml(md: string): string {
     }
 
     const li = line.match(/^[-*]\s+(.*)$/);
-    if (li) {
-      if (!inList) {
-        html.push("<ul>");
-        inList = true;
+    const oli = li ? null : line.match(/^\d+\.\s+(.*)$/);
+    if (li || oli) {
+      const kind = li ? "ul" : "ol";
+      if (inList !== kind) {
+        closeList();
+        html.push(`<${kind}>`);
+        inList = kind;
       }
-      html.push(`<li>${inline(li[1])}</li>`);
+      html.push(`<li>${inline((li || oli)![1])}</li>`);
       i++;
       continue;
     }

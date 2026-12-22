@@ -338,6 +338,67 @@ async function ask(edit, account, set, log, wait) {
   throw fail(502, "The AI's answer didn't make sense. No credits were used. Please try again.");
 }
 
+// ── the design system write-up (DESIGN.md words; the values were measured, and the check keeps it that way) ──
+export const DESIGN_CREDITS = 1;
+export const DESIGN_MAX = 900000; // bytes of tokens json
+const DESIGN_OUT = 3500; // tokens of answer
+/** The most a write-up can cost (every character counted as a token). */
+export const mostForDesign = (chars, model) => (2 * (chars * PRICES[model].miss + DESIGN_OUT * PRICES[model].out)) / 1e6;
+/** Tokens as the write-up needs them: no asset lists, no stray page variables (smaller, and nothing it uses). */
+export function designTokens(body) {
+  const t = body && typeof body === "object" ? body.tokens : null;
+  if (!t || typeof t !== "object" || !Array.isArray(t.colors) || !t.typography || typeof t.meta !== "object") throw problem(400, "Bad request.");
+  return { ...t, assets: { fonts: [], images: [], videos: [], models: [] }, cssVariables: {} };
+}
+/**
+ * Asks the AI for a design system write-up and checks it (designer: { request, check } from web/engine.mjs designWriter,
+ * or a function that loads it).
+ * Returns { enrichment, usd }; a failure carries what it cost (usd).
+ */
+export async function writeDesign(tokens, set, designer, { account = "admin", log = (m) => console.error(m), wait = 90000 } = {}) {
+  if (typeof designer === "function") designer = await designer(); // loaded on first use, so the server starts at once
+  const { system, user, model } = designer.request(tokens);
+  let usd = 0;
+  for (let n = 0; n < TRIES; n++) {
+    let res;
+    try {
+      res = await fetch(set.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${set.key}` },
+        signal: AbortSignal.timeout(wait),
+        body: JSON.stringify({
+          model: set.model,
+          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          thinking: { type: "disabled" },
+          response_format: { type: "json_object" },
+          max_tokens: DESIGN_OUT,
+          temperature: 0.5,
+          stream: false,
+          user_id: sha("stylelift:" + account).slice(0, 32),
+        }),
+      });
+    } catch (e) {
+      log(`Design write-up failed: ${e?.name || "Error"}`);
+      throw Object.assign(problem(504, "The AI took too long to answer. No credits were used. Please try again."), { usd: mostForDesign(user.length + system.length, set.model) });
+    }
+    if (!res.ok) {
+      log(`AI service answered ${res.status} (design)`);
+      if (res.status === 429 || res.status === 503) throw Object.assign(problem(503, "The AI is busy right now. No credits were used. Please try again in a minute."), { usd });
+      throw Object.assign(problem(502, "The AI write-up isn't working right now. No credits were used. Please try again later."), { usd });
+    }
+    const data = await res.json().catch(() => null);
+    usd += costOf(data?.usage, set.model);
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content || !String(content).trim()) continue; // JSON mode can come back empty: ask once more
+    try {
+      return { enrichment: designer.check(content, model), usd };
+    } catch {
+      /* not json: once more */
+    }
+  }
+  throw Object.assign(problem(502, "The AI's answer didn't make sense. No credits were used. Please try again."), { usd });
+}
+
 // ── accounts: free, Pro or Team (AI credits, and review links on the paid plans) ───────────
 /** The accounts file, or null when it can't be opened (then nothing that needs an account works). */
 export async function openLedger(settings = aiSettings(), now = Date.now, log = (m) => console.error(m)) {
@@ -572,7 +633,7 @@ export function createAccounts({ send, readBody, ledger, adminKey = "", now = Da
 
 // ── the routes ────────────────────────────────────────────────────────────────
 /** Answers /api/ai/… requests. `send(res, status, body)` and `readBody(req, max)` are the server's own. */
-export function createAi({ send, readBody, settings = aiSettings(), ledger = null, accounts = createAccounts({ send, readBody, ledger }), now = Date.now, log = (m) => console.error(m), wait = 75000 }) {
+export function createAi({ send, readBody, settings = aiSettings(), ledger = null, accounts = createAccounts({ send, readBody, ledger }), now = Date.now, log = (m) => console.error(m), wait = 75000, designer = null }) {
   if (!settings.key) ledger = null; // no AI service to ask: the AI routes say so (accounts still work on their own)
   const seen = new Map(); // key → the times of its recent requests
   const limit = (key, most, ms) => {
@@ -635,7 +696,28 @@ export function createAi({ send, readBody, settings = aiSettings(), ledger = nul
         const id = ledger.find(/^Bearer (\S{20,100})$/.exec(req.headers.authorization || "")?.[1]);
         if (!id) throw problem(401, "This AI account isn't known here.", { code: "account" });
         if (req.method === "GET" && path === "/api/ai/account") reply(200, await ledger.view(id));
-        else if (req.method === "POST" && path === "/api/ai/edit") {
+        else if (req.method === "POST" && path === "/api/ai/design") {
+          // the words of a DESIGN.md (the extension's Polish): 1 credit, refunded when it fails
+          if (!designer) throw problem(404, "Not found.");
+          if (Number(req.headers["content-length"] || 0) > DESIGN_MAX) throw problem(413, "That page's design data is too big to write up.", { code: "size" });
+          let body;
+          try { body = JSON.parse(await readBody(req, DESIGN_MAX)); } catch { throw problem(400, "Bad request."); }
+          const tokens = designTokens(body);
+          if (working.has(id)) throw problem(409, "One AI request at a time. Wait for the last one to finish.");
+          if (!limit("design:" + id, 6, 60000)) throw problem(429, "That's a lot of write-ups at once. Wait a minute, then try again.");
+          const settle = await ledger.take(id, DESIGN_CREDITS, mostForDesign(JSON.stringify(tokens).length + 6000, settings.model));
+          working.add(id);
+          try {
+            const { enrichment, usd } = await writeDesign(tokens, settings, designer, { account: id, log, wait });
+            await settle({ refund: false, usd });
+            reply(200, { enrichment, used: DESIGN_CREDITS, account: await ledger.view(id) });
+          } catch (e) {
+            await settle({ refund: true, usd: e?.usd || 0 });
+            throw e;
+          } finally {
+            working.delete(id);
+          }
+        } else if (req.method === "POST" && path === "/api/ai/edit") {
           if (Number(req.headers["content-length"] || 0) > MAX_BODY) throw problem(413, "That's too much of the page for one edit. Pick a smaller part.", { code: "size" });
           let body;
           try { body = JSON.parse(await readBody(req, MAX_BODY)); } catch { throw problem(400, "Bad request."); }

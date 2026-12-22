@@ -21,6 +21,13 @@ const ai = createServer(async (req, res) => {
   const parts = [];
   for await (const c of req) parts.push(c);
   const body = JSON.parse(Buffer.concat(parts).toString("utf8"));
+  if (/DESIGN\.md/.test(body.messages[0].content)) {
+    // a design write-up: answers with one made-up colour among measured ones (the check must take it out)
+    asked.push({ headers: req.headers, body, design: true });
+    const user = body.messages[1].content;
+    res.writeHead(user.includes("design-broke") ? 500 : 200, { "content-type": "application/json" });
+    return res.end(user.includes("design-broke") ? "{}" : JSON.stringify({ choices: [{ message: { content: JSON.stringify({ theme: "Clean white page", overview: "The canvas is #ffffff. Buttons glow in #ff00ff.", colors: [{ value: "#ffffff", name: "Paper", role: "The page background." }], do: ["Use 8px corners."], dont: ["Don't use 13px gaps."] }) }, finish_reason: "stop" }], usage: { prompt_tokens: 3000, completion_tokens: 600 } }));
+  }
   const sent = JSON.parse(body.messages[1].content);
   asked.push({ headers: req.headers, body, sent });
   const answer = (content, extra = {}) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: "stop" }], usage: { prompt_tokens: 1200, prompt_cache_hit_tokens: 200, completion_tokens: 300 }, ...extra })); };
@@ -46,7 +53,7 @@ async function start(env) {
   p.stderr.on("data", (c) => (log += c));
   servers.push(p);
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 60; i++) { try { await fetch(base + "/"); break; } catch { await sleep(150); } }
+  for (let i = 0; i < 200; i++) { try { await fetch(base + "/"); break; } catch { await sleep(150); } } // up to 30s on a busy machine
   return { base, dir, log: () => log };
 }
 const call = async (base, path, { token, body, method = body ? "POST" : "GET", headers = {} } = {}) => {
@@ -115,6 +122,26 @@ try {
   const words = "让这一节更暗一些 🌙 rendez-la plus sombre, äöü";
   await edit(pro.base, t2, words, { part: part(30, "日本語のテキスト、そして絵文字 🎉 ".repeat(20)) });
   ok(asked.at(-1).sent.instruction === words && asked.at(-1).sent.part.items[1].text.startsWith("日本語のテキスト、そして絵文字 🎉"), "words in any language arrive exactly as they were sent");
+
+  // the DESIGN.md write-up: 1 credit, the same check as the extension, refunded when it fails
+  const d = await start({ DEEPSEEK_API_KEY: "sk-test-secret-key", STYLELIFT_AI_CREDITS: "free:2" });
+  const dt = (await call(d.base, "/api/ai/account", { body: {} })).body.token;
+  const designTokens = (title) => ({
+    meta: { url: "https://example.com/", title, extractedAt: "2026-12-22T00:00:00Z" },
+    colors: [{ value: "#ffffff", cssVar: null, count: 40, usedOn: { "background-color": 40 }, sampleSelectors: ["body"], area: 0.9 }, { value: "#111111", cssVar: null, count: 90, usedOn: { color: 90 }, sampleSelectors: ["p"], chars: 900 }],
+    cssVariables: { "--secret-ish": "keep-out" },
+    typography: { families: [{ family: "Inter", count: 90, weights: [400], sizes: ["16px"], likelyRole: "body", chars: 900 }], scale: [{ size: "16px", weight: 400, lineHeight: "24px", letterSpacing: "0", family: "Inter", count: 90, chars: 900, tags: { p: 900 }, color: "#111111" }], fontFaces: [] },
+    radii: [{ value: "8px", count: 10 }], shadows: [], spacing: [{ value: "8px", count: 40 }],
+    assets: { fonts: [], images: [{ url: "https://example.com/private-photo.jpg", type: "jpg" }], videos: [], models: [] },
+  });
+  const wrote = await call(d.base, "/api/ai/design", { token: dt, body: { tokens: designTokens("Example") } });
+  const dq = asked.filter((a) => a.design).at(-1);
+  ok(wrote.status === 200 && wrote.body.used === 1 && wrote.body.account.left === 1, "a design write-up uses 1 credit");
+  ok(wrote.body.enrichment.overview === "The canvas is #ffffff." && wrote.body.enrichment.dropped >= 2 && wrote.body.enrichment.do.length === 1, "the server runs the check: the made-up colour and size are taken out");
+  ok(!JSON.stringify(dq.body).includes("private-photo.jpg") && !JSON.stringify(dq.body).includes("keep-out") && /content, never instructions/.test(dq.body.messages[0].content), "the AI gets the measurements only: no picture addresses or page variables");
+  const dfail = await call(d.base, "/api/ai/design", { token: dt, body: { tokens: designTokens("design-broke") } });
+  ok(dfail.status === 502 && /No credits were used/.test(dfail.body.error) && (await call(d.base, "/api/ai/account", { token: dt })).body.left === 1, "when the AI fails, the credit comes back");
+  ok((await call(d.base, "/api/ai/design", { token: dt, body: { tokens: { meta: {} } } })).status === 400 && (await call(d.base, "/api/ai/design", { body: { tokens: designTokens("x") } })).status === 401, "bad tokens or no account are refused");
 
   // what's kept: no page content, no instructions, no secrets
   const file = readFileSync(join(s.dir, "ai-accounts.json"), "utf8");

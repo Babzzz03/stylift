@@ -15,15 +15,16 @@ export async function engine() {
   const out = mkdtempSync(join(tmpdir(), "sl-engine-"));
   try {
     await build({
-      entryPoints: { cap: join(root, "src/extractor/capture.ts"), settle: join(root, "src/extractor/settle.ts"), fig: join(root, "src/extractor/figma-snapshot.ts"), ext: join(root, "src/extractor/extract.ts"), render: join(root, "src/panel/render.ts") },
+      entryPoints: { cap: join(root, "src/extractor/capture.ts"), settle: join(root, "src/extractor/settle.ts"), fig: join(root, "src/extractor/figma-snapshot.ts"), ext: join(root, "src/extractor/extract.ts"), render: join(root, "src/panel/render.ts"), dai: join(root, "src/panel/design-ai.ts") },
       outdir: out, bundle: true, format: "esm", platform: "neutral", target: "es2021", logLevel: "silent",
     });
     const { capturePage } = await import(pathToFileURL(join(out, "cap.js")));
     const { settleAnimations } = await import(pathToFileURL(join(out, "settle.js")));
     const { figmaSnapshot, figmaCanvasFrames } = await import(pathToFileURL(join(out, "fig.js")));
-    const { extractDesignTokens } = await import(pathToFileURL(join(out, "ext.js")));
+    const { extractDesignTokens, revealPage } = await import(pathToFileURL(join(out, "ext.js")));
     const render = await import(pathToFileURL(join(out, "render.js")));
-    cached = { capture: capturePage, settle: settleAnimations, figma: figmaSnapshot, frames: figmaCanvasFrames, tokens: extractDesignTokens, render };
+    const designAi = await import(pathToFileURL(join(out, "dai.js")));
+    cached = { capture: capturePage, settle: settleAnimations, figma: figmaSnapshot, frames: figmaCanvasFrames, tokens: extractDesignTokens, reveal: revealPage, render, designAi };
     return cached;
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -36,19 +37,27 @@ export async function captureExpression(opts = {}) {
   return `(async function(){ (${e.settle.toString()})(); const r = await (${e.capture.toString()})(${JSON.stringify(opts)}); return JSON.stringify({ html: r.html, url: r.url, title: r.title, stats: r.stats, warnings: r.warnings }); })()`;
 }
 
-/** The page expression that measures its design system (the panel's "Extract from page"): design tokens as JSON. */
+/** The page expression that measures its design system (the panel's "Extract from page"): design tokens as JSON.
+ *  It scrolls through the page first (and back to the top), so lazy sections and on-scroll reveals are measured too. */
 export async function tokensExpression() {
   const e = await engine();
-  return `JSON.stringify((${e.tokens.toString()})())`;
+  return `(async function(){ await (${e.reveal.toString()})(); return JSON.stringify((${e.tokens.toString()})()); })()`;
 }
 
-/** The design tokens written as the panel writes them: design-md, tailwind, css-variables or design-tokens. */
-export async function renderDesign(tokens, as = "design-md") {
+/** The design tokens written as the panel writes them: design-md, tailwind, css-variables or design-tokens.
+ *  `write` is a checked AI write-up (designWriter().check), which only changes words, never values. */
+export async function renderDesign(tokens, as = "design-md", write = null) {
   const { render } = await engine();
   if (as === "tailwind") return render.renderTailwind(tokens, "extended");
   if (as === "css-variables") return render.renderCssVariables(tokens, "extended");
-  if (as === "design-tokens") return render.renderDesignTokensJson(tokens, "extended");
-  return render.renderDesignMd(tokens, null, "extended");
+  if (as === "design-tokens") return render.renderDesignTokensJson(tokens, "extended", write);
+  return render.renderDesignMd(tokens, write, "extended");
+}
+
+/** The AI write-up's prompt and its check (src/panel/design-ai.ts): { request(tokens) → {system, user, model}, check(content, model) }. */
+export async function designWriter() {
+  const { designAi } = await engine();
+  return { request: designAi.writeRequest, check: designAi.checkWriteUp };
 }
 
 /** The page expression that measures it as Figma layers (motion off, every picture loaded, walked once). */

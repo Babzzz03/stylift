@@ -19,7 +19,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { captureRemote, localEnv, settings } from "./browserless.mjs";
-import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger } from "./ai.mjs";
+import { aiSettings, createAccounts, createAi, flushAnalytics, openLedger, writeDesign } from "./ai.mjs";
 import { createReviews, reviewPage } from "./review.mjs";
 import { createPaystack } from "./paystack.mjs";
 import { createStripe } from "./stripe.mjs";
@@ -27,7 +27,7 @@ import { createAuth } from "./auth.mjs";
 import { createPartners } from "./partners.mjs";
 import { headFor, llmsTxt, robotsTxt, siteUrl, sitemapXml } from "./seo.mjs";
 import { builtinKits, createKits, openKitStore } from "./kits.mjs";
-import { renderDesign } from "./engine.mjs";
+import { designWriter, renderDesign } from "./engine.mjs";
 import { flushLogs, log } from "./logs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -238,7 +238,10 @@ const clientIp = (req) => (BEHIND_PROXY && String(req.headers["x-forwarded-for"]
 const aiSet = aiSettings();
 const ledger = await openLedger(aiSet); // durable account, usage and test billing state (MongoDB on Render)
 const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin });
-const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts });
+// the DESIGN.md write-up's prompt and check (the same code the extension runs with its own key)
+// the write-up's prompt and check are bundled from src on first use (the engine takes seconds to build, the server shouldn't wait)
+const designer = () => designWriter();
+const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts, designer });
 const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 const paystack = createPaystack({ send, readBody, ledger, accounts });
 const stripe = createStripe({ send, readBody, ledger, accounts, paystack });
@@ -268,7 +271,13 @@ const kits = createKits({
     let r;
     try { r = await captureRemote(ok.url, { kind: "design", sessionMs: 90000, shot: true }); }
     catch (e) { throw Object.assign(new Error("Couldn't read that site: " + (e instanceof Error ? e.message : e)), { status: 502 }); }
-    const as = async (kind) => { try { return await renderDesign(r.tokens, kind); } catch { return ""; } };
+    // the words written by the AI when it's set up (checked: values stay the measured ones); without it, the measured file
+    let write = null;
+    if (aiSet.key && designer) {
+      try { write = (await writeDesign(r.tokens, aiSet, designer, { account: "admin-kits" })).enrichment; }
+      catch (e) { console.error("Design write-up skipped: " + (e instanceof Error ? e.message : e)); }
+    }
+    const as = async (kind) => { try { return await renderDesign(r.tokens, kind, write); } catch { return ""; } };
     let logo = null;
     for (const icon of (r.icons || []).slice(0, 4)) {
       const safe = await publicUrl(icon.href);

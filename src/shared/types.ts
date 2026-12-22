@@ -15,6 +15,8 @@ export interface ColorToken {
   count: number;
   usedOn: Record<string, number>; // property -> count, e.g. { "background-color": 800, "fill": 0 }
   sampleSelectors: string[]; // up to a few representative selectors
+  area?: number; // share of the page this colour paints as a visible background (0–1), what shows, not what's declared
+  chars?: number; // visible characters of text set in this colour
 }
 
 export interface FontFamilyToken {
@@ -23,6 +25,9 @@ export interface FontFamilyToken {
   weights: number[];
   sizes: string[];
   likelyRole: "display" | "body" | "mono" | "ui";
+  chars?: number; // visible characters set in it
+  stack?: string; // the font-family list as the page writes it (its fallbacks)
+  features?: string; // font-feature-settings it is set with most, when not "normal"
 }
 
 export interface TypeScaleStep {
@@ -32,6 +37,71 @@ export interface TypeScaleStep {
   letterSpacing: string;
   family: string;
   count: number;
+  chars?: number; // visible characters in this exact style
+  tags?: Record<string, number>; // which elements carry it (h1, p, a, button…), by characters
+  color?: string; // the colour it's set in most
+  transform?: string; // text-transform, when not "none"
+}
+
+// ── what a page shows, beyond its tokens (all measured; optional so older captures still render) ──
+
+export interface PageFacts {
+  canvas: string; // the colour behind most of the page
+  theme: "light" | "dark";
+  viewport: { width: number; height: number };
+  height: number; // the page's full height in px
+  lang?: string;
+  description?: string; // the page's own meta description
+  generator?: string; // meta generator (Framer, Webflow, WordPress…)
+  fontSources?: string[]; // Google Fonts, Adobe Fonts, self-hosted…
+}
+
+export interface ComponentSample {
+  kind: "button" | "input" | "card" | "nav" | "badge" | "link" | "footer";
+  count: number; // how many on the page share this exact look
+  selector: string;
+  label?: string; // its visible words, short (buttons, badges, links)
+  width: number;
+  height: number;
+  styles: Record<string, string>; // computed CSS, colours as hex
+  hover?: Record<string, string>; // what its :hover rules change
+  focus?: Record<string, string>; // what its :focus rules change
+  onCanvas?: string; // the colour behind it
+  top?: number; // page y of the first one, in px
+}
+
+export interface LayoutFacts {
+  maxWidths: CountedValue[]; // max-width of wide content containers
+  contentWidths: CountedValue[]; // rendered width of centred containers
+  sectionPadding: CountedValue[]; // top/bottom padding of full-width sections
+  gaps: CountedValue[]; // flex/grid gaps
+  columns: CountedValue[]; // grid column counts ("3")
+  sections: number; // full-width sections down the page
+}
+
+export interface MotionFacts {
+  durations: CountedValue[]; // transition durations ("200ms")
+  easings: CountedValue[];
+  properties: CountedValue[]; // what transitions animate
+  animations: CountedValue[]; // "name 2s linear infinite"
+  keyframes: number;
+  libraries: string[]; // GSAP, Lenis, Framer Motion…
+  smoothScroll: boolean;
+  reducedMotion: boolean; // has prefers-reduced-motion rules
+}
+
+export interface ImageryFacts {
+  images: number;
+  largeImages: number; // half the screen wide or more
+  avatars: number; // small round pictures
+  logoRows: number; // rows of four or more small logos
+  icons: number; // svgs up to 32px
+  illustrations: number; // svgs wider than 120px
+  videos: number;
+  canvases: number; // WebGL / drawn graphics
+  backgroundPhotos: number; // big url() backgrounds
+  grayscale: number; // pictures shown in grey
+  radii: CountedValue[]; // corners on pictures
 }
 
 export interface FontFace {
@@ -59,6 +129,7 @@ export interface ShadowToken {
   spread: number;
   opacity: number;
   count: number;
+  selectors?: string[];
 }
 
 export interface AssetEntry {
@@ -84,6 +155,13 @@ export interface DesignTokens {
   shadows: ShadowToken[];
   spacing: CountedValue[];
   assets: Assets;
+  page?: PageFacts;
+  components?: ComponentSample[];
+  layout?: LayoutFacts;
+  motion?: MotionFacts;
+  imagery?: ImageryFacts;
+  gradients?: CountedValue[];
+  borders?: CountedValue[];
 }
 
 // ── DeepSeek enrichment shapes (names / roles / guidance only) ────────────────
@@ -106,6 +184,14 @@ export interface Enrichment {
   fonts: FontEnrichment[];
   do: string[];
   dont: string[];
+  // the longer write-up (design-ai.ts): every colour and size in it is checked against what was measured
+  overview?: string;
+  components?: { id: string; name?: string; note: string }[];
+  layout?: string;
+  imagery?: string;
+  elevation?: string;
+  motion?: string;
+  dropped?: number; // sentences taken out because they named a value the page doesn't use
 }
 
 // ── Component inspection (deterministic subtree analysis) ─────────────────────
