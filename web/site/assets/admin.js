@@ -39,7 +39,8 @@
   const money = (cents, cur = "NGN") => {
     const currency = /^[A-Z]{3}$/.test(cur) ? cur : "NGN";
     const digits = currencyDigits(currency);
-    try { return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(cents || 0) / (10 ** digits)); }
+    // (dollars as $, the way the prices and the partner page write them, whatever this browser's region)
+    try { return new Intl.NumberFormat(currency === "USD" ? "en-US" : undefined, { style: "currency", currency }).format(Number(cents || 0) / (10 ** digits)); }
     catch { return `${(Number(cents || 0) / (10 ** digits)).toLocaleString()} ${currency}`; }
   };
 
@@ -69,7 +70,7 @@
     note("#stat-billed-note", [s.billingPending ? `${s.billingPending} pending` : "", s.nonRenewing ? `${s.nonRenewing} ending` : ""].filter(Boolean).join(" · "), s.nonRenewing > 0);
     const rev = Object.entries(s.revenue30 || {});
     const revenue = $("#stat-revenue");
-    revenue.textContent = rev.length ? rev.map(([c, v]) => money(v, c)).join(" · ") : money(0);
+    revenue.textContent = rev.length ? rev.map(([c, v]) => money(v, c)).join(" · ") : money(0, "USD"); // (nothing in 30 days: shown in dollars, like the prices)
     revenue.title = revenue.textContent;
     const refunded = Object.entries(s.refunded30 || {}).filter(([, v]) => v > 0);
     note("#stat-revenue-note", refunded.length ? `${refunded.map(([c, v]) => money(v, c)).join(", ")} refunded` : "", refunded.length > 0);
