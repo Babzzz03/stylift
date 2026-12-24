@@ -6,6 +6,7 @@
   const root = document.querySelector("#tab-kits");
   if (!root) return;
   const $ = (s) => document.querySelector(s);
+  const UI = window.SLAdmin;
   const dialog = $("#kit"), body = $("#kit-body"), title = $("#kit-title"), kindLabel = $("#kit-kind"), say = $("#kit-status");
   const key = () => sessionStorage.getItem("stylelift-admin-key") || "";
   let data = null, open = "";
@@ -42,13 +43,21 @@
   // ── the list ──
   async function load() {
     const built = root.dataset.built === "1";
-    if (!built) root.textContent = "Loading…";
-    try { data = await api("/api/admin/kits"); }
-    catch (e) { root.dataset.built = ""; root.replaceChildren(h("section", { className: "panel" }, h("div", { className: "toolbar" }, h("span", { className: "notice" }, e.message)))); return; }
+    if (!built && !root.childElementCount) root.replaceChildren(placeholder());
+    data = await api("/api/admin/kits"); // (a failure shows once at the top of the page; what's on screen stays)
     render(); // (the first time, it builds the tab and loads the queue)
     if (built) { loadBulk(); loadPublish(); }
     if (open && dialog.open) edit(open, true);
   }
+  /** The tab's shape while its first load is on its way. */
+  const placeholder = () => {
+    const rows = h("tbody");
+    UI.skeleton(rows, 6, 6);
+    return h("div", {}, h("section", { className: "kpis k4" }, ...[0, 1, 2, 3].map(() => h("div", { className: "kpi" }, h("div", { className: "lab" }, h("span", { className: "sk" })), h("strong", {}, h("span", { className: "sk" })), h("small", {})))),
+      h("section", { className: "panel" }, h("table", {}, rows)));
+  };
+  /** A row that opens its entry when clicked anywhere but on its own controls. */
+  const opens = (tr, fn) => { tr.classList.add("link-row"); tr.addEventListener("click", (e) => { if (!(e.target instanceof Element) || !e.target.closest("button, select, input, a, label")) fn(); }); return tr; };
   // what the table shows: a search, a filter, a page, and the rows ticked for a change to many at once
   const view = { q: "", filter: "all", page: 0, selected: new Set() };
   const PAGE = 50;
@@ -62,7 +71,7 @@
   };
   const search = h("input", { type: "search", placeholder: "Search name, address or category", autocomplete: "off", on: { input: () => { view.q = search.value; view.page = 0; renderTable(); } } });
   const filter = select("all", [["all", "All"], ["shown", "Shown"], ["hidden", "Hidden"], ["style", "Design systems"], ["kit", "Full kits"], ["bulk", "Added in bulk"], ["ready", "Ready to publish"], ["look", "Needs a look"], ["held", "Kept hidden"]], { "aria-label": "Which kits", on: { change: () => { view.filter = filter.value; view.page = 0; renderTable(); } } });
-  const picked = h("span", { className: "muted" });
+  const picked = h("b");
   const many = async (action) => {
     const slugs = [...view.selected];
     if (!slugs.length) return;
@@ -71,41 +80,43 @@
     try { const d = await post("/api/admin/kits/many", { slugs, action }); data = d; view.selected.clear(); render(); loadPublish(); status.textContent = `${d.changed} ${action === "show" ? "shown" : action === "hide" ? "hidden" : "deleted"}.`; }
     catch (e) { status.textContent = e.message; }
   };
-  const showBtn = h("button", { type: "button", className: "ghost", on: { click: () => many("show") } }, "Show");
-  const hideBtn = h("button", { type: "button", className: "ghost", on: { click: () => many("hide") } }, "Hide");
-  const delBtn = h("button", { type: "button", className: "danger", on: { click: () => many("delete") } }, "Delete");
+  // the bulk bar: tick rows and it rises from the bottom; Escape or ✕ clears the ticks
+  const showBtn = h("button", { type: "button", on: { click: () => many("show") } }, UI.icon("eye"), "Show");
+  const hideBtn = h("button", { type: "button", on: { click: () => many("hide") } }, UI.icon("eye-off"), "Hide");
+  const delBtn = h("button", { type: "button", className: "bad", on: { click: () => many("delete") } }, UI.icon("trash-2"), "Delete");
+  const clearTicks = () => { view.selected.clear(); renderTable(); };
+  const bar = h("div", { className: "bulkbar", role: "region", "aria-label": "Ticked entries" }, picked, showBtn, hideBtn, delBtn,
+    h("button", { type: "button", className: "icon-btn", "aria-label": "Clear the ticks", "data-tip": "Clear (Esc)", on: { click: clearTicks } }, UI.icon("x")));
+  document.body.append(bar);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && view.selected.size && !dialog.open && data) clearTicks(); });
+  new MutationObserver(() => renderPicked()).observe(root, { attributes: true, attributeFilter: ["hidden"] });
   const tbody = h("tbody"), pager = h("div", { className: "pager" }), allBox = h("input", { type: "checkbox", "aria-label": "Tick every row on this page" });
-  const statsBox = h("section", { className: "cards", "aria-label": "Kit totals" });
+  const statsBox = h("section", { className: "kpis k4", "aria-label": "Kit totals" });
   const AUTO = { ready: ["Ready to publish", "queued"], unchecked: ["Ready to publish", "queued"], look: ["Needs a look", "failed"], held: ["Kept hidden", "skipped"] };
 
   function render() {
     const kits = data.kits;
     const views = kits.reduce((n, k) => n + (k.stats?.views || 0), 0), downloads = kits.reduce((n, k) => n + total(k.stats?.downloads), 0);
-    const stat = (label, value, small) => h("div", { className: "stat" }, h("span", {}, label), h("strong", {}, value), h("small", {}, small || ""));
+    const stat = (label, icon, value, small, tip) => h("div", { className: "kpi", "data-tip": tip }, h("div", { className: "lab" }, h("span", {}, label), h("span", { className: "sq" }, UI.icon(icon))), h("strong", {}, value), h("small", {}, small || ""));
     statsBox.replaceChildren(
-      stat("Kits", String(kits.filter((k) => k.published !== false && !k.deleted).length), `${kits.length} in all`),
-      stat("Page views", views.toLocaleString(), "since the counter started"),
-      stat("Downloads", downloads.toLocaleString(), "every file"),
-      stat("Storage", data.storage ? (data.storage.bytes ? size(data.storage.bytes) : "0 MB") : "—", data.storage ? `${data.storage.files} uploaded files · ${data.storage.backend === "mongodb" ? "MongoDB" : "this server's disk"}` : "off"));
+      stat("Shown", "layout-grid", kits.filter((k) => k.published !== false && !k.deleted).length.toLocaleString(), `${kits.length.toLocaleString()} in all`, "Entries visitors see at /kits; every entry, hidden ones too, under it."),
+      stat("Page views", "eye", views.toLocaleString(), "all time", "Views of the kit pages since the counter started."),
+      stat("Downloads", "download", downloads.toLocaleString(), "all time", "Every file downloaded from the kit pages."),
+      stat("Storage", "hard-drive", data.storage ? (data.storage.bytes ? size(data.storage.bytes) : "0 MB") : "—", data.storage ? `${data.storage.files.toLocaleString()} files · ${data.storage.backend === "mongodb" ? "MongoDB" : "disk"}` : "off", "Uploaded and measured files, and where they're kept."));
     if (root.dataset.built !== "1") {
       root.dataset.built = "1";
       root.replaceChildren(
         statsBox,
-        bulkPanel(),
-        publishPanel(),
+        h("div", { className: "kits-top" }, bulkPanel(), publishPanel()),
         h("section", { className: "panel" },
-          h("div", { className: "toolbar" },
-            h("button", { type: "button", className: "refresh", on: { click: () => create("kit") } }, "New kit"),
+          h("div", { className: "panel-head" },
+            h("h2", {}, "Entries", UI.info(`A full kit is a page you're allowed to share with changes (an MIT or similar template, your own work, or a client's with their OK): every export, credited. A design system can be any public site: only its colours, type and spacing and a picture of it, credited and linked; the server refuses code files on one. Uploads up to ${size(data.maxBytes)} each; bigger files can be linked from Google Drive, Dropbox or R2.`)),
+            h("label", { className: "search" }, UI.icon("search"), search), filter, h("span", { className: "grow" }), status,
+            h("a", { className: "ghost", href: "/kits", target: "_blank", rel: "noopener" }, UI.icon("external-link"), "Gallery"),
             h("button", { type: "button", className: "ghost", on: { click: () => create("style") } }, "New design system"),
-            h("a", { className: "ghost", href: "/kits", target: "_blank", rel: "noopener" }, "Open the gallery"),
-            status),
-          h("div", { className: "toolbar kits-filter" }, search, filter, h("span", { className: "kits-many" }, picked, showBtn, hideBtn, delBtn)),
-          h("div", { className: "table-scroll" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, allBox), ...["", "Kit", "Kind", "Files", "Views", "Downloads", "Shown", ""].map((t) => h("th", {}, t)))), tbody)),
-          pager,
-          h("div", { className: "footnote" },
-            "A full kit is a page you're allowed to share with changes (an MIT or similar template, your own work, or a client's with their OK): every export, credited. ",
-            "A design system can be any public site: only its colours, type and spacing and a picture of it, credited and linked. The server refuses code files on a design system. ",
-            `Uploads up to ${size(data.maxBytes)} each; bigger files (or to save space) can be linked from Google Drive, Dropbox or R2 instead.`)),
+            h("button", { type: "button", className: "refresh", on: { click: () => create("kit") } }, UI.icon("plus"), "New kit")),
+          h("div", { className: "table-scroll" }, h("table", { className: "list" }, h("thead", {}, h("tr", {}, h("th", {}, allBox), h("th", { className: "hide-sm", "aria-label": "Picture" }), h("th", {}, "Entry"), h("th", { className: "hide-sm" }, "Kind"), h("th", { className: "r hide-md" }, "Files"), h("th", { className: "r" }, "Views"), h("th", { className: "r hide-sm" }, "Downloads"), h("th", {}, "Shown"), h("th", { "aria-label": "Edit" }))), tbody)),
+          pager),
       );
       allBox.addEventListener("change", () => { for (const k of pageRows()) allBox.checked ? view.selected.add(k.slug) : view.selected.delete(k.slug); renderTable(); });
       loadBulk();
@@ -127,30 +138,34 @@
         catch (err) { status.textContent = err.message; e.target.checked = !e.target.checked; }
       } } });
       const tick = h("input", { type: "checkbox", checked: view.selected.has(k.slug), "aria-label": `Tick ${k.title}`, on: { change: (e) => { e.target.checked ? view.selected.add(k.slug) : view.selected.delete(k.slug); renderPicked(); } } });
-      return h("tr", {},
+      const shown = k.published !== false && !k.deleted;
+      return opens(h("tr", {},
         h("td", {}, tick),
-        h("td", {}, poster ? h("img", { className: "kit-thumb", src: poster, alt: "", loading: "lazy" }) : h("span", { className: "kit-thumb blank" })),
-        h("td", {}, h("b", {}, k.title || k.slug), h("span", { className: "bits" }, `/kits/${k.slug}${k.builtin ? (k.edited ? " · built in, edited" : " · built in") : ""}${k.bulk ? " · added in bulk" : ""}${k.deleted ? " · hidden" : ""}`),
+        h("td", { className: "hide-sm" }, poster ? h("img", { className: "kit-thumb", src: poster, alt: "", loading: "lazy" }) : h("span", { className: "kit-thumb blank" })),
+        h("td", { className: "strong" }, k.title || k.slug, h("span", { className: "bits" }, `/kits/${k.slug}${k.builtin ? (k.edited ? " · built in, edited" : " · built in") : ""}${k.bulk ? " · added in bulk" : ""}${k.deleted ? " · hidden" : ""}`),
           AUTO[k.auto] ? h("span", { className: "auto" }, h("span", { className: `qstate ${AUTO[k.auto][1]}` }, AUTO[k.auto][0]), k.auto === "look" && k.why?.length ? h("span", { className: "bits warn" }, k.why.join(" ")) : null) : null),
-        h("td", {}, k.kind === "style" ? "Design system" : "Full kit", h("span", { className: "bits" }, k.category || "")),
-        h("td", {}, String((k.files || []).filter((f) => !data.kinds[f.kind]?.media).length)),
-        h("td", {}, String(k.stats?.views || 0)),
-        h("td", {}, String(total(k.stats?.downloads))),
-        h("td", {}, h("label", { className: "switch" }, pub, h("i"))),
-        h("td", {}, h("button", { type: "button", className: "ghost", on: { click: () => edit(k.slug) } }, k.deleted ? "Open" : "Edit")),
-      );
+        h("td", { className: "hide-sm" }, k.kind === "style" ? "Design system" : "Full kit", h("span", { className: "bits" }, k.category || "")),
+        h("td", { className: "r hide-md" }, String((k.files || []).filter((f) => !data.kinds[f.kind]?.media).length)),
+        h("td", { className: "r" }, (k.stats?.views || 0).toLocaleString()),
+        h("td", { className: "r hide-sm" }, total(k.stats?.downloads).toLocaleString()),
+        h("td", {}, h("label", { className: "switch", "data-tip": k.deleted ? "Hidden built-in kit" : shown ? "Shown: switch off to hide" : "Hidden: switch on to show" }, pub, h("i"))),
+        h("td", { className: "open" }, h("button", { type: "button", className: "icon-btn", "aria-label": `${k.deleted ? "Open" : "Edit"} ${k.title || k.slug}`, "data-tip": k.deleted ? "Open" : "Edit", on: { click: () => edit(k.slug) } }, UI.icon("pencil"))),
+      ), () => edit(k.slug));
     });
-    tbody.replaceChildren(...(rows.length ? rows : [h("tr", {}, h("td", { colSpan: 9, className: "muted" }, data.kits.length ? "Nothing matches." : "No kits yet. Add the first one."))]));
+    const filtered = view.q.trim() || view.filter !== "all";
+    tbody.replaceChildren(...(rows.length ? rows : [h("tr", {}, h("td", { colSpan: 9, className: "empty" }, data.kits.length ? "Nothing matches." : "Kits appear here. Add the first one, or add many sites above.",
+      filtered ? h("div", {}, h("button", { type: "button", className: "ghost", on: { click: () => { search.value = ""; view.q = ""; filter.value = "all"; view.filter = "all"; renderTable(); } } }, "Show every entry")) : null))]));
     const from = list.length ? view.page * PAGE + 1 : 0, to = Math.min(list.length, (view.page + 1) * PAGE);
-    pager.replaceChildren(h("span", {}, `${from}–${to} of ${list.length}`), h("div", {},
-      h("button", { type: "button", disabled: view.page === 0, on: { click: () => { view.page--; renderTable(); } } }, "Previous"),
-      h("button", { type: "button", disabled: view.page >= pages - 1, on: { click: () => { view.page++; renderTable(); } } }, "Next")));
+    pager.replaceChildren(h("span", {}, list.length ? `${from.toLocaleString()}–${to.toLocaleString()} of ${list.length.toLocaleString()}` : "0 of 0"), h("div", {},
+      h("button", { type: "button", className: "icon-btn", "aria-label": "Previous page", "data-tip": "Previous", disabled: view.page === 0, on: { click: () => { view.page--; renderTable(); } } }, UI.icon("chevron-left")),
+      h("button", { type: "button", className: "icon-btn", "aria-label": "Next page", "data-tip": "Next", disabled: view.page >= pages - 1, on: { click: () => { view.page++; renderTable(); } } }, UI.icon("chevron-right"))));
     renderPicked();
   }
   function renderPicked() {
+    if (!data) return;
     const n = view.selected.size;
-    picked.textContent = n ? `${n} ticked` : "Tick rows to show, hide or delete many";
-    for (const b of [showBtn, hideBtn, delBtn]) b.disabled = !n;
+    picked.textContent = `${n.toLocaleString()} ticked`;
+    bar.classList.toggle("on", n > 0 && !root.hidden);
     const onPage = pageRows();
     allBox.checked = onPage.length > 0 && onPage.every((k) => view.selected.has(k.slug));
   }
@@ -158,7 +173,7 @@
   // ── adding many sites: a queue worked through by the server or by `npm run bulk` on your computer ──
   let bulk = null, poll = 0;
   const bulkText = h("textarea", { rows: 5, spellcheck: false, placeholder: "https://linear.app, SaaS\nhttps://vercel.com, Developer tools\nstripe.com" });
-  const bulkCat = input("", { placeholder: "Category for all of them (optional)", maxLength: 40 });
+  const bulkCat = input("", { placeholder: "Category for all (optional)", maxLength: 40, "aria-label": "Category for all of them" });
   const bulkSay = h("span", { className: "notice", role: "status" });
   const bulkBox = h("div", { className: "bulk-queue" });
   function bulkPanel() {
@@ -174,14 +189,14 @@
         renderBulk();
       } catch (err) { bulkSay.textContent = err.message; }
     } } },
-      field("Addresses, one per line", bulkText, "A category after a comma is optional. Sites already in the gallery or the queue are left out."),
-      h("div", { className: "inline" }, bulkCat, h("button", { type: "submit", className: "refresh" }, "Add to queue"), bulkSay));
+      field("Addresses, one per line", bulkText),
+      h("div", { className: "inline" }, bulkCat, h("button", { type: "submit", className: "refresh" }, UI.icon("plus"), "Add to queue"), bulkSay));
     return h("section", { className: "panel bulk" },
-      h("div", { className: "bulk-head" }, h("h2", {}, "Add many sites"), h("p", { className: "muted" }, "Each address becomes a design system entry: its DESIGN.md, tokens, Tailwind theme, CSS variables, a picture and its icon, credited to the site. They stay hidden until you show them, so you can check them and publish a few at a time.")),
-      form, bulkBox);
+      h("div", { className: "panel-head" }, h("h2", {}, "Add many sites", UI.info("Each address becomes a design system entry: its DESIGN.md, tokens, Tailwind theme, CSS variables, a picture and its icon, credited to the site. A category after a comma is optional; sites already in the gallery or the queue are left out. New entries stay hidden until you show them or they're published automatically below."))),
+      h("div", { className: "bulk-body" }, form, bulkBox));
   }
   async function loadBulk() {
-    try { bulk = await api("/api/admin/kits/bulk"); } catch (e) { bulk = null; bulkBox.replaceChildren(h("p", { className: "muted" }, e.message)); return; }
+    try { bulk = await api("/api/admin/kits/bulk"); } catch (e) { bulk = null; bulkBox.replaceChildren(h("p", { className: "bits warn" }, UI.icon("circle-alert"), ` Queue: ${e.message}`)); return; }
     renderBulk();
   }
   const ago = (at) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
@@ -199,27 +214,32 @@
       h("td", {}, h("b", {}, x.url.replace(/^https?:\/\//, "").replace(/\/$/, "")), h("span", { className: "bits" }, [x.category, x.by && x.status !== "queued" ? (x.by === "computer" ? "your computer" : "the server") : "", x.at ? ago(x.at) : ""].filter(Boolean).join(" · "))),
       h("td", {}, h("span", { className: `qstate ${x.status}` }, LABEL[x.status] || x.status), x.error ? h("span", { className: "bits warn" }, x.error) : null),
       h("td", {}, x.slug ? h("button", { type: "button", className: "ghost", on: { click: () => { const k = kitOf(x.slug); if (k) edit(x.slug); else load(); } } }, "Open") : ""),
-      h("td", {}, ["failed", "skipped", "done"].includes(x.status) ? h("button", { type: "button", className: "ghost", on: { click: () => act(`/api/admin/kits/bulk/${x.id}`, { action: "retry" }, x.status === "done" ? "It'll be read again." : "Back in the queue.") } }, x.status === "done" ? "Read again" : "Retry") : null,
-        x.status !== "running" ? h("button", { type: "button", className: "ghost", on: { click: () => act(`/api/admin/kits/bulk/${x.id}`, { action: "remove" }) } }, "Remove") : null)));
+      h("td", { className: "row-acts" }, ["failed", "skipped", "done"].includes(x.status) ? h("button", { type: "button", className: "icon-btn", "aria-label": x.status === "done" ? "Read again" : "Retry", "data-tip": x.status === "done" ? "Read again" : "Retry", on: { click: () => act(`/api/admin/kits/bulk/${x.id}`, { action: "retry" }, x.status === "done" ? "Reading it again." : "Back in the queue.") } }, UI.icon("refresh-cw")) : null,
+        x.status !== "running" ? h("button", { type: "button", className: "icon-btn", "aria-label": "Remove from the queue", "data-tip": "Remove", on: { click: () => act(`/api/admin/kits/bulk/${x.id}`, { action: "remove" }) } }, UI.icon("trash-2")) : null)));
     bulkBox.replaceChildren(...[
-      bulk.total ? h("div", { className: "qchips" }, chip(c.queued, "waiting", "queued"), chip(c.running, "reading", "running"), chip(c.done, "added", "done"), chip(c.failed, "failed", "failed"), chip(c.skipped, "skipped", "skipped")) : h("p", { className: "muted" }, "The queue is empty."),
+      bulk.total ? h("div", { className: "qchips" }, chip(c.queued, "waiting", "queued"), chip(c.running, "reading", "running"), chip(c.done, "added", "done"), chip(c.failed, "failed", "failed"), chip(c.skipped, "skipped", "skipped")) : null,
       bulk.note ? h("p", { className: "bits warn" }, bulk.note) : null,
       h("div", { className: "bulk-ways" },
-        h("div", { className: "way" }, h("b", {}, "On the server"),
-          h("small", {}, bulk.server ? "The hosted browser reads one site at a time (about 20 to 40 seconds each, using Browserless time). Keep this page open on Render's free plan, or it may go to sleep." : "Needs BROWSERLESS_TOKEN on the server."),
+        h("div", { className: "way" }, h("div", { className: "way-head" }, UI.icon("server"), "On the server",
+            UI.info("The hosted browser reads one site at a time, about 20 to 40 seconds each, using Browserless time. On Render's free plan, keep this page open or the server may go to sleep.")),
+          bulk.server ? null : h("small", { className: "bits warn" }, "Needs BROWSERLESS_TOKEN"),
           h("div", { className: "acts" }, bulk.run
-            ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/run", { run: false }, "Paused after the one it's reading.") } }, "Pause")
-            : h("button", { type: "button", className: "refresh", disabled: !bulk.server || !c.queued, on: { click: () => act("/api/admin/kits/bulk/run", { run: true }, "Started.") } }, "Start on the server"))),
-        h("div", { className: "way" }, h("b", {}, "On your computer"),
-          h("small", {}, "Uses Chrome on your computer: no Browserless time, and it doesn't matter if Render sleeps. In the StyleLift folder, run:"),
-          h("div", { className: "acts" }, h("code", { className: "cmd" }, command), h("button", { type: "button", className: "ghost", on: { click: () => { navigator.clipboard?.writeText(command); bulkSay.textContent = "Copied."; } } }, "Copy")),
-          h("small", { className: computerOn ? "bits ok" : "bits" }, bulk.computer?.seen ? `${computerOn ? "Working" : "Last heard from"} ${bulk.computer.name ? `(${bulk.computer.name}) ` : ""}${ago(bulk.computer.seen)}.` : "It reads STYLELIFT_ADMIN_KEY from .env.local, so the key stays on your computer."))),
-      h("p", { className: "muted bulk-store" }, `Storage used: ${st.bytes ? size(st.bytes) : "none yet"}${st.limit ? ` of ${size(st.limit)} (the queue stops before it's full)` : ""}${bulk.perSite ? ` · about ${size(bulk.perSite)} a site${room ? ` · room for about ${room.toLocaleString()} more` : ""}` : ""}.${bulk.robots ? " Sites whose robots.txt asks bots not to read the page are skipped." : ""}`),
-      bulk.total ? h("div", { className: "table-scroll" }, h("table", { className: "mini" }, h("thead", {}, h("tr", {}, ...["Address", "Status", "", ""].map((t) => h("th", {}, t)))), h("tbody", {}, rows))) : null,
-      bulk.total > bulk.items.length ? h("p", { className: "muted" }, `Showing ${bulk.items.length} of ${bulk.total}.`) : null,
+            ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/run", { run: false }, "Pausing after this one.") } }, UI.icon("pause"), "Pause")
+            : h("button", { type: "button", className: "refresh", disabled: !bulk.server || !c.queued, on: { click: () => act("/api/admin/kits/bulk/run", { run: true }, "Started.") } }, "Start"))),
+        h("div", { className: "way" }, h("div", { className: "way-head" }, UI.icon("laptop"), "On your computer",
+            UI.info("Uses Chrome on your computer: no Browserless time, and it doesn't matter if Render sleeps. Run it in the StyleLift folder; it reads STYLELIFT_ADMIN_KEY from .env.local, so the key stays on your computer.")),
+          h("div", { className: "acts" }, h("code", { className: "cmd" }, command), h("button", { type: "button", className: "icon-btn", "aria-label": "Copy the command", "data-tip": "Copy", on: { click: () => { navigator.clipboard?.writeText(command); bulkSay.textContent = "Copied."; } } }, UI.icon("copy"))),
+          h("small", { className: computerOn ? "bits ok" : "bits" }, bulk.computer?.seen ? `${computerOn ? "Working" : "Last seen"}${bulk.computer.name ? ` · ${bulk.computer.name}` : ""} · ${ago(bulk.computer.seen)}` : "Not run yet"))),
+      h("p", { className: "facts" },
+        h("span", { "data-tip": st.limit ? "The queue stops before storage is full." : null }, "Storage ", h("b", {}, st.bytes ? size(st.bytes) : "0 MB"), st.limit ? ` of ${size(st.limit)}` : ""),
+        bulk.perSite ? h("span", {}, "About ", h("b", {}, size(bulk.perSite)), " a site") : null,
+        room ? h("span", {}, "Room for ", h("b", {}, room.toLocaleString()), " more") : null,
+        bulk.robots ? h("span", { "data-tip": "Sites whose robots.txt asks bots not to read the page are skipped." }, "robots.txt respected") : null),
+      bulk.total ? h("div", { className: "table-scroll queue-scroll" }, h("table", { className: "mini" }, h("thead", {}, h("tr", {}, h("th", {}, "Address"), h("th", {}, "Status"), h("th", { "aria-label": "Open" }), h("th", { "aria-label": "Actions" }))), h("tbody", {}, rows))) : null,
+      bulk.total > bulk.items.length ? h("p", { className: "facts" }, `${bulk.items.length.toLocaleString()} of ${bulk.total.toLocaleString()} listed`) : null,
       bulk.total ? h("div", { className: "acts" },
-        c.failed ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/retry", {}, "Failed ones are back in the queue.") } }, "Retry the failed ones") : null,
-        c.done ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/clear", { which: "done" }, "Cleared. The entries stay in the table below.") } }, "Clear the added ones") : null,
+        c.failed ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/retry", {}, "Back in the queue.") } }, UI.icon("refresh-cw"), "Retry failed") : null,
+        c.done ? h("button", { type: "button", className: "ghost", "data-tip": "The entries stay in the table below.", on: { click: () => act("/api/admin/kits/bulk/clear", { which: "done" }, "Cleared.") } }, "Clear added") : null,
         c.failed + c.skipped ? h("button", { type: "button", className: "ghost", on: { click: () => act("/api/admin/kits/bulk/clear", { which: "failed" }) } }, "Clear failed and skipped") : null,
         c.queued ? h("button", { type: "button", className: "danger", on: { click: () => { if (confirm(`Take the ${c.queued} waiting addresses out of the queue?`)) act("/api/admin/kits/bulk/clear", { which: "queued" }); } } }, "Empty the queue") : null) : null,
     ].filter(Boolean));
@@ -244,21 +264,22 @@
     try { pub = await post("/api/admin/kits/publish", payload); renderPublish(); pubSay.textContent = done || ""; setTimeout(() => { loadPublish(); load(); }, 1500); }
     catch (e) { pubSay.textContent = e.message; renderPublish(); }
   };
-  pubOn.addEventListener("change", () => savePub({ on: pubOn.checked, perDay: Number(pubDay.value) }, pubOn.checked ? "On. The first one goes live now, the rest through the day." : "Off. Nothing more is shown by itself."));
+  pubOn.addEventListener("change", () => savePub({ on: pubOn.checked, perDay: Number(pubDay.value) }, pubOn.checked ? "On: the first one goes live now." : "Off."));
   pubDay.addEventListener("change", () => savePub({ perDay: Number(pubDay.value) }, "Saved."));
   const pubNow = h("button", { type: "button", className: "ghost", on: { click: async () => {
     pubSay.textContent = "Publishing…";
     try { pub = await post("/api/admin/kits/publish/next"); renderPublish(); pubSay.textContent = `Shown: /kits/${pub.slug}`; data = await api("/api/admin/kits"); render(); }
     catch (e) { pubSay.textContent = e.message; }
-  } } }, "Publish the next one now");
+  } } }, UI.icon("upload"), "Publish next");
   function publishPanel() {
     return h("section", { className: "panel bulk pub" },
-      h("div", { className: "bulk-head" }, h("h2", {}, "Publish automatically"), h("p", { className: "muted" }, "Shows a few of the hidden entries added in bulk each day, oldest first, so the gallery grows steadily. Each one is checked first: one that looks like a block, sign in or error page, has an empty picture, too little measured or opened another site waits for you. Entries you hide are never shown by this.")),
-      h("div", { className: "inline pub-ctrl" }, h("label", { className: "switch" }, pubOn, h("i")), pubLabel, h("label", { className: "pub-per" }, pubDay, " a day"), pubNow, pubSay),
-      pubBox);
+      h("div", { className: "panel-head" }, h("h2", {}, "Publish automatically", UI.info("Shows a few of the hidden entries added in bulk each day, oldest first, so the gallery grows steadily. Each one is checked first: one that looks like a block, sign in or error page, has an empty picture, too little measured or opened another site waits for you. Entries you hide are never shown by this. It runs while the server is awake; any visit wakes it."))),
+      h("div", { className: "bulk-body" },
+        h("div", { className: "inline pub-ctrl" }, h("label", { className: "switch" }, pubOn, h("i")), pubLabel, h("label", { className: "pub-per" }, pubDay, " a day"), pubNow, pubSay),
+        pubBox));
   }
   async function loadPublish() {
-    try { pub = await api("/api/admin/kits/publish"); } catch (e) { pub = null; pubBox.replaceChildren(h("p", { className: "muted" }, e.message)); return; }
+    try { pub = await api("/api/admin/kits/publish"); } catch (e) { pub = null; pubBox.replaceChildren(h("p", { className: "bits warn" }, UI.icon("circle-alert"), ` Publishing: ${e.message}`)); return; }
     renderPublish();
   }
   const at = (iso) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -273,14 +294,16 @@
     const chip = (n, label, cls, f) => h("button", { type: "button", className: `qchip ${cls}`, disabled: !n, on: { click: () => { filter.value = f; view.filter = f; view.page = 0; renderTable(); tbody.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, h("b", {}, String(n)), ` ${label}`);
     pubBox.replaceChildren(...[
       h("div", { className: "qchips" }, chip(ready, "ready", "queued", "ready"), chip(c.look, c.look === 1 ? "needs a look" : "need a look", "failed", "look"), chip(c.held, "kept hidden", "skipped", "held"), chip(c.shown, "shown", "done", "bulk")),
-      h("p", { className: "muted" }, pub.on
-        ? `${pub.next ? `Next one about ${at(pub.next)}` : "Nothing waiting"} · ${pub.today} shown today, up to ${pub.perDay} a day · ${pub.total.toLocaleString()} shown this way so far. It runs while the server is awake; any visit wakes it.`
-        : `Off.${ready ? ` At ${pub.perDay} a day, the ${ready.toLocaleString()} ready ${ready === 1 ? "entry takes" : "entries take"} about ${Math.max(1, Math.ceil(ready / pub.perDay)).toLocaleString()} ${Math.ceil(ready / pub.perDay) === 1 ? "day" : "days"}.` : ""}`),
+      h("p", { className: "facts" }, ...(pub.on
+        ? [h("span", {}, UI.icon("calendar"), " Next ", h("b", {}, pub.next ? at(pub.next) : "none waiting")),
+          h("span", {}, "Today ", h("b", {}, `${pub.today} of ${pub.perDay}`)),
+          h("span", {}, "In all ", h("b", {}, pub.total.toLocaleString()))]
+        : [ready ? h("span", {}, h("b", {}, ready.toLocaleString()), ` ready · about ${Math.max(1, Math.ceil(ready / pub.perDay)).toLocaleString()} ${Math.ceil(ready / pub.perDay) === 1 ? "day" : "days"} at ${pub.perDay} a day`) : null]).filter(Boolean),
+        pub.announce
+          ? h("span", { className: pub.told ? (pub.told.ok ? "ok" : "warn") : "", "data-tip": "Each page is sent to Bing and the other IndexNow search engines as it goes live." }, pub.told ? `IndexNow: ${pub.told.n === 1 ? "1 page" : `${pub.told.n} pages`} ${ago(pub.told.at)} (${pub.told.status || (pub.told.ok ? "accepted" : "not accepted")})` : "IndexNow on")
+          : h("span", { "data-tip": "With INDEXNOW_KEY set on Render, each page is also sent to Bing as it goes live." }, "IndexNow off")),
       pub.note ? h("p", { className: "bits warn" }, pub.note) : null,
-      pub.announce
-        ? (pub.told ? h("p", { className: pub.told.ok ? "bits ok" : "bits warn" }, `Bing and the other IndexNow search engines were told about the last ${pub.told.n === 1 ? "page" : `${pub.told.n} pages`} ${ago(pub.told.at)} (${pub.told.status || (pub.told.ok ? "accepted" : "not accepted")}).`) : h("p", { className: "bits" }, "Each page is sent to Bing and the other IndexNow search engines as it goes live."))
-        : h("p", { className: "bits" }, "With INDEXNOW_KEY set on Render, each page is also sent to Bing as it goes live."),
-      pub.recent.length ? h("p", { className: "pub-recent" }, h("span", { className: "muted" }, "Lately shown: "), ...pub.recent.flatMap((r, i) => [i ? ", " : "", h("a", { href: `/kits/${r.slug}`, target: "_blank", rel: "noopener" }, r.title || r.slug), h("span", { className: "muted" }, ` ${ago(r.at)}`)])) : null,
+      pub.recent.length ? h("p", { className: "pub-recent facts" }, h("span", {}, "Lately"), ...pub.recent.map((r) => h("span", {}, h("a", { href: `/kits/${r.slug}`, target: "_blank", rel: "noopener" }, r.title || r.slug), ` ${ago(r.at)}`))) : null,
     ].filter(Boolean));
   }
 

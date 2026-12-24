@@ -5,7 +5,9 @@
   const keyName = "stylelift-admin-key";
   const $ = (s) => document.querySelector(s);
   const keyInput = $("#admin-key"), login = $("#login"), loginError = $("#login-error"), content = $("#dashboard");
-  const status = $("#status"), rows = $("#users"), query = $("#query"), filter = $("#plan-filter"), pageLabel = $("#page-label");
+  const status = $("#status"), rows = $("#users"), query = $("#query"), pageLabel = $("#page-label");
+  const UI = window.SLAdmin;
+  const filter = { value: "all" }; // the plan filter: a segmented control (All, Free, Pro, Team)
   const dialog = $("#detail"), detailBody = $("#detail-body"), detailTitle = $("#detail-title"), detailStatus = $("#detail-status");
   let key = sessionStorage.getItem(keyName) || "";
   let page = 1, pages = 1, timer;
@@ -22,7 +24,14 @@
     return el;
   };
   const dash = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
-  const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—");
+  const date = (iso) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : dash(iso); };
+  const count = (n) => Number(n || 0).toLocaleString();
+  /** A share as a compact fact ("61% of all"), left out on a base too small to mean anything. */
+  const share = (n, of, what) => (of >= 5 ? `${Math.round((100 * n) / of)}% of ${what}` : "");
+  const note = (id, text, warn = false) => { const el = $(id); el.textContent = text; el.classList.toggle("warn", warn); };
+  /** A row that opens its details when clicked anywhere but on its own controls. */
+  const opens = (tr, fn) => { tr.classList.add("link-row"); tr.addEventListener("click", (e) => { if (!(e.target instanceof Element) || !e.target.closest("button, select, input, a, label")) fn(); }); return tr; };
+  const openBtn = (label, fn) => h("td", { className: "open" }, h("button", { type: "button", className: "icon-btn", "aria-label": label, "data-tip": "Open", on: { click: fn } }, UI.icon("chevron-right")));
   const currencyDigits = (cur = "NGN") => {
     try { return new Intl.NumberFormat("en", { style: "currency", currency: cur }).resolvedOptions().maximumFractionDigits; }
     catch { return 2; }
@@ -49,53 +58,69 @@
     content.hidden = !value;
     $("#logout").hidden = !value;
   }
-  const number = (id, n) => { $(id).textContent = Number(n || 0).toLocaleString(); };
+  const number = (id, n) => { $(id).textContent = count(n); };
   async function loadSummary() {
     const s = await api("/api/admin/summary");
     number("#stat-all", s.all); number("#stat-signed", s.signedIn); number("#stat-pro", s.pro); number("#stat-team", s.team); number("#stat-billed", s.billedActive);
+    note("#stat-all-note", s.all - s.signedIn > 0 ? `${count(s.all - s.signedIn)} not signed in` : "");
+    note("#stat-signed-note", share(s.signedIn, s.all, "all"));
+    note("#stat-pro-note", share(s.pro, s.signedIn, "signed in"));
+    note("#stat-team-note", share(s.team, s.signedIn, "signed in"));
+    note("#stat-billed-note", [s.billingPending ? `${s.billingPending} pending` : "", s.nonRenewing ? `${s.nonRenewing} ending` : ""].filter(Boolean).join(" · "), s.nonRenewing > 0);
     const rev = Object.entries(s.revenue30 || {});
-    $("#stat-revenue").textContent = rev.length ? rev.map(([c, v]) => money(v, c)).join(" · ") : money(0);
+    const revenue = $("#stat-revenue");
+    revenue.textContent = rev.length ? rev.map(([c, v]) => money(v, c)).join(" · ") : money(0);
+    revenue.title = revenue.textContent;
     const refunded = Object.entries(s.refunded30 || {}).filter(([, v]) => v > 0);
-    $("#stat-revenue-note").textContent = [s.billingPending ? `${s.billingPending} checkout${s.billingPending > 1 ? "s" : ""} pending` : "", s.nonRenewing ? `${s.nonRenewing} ending` : "", refunded.length ? `${refunded.map(([c, v]) => money(v, c)).join(", ")} refunded` : ""].filter(Boolean).join(" · ");
+    note("#stat-revenue-note", refunded.length ? `${refunded.map(([c, v]) => money(v, c)).join(", ")} refunded` : "", refunded.length > 0);
   }
   const badge = (value) => h("span", { className: "pill " + ({ active: "active", pending: "pending", attention: "attention", expired: "expired", cancelled: "attention", manual: "manual" }[value] || "") }, dash(value));
 
+  let usersShown = false;
   async function loadUsers() {
-    status.textContent = "Loading accounts…";
-    rows.replaceChildren();
+    if (!usersShown) UI.skeleton(rows, 6, 8);
     const args = new URLSearchParams({ q: query.value.trim(), plan: filter.value, page: String(page), size: "25" });
     const result = await api(`/api/admin/users?${args}`);
     pages = result.pages;
+    const list = [];
     for (const user of result.users) {
       const who = user.signInEmail || user.billingEmail;
-      const billing = h("td", {}, badge(user.billing.status));
+      const billing = h("td", { className: "hide-sm" }, badge(user.billing.status));
       const bits = [user.billing.provider === "paystack-test" ? "Paystack test" : user.billing.provider === "stripe-test" ? "Stripe test" : "", user.billing.plan && user.billing.plan !== user.plan ? user.billing.plan : "", user.billing.interval, user.billing.expiresAt ? `until ${date(user.billing.expiresAt)}` : "", user.billing.willCancel ? "ends then" : ""].filter(Boolean);
       if (bits.length) billing.append(h("small", { className: "bits" }, bits.join(" · ")));
-      const select = h("select", { "aria-label": "Plan" }, ...["free", "pro", "team"].map((p) => h("option", { value: p }, p)));
+      const select = h("select", { "aria-label": "Plan" }, ...["free", "pro", "team"].map((p) => h("option", { value: p }, p[0].toUpperCase() + p.slice(1))));
       select.value = user.plan;
       const save = h("button", { type: "button", className: "save", disabled: true }, "Save");
       select.addEventListener("change", () => { save.disabled = select.value === user.plan; });
       save.addEventListener("click", async () => {
         if (user.billing.status === "active" && user.billing.provider && !confirm("This changes StyleLift access only. The payment subscription keeps billing until you cancel it (Details → Cancel subscription). Continue?")) { select.value = user.plan; save.disabled = true; return; }
         save.disabled = true; save.textContent = "Saving…";
-        try { await api(`/api/admin/users/${encodeURIComponent(user.id)}/plan`, { method: "POST", body: JSON.stringify({ plan: select.value }) }); status.textContent = "Plan updated."; await refresh(); }
+        try { await api(`/api/admin/users/${encodeURIComponent(user.id)}/plan`, { method: "POST", body: JSON.stringify({ plan: select.value }) }); await run(refresh); status.textContent = "Plan updated."; }
         catch (e) { status.textContent = e.message; save.disabled = false; save.textContent = "Save"; }
       });
-      rows.append(h("tr", {},
-        h("td", {}, who ? h("span", {}, who) : h("span", { className: "muted" }, "Not signed in"), user.signInEmail ? null : user.billingEmail ? h("small", { className: "bits" }, "billing email") : null),
-        h("td", { className: "id" }, user.id),
-        h("td", {}, dash(user.createdAt)),
-        h("td", {}, `${user.credits.used} / ${user.credits.total}`),
+      const used = Number(user.credits.used || 0), all = Number(user.credits.total || 0);
+      list.push(opens(h("tr", {},
+        h("td", { className: "strong" }, who ? h("span", {}, who) : h("span", { className: "muted" }, "Not signed in"),
+          h("span", { className: "bits" }, h("span", { className: "mono" }, user.id), user.signInEmail ? "" : user.billingEmail ? " · billing email" : "")),
+        h("td", { className: "hide-sm muted" }, date(user.createdAt)),
+        h("td", { className: "r", "data-tip": `${used} of ${all} AI credits used this month` }, `${used} of ${all}`, h("span", { className: `meter${all && used >= all ? " full" : ""}` }, h("i", { style: `width:${all ? Math.min(100, Math.round((100 * used) / all)) : 0}%` }))),
         billing,
         h("td", {}, h("div", { className: "plan-cell" }, select, save)),
-        h("td", {}, h("button", { type: "button", className: "ghost", on: { click: () => openDetail(user.id) } }, "Details")),
-      ));
+        openBtn(`Open ${who || user.id}`, () => openDetail(user.id)),
+      ), () => openDetail(user.id)));
     }
-    if (!result.users.length) rows.append(h("tr", {}, h("td", { colSpan: 7, className: "empty" }, "No accounts match those filters.")));
-    pageLabel.textContent = `Page ${result.page} of ${result.pages} · ${result.total.toLocaleString()} accounts`;
+    rows.replaceChildren(...list);
+    usersShown = true;
+    if (!result.users.length) {
+      const filtered = query.value.trim() || filter.value !== "all";
+      rows.append(h("tr", {}, h("td", { colSpan: 6, className: "empty" }, filtered ? "No accounts match." : "Accounts appear here once someone opens StyleLift.",
+        filtered ? h("div", {}, h("button", { type: "button", className: "ghost", on: { click: () => { query.value = ""; setPlan("all"); } } }, "Clear the search")) : null)));
+    }
+    const from = result.total ? (result.page - 1) * 25 + 1 : 0, to = Math.min(result.total, result.page * 25);
+    pageLabel.textContent = result.total ? `${count(from)}–${count(to)} of ${count(result.total)}` : "0 of 0";
     $("#prev").disabled = page <= 1;
     $("#next").disabled = page >= pages;
-    status.textContent = "Account and billing view updated.";
+    status.textContent = "";
   }
 
   // ── one account in detail ──
@@ -108,7 +133,7 @@
       const d = await api(`/api/admin/users/${encodeURIComponent(current)}/${path}`, { method: "POST", body: JSON.stringify(body || {}) });
       render(d);
       detailStatus.textContent = "Done.";
-      refresh().catch(() => {});
+      void run(refresh);
     } catch (e) {
       detailStatus.textContent = e.message;
     }
@@ -181,30 +206,36 @@
   const STATUS = { verified: "Verified", subscribed: "Subscribed", refunded: "Refunded", "signed-up": "Signed up", linked: "Linked, no purchase", "not-counted": "Not counted" };
   let partnerId = "", partnerSettings = { countTest: false };
   const pbadge = (s) => h("span", { className: "pill " + ({ active: "active", paused: "pending", ended: "expired", verified: "active", subscribed: "pending", refunded: "attention", "not-counted": "expired" }[s] || "") }, STATUS[s] || s);
+  let partnersShown = false;
   async function loadPartners() {
-    $("#pt-status").textContent = "Loading partners…";
+    if (!partnersShown) UI.skeleton(ptRows, 11, 5);
     const r = await api("/api/admin/partners");
     partnerSettings = r.settings || partnerSettings;
     const t = r.totals;
-    number("#pt-partners", t.partners); $("#pt-active").textContent = `${t.active} active`;
-    number("#pt-clicks", t.clicks30); $("#pt-visitors").textContent = `${Number(t.visitors30 || 0).toLocaleString()} visitors`;
+    number("#pt-partners", t.partners); note("#pt-partners-note", t.partners ? `${count(t.active)} active` : "");
+    number("#pt-clicks", t.clicks30); note("#pt-clicks-note", `${count(t.visitors30)} visitors`);
     number("#pt-signups", t.signups); number("#pt-subs", t.subscribers); number("#pt-verified", t.verified);
-    $("#pt-owed").textContent = usd(t.owed); $("#pt-paid").textContent = `${usd(t.paid)} paid so far`;
-    ptRows.replaceChildren(...r.partners.map((p) => h("tr", {},
-      h("td", {}, h("span", {}, p.name), h("small", { className: "bits" }, p.email)),
-      h("td", { className: "id" }, p.code),
-      h("td", {}, p.dealText, h("small", { className: "bits" }, `${PAYS[p.pays]}${p.pays === "paid" ? ` · ${p.holdDays} day hold` : ""}${p.access ? ` · ${p.access} access` : ""}`)),
-      h("td", {}, Number(p.stats.clicks).toLocaleString(), h("small", { className: "bits" }, `${Number(p.stats.clicks30).toLocaleString()} in 30 days`)),
-      h("td", {}, p.stats.signups),
-      h("td", {}, p.stats.subscribers, p.stats.pending ? h("small", { className: "bits" }, `${p.stats.pending} on hold`) : null),
-      h("td", {}, p.stats.target ? `${p.stats.verified} / ${p.stats.target}` : p.stats.verified, p.stats.flagged ? h("small", { className: "bits" }, `${p.stats.flagged} flagged`) : null),
-      h("td", {}, usd(p.stats.earned)),
-      h("td", {}, usd(p.stats.owed)),
+    note("#pt-subs-note", share(t.subscribers, t.signups, "sign-ups"));
+    $("#pt-owed").textContent = usd(t.owed); note("#pt-owed-note", `${usd(t.paid)} paid`);
+    // what's owed is the one thing here to act on: it's warm where it shows
+    ptRows.replaceChildren(...r.partners.map((p) => opens(h("tr", {},
+      h("td", { className: "strong" }, h("span", {}, p.name), h("small", { className: "bits" }, p.email)),
+      h("td", { className: "hide-sm" }, h("span", { className: "mono" }, p.code)),
+      h("td", { className: "hide-md" }, p.dealText, h("small", { className: "bits" }, `${PAYS[p.pays]}${p.pays === "paid" ? ` · ${p.holdDays} day hold` : ""}${p.access ? ` · ${p.access}` : ""}`)),
+      h("td", { className: "r" }, count(p.stats.clicks), h("small", { className: "bits" }, `${count(p.stats.clicks30)} in 30 days`)),
+      h("td", { className: "r hide-sm" }, count(p.stats.signups)),
+      h("td", { className: "r hide-sm" }, count(p.stats.subscribers), p.stats.pending ? h("small", { className: "bits" }, `${p.stats.pending} on hold`) : null),
+      h("td", { className: "r" }, p.stats.target ? `${p.stats.verified} of ${p.stats.target}` : count(p.stats.verified),
+        p.stats.target ? h("span", { className: "meter" }, h("i", { style: `width:${Math.min(100, Math.round((100 * p.stats.verified) / p.stats.target))}%` })) : null,
+        p.stats.flagged ? h("small", { className: "bits warn" }, `${p.stats.flagged} flagged`) : null),
+      h("td", { className: "r hide-md" }, usd(p.stats.earned)),
+      h("td", { className: `r${p.stats.owed > 0 ? " warn strong" : ""}` }, usd(p.stats.owed)),
       h("td", {}, pbadge(p.status)),
-      h("td", {}, h("button", { type: "button", className: "ghost", on: { click: () => openPartner(p.id) } }, "Details")))));
-    if (!r.partners.length) ptRows.append(h("tr", {}, h("td", { colSpan: 11, className: "empty" }, "No partners yet. Add one with New partner.")));
-    $("#pt-foot").textContent = `Each partner signs in at ${r.settings?.site || ""}/partners with their email to see their own dashboard. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout here so it shows on their dashboard.${partnerSettings.countTest ? "" : " Test-mode payments aren't counted as subscribers on this server."}`;
-    $("#pt-status").textContent = "Partners updated.";
+      openBtn(`Open ${p.name}`, () => openPartner(p.id))), () => openPartner(p.id))));
+    partnersShown = true;
+    if (!r.partners.length) ptRows.append(h("tr", {}, h("td", { colSpan: 11, className: "empty" }, "Partners appear here with their links and numbers.", h("div", {}, h("button", { type: "button", className: "ghost", on: { click: () => void newPartner() } }, UI.icon("plus"), "New partner")))));
+    $("#pt-foot").setAttribute("data-tip", `Each partner signs in at ${r.settings?.site || ""}/partners with their email to see their own numbers. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout in their details so it shows there too.${partnerSettings.countTest ? "" : " Test payments aren't counted as subscribers on this server."}`);
+    $("#pt-status").textContent = "";
   }
   /** The partner form: new (p null) or a change to p. */
   function partnerForm(p, onSave) {
@@ -257,7 +288,7 @@
     ptStatus.textContent = "";
     ptBody.replaceChildren(h("section", {}, partnerForm(null, async (body) => {
       ptStatus.textContent = "Adding…";
-      try { const d = await api("/api/admin/partners", { method: "POST", body: JSON.stringify(body) }); partnerId = d.id; renderPartner(d); ptStatus.textContent = "Partner added. Send them their link and the dashboard address."; loadPartners().catch(() => {}); }
+      try { const d = await api("/api/admin/partners", { method: "POST", body: JSON.stringify(body) }); partnerId = d.id; renderPartner(d); ptStatus.textContent = "Partner added. Send them their link and the dashboard address."; void run(loadPartners); }
       catch (e) { ptStatus.textContent = e.message; }
     })));
     if (!ptDialog.open) ptDialog.showModal();
@@ -268,7 +299,7 @@
     try {
       renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}${path}`, { method: "POST", body: JSON.stringify(body || {}) }));
       ptStatus.textContent = "Done.";
-      loadPartners().catch(() => {});
+      void run(loadPartners);
     } catch (e) { ptStatus.textContent = e.message; }
   }
   function renderPartner(d) {
@@ -321,7 +352,7 @@
       h("section", {}, h("h3", {}, "Change"), partnerForm(d, async (body) => {
         ptStatus.textContent = "Saving…";
         if (body.code !== d.code && !confirm(`Change the code from ${d.code} to ${body.code}? Links with the old code will stop working.`)) { ptStatus.textContent = ""; return; }
-        try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { method: "POST", body: JSON.stringify(body) })); ptStatus.textContent = "Saved."; loadPartners().catch(() => {}); }
+        try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { method: "POST", body: JSON.stringify(body) })); ptStatus.textContent = "Saved."; void run(loadPartners); }
         catch (e) { ptStatus.textContent = e.message; }
       })),
     );
@@ -339,30 +370,48 @@
   $("#partner-close").addEventListener("click", () => ptDialog.close());
   ptDialog.addEventListener("click", (e) => { if (e.target === ptDialog) ptDialog.close(); });
 
-  // the two tabs: accounts and partners
+  // the sections: accounts, partners, kits (the sidebar, or the menu grid on a phone)
   let tab = "accounts";
-  const TABS = { accounts: ["Accounts & billing", "Manage StyleLift access and review subscription status."], partners: ["Partners", "Referral links, each partner's numbers, and what you owe them."], kits: ["Kits", "The kits gallery at /kits: add kits and design systems, upload their files, choose what's free."] };
-  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
+  const TABS = { accounts: "Accounts", partners: "Partners", kits: "Kits" };
+  const sections = document.querySelectorAll(".tab[data-tab]");
+  for (const b of sections) b.addEventListener("click", () => {
     tab = b.dataset.tab;
-    for (const x of document.querySelectorAll(".tab")) x.setAttribute("aria-pressed", String(x === b));
+    for (const x of sections) x.setAttribute("aria-pressed", String(x === b));
     $("#tab-accounts").hidden = tab !== "accounts";
     $("#tab-partners").hidden = tab !== "partners";
     $("#tab-kits").hidden = tab !== "kits";
-    [$("#intro-title").textContent, $("#intro-text").textContent] = TABS[tab];
-    refresh().catch((e) => { (tab === "partners" ? $("#pt-status") : tab === "kits" ? $("#tab-kits") : status).textContent = e.message; });
+    $("#intro-title").textContent = TABS[tab];
+    document.title = `${TABS[tab]} · StyleLift Admin`;
+    void run(refresh);
   });
 
   async function refresh() {
     if (tab === "partners") return loadPartners();
     if (tab === "kits") return window.StyleLiftAdminKits?.load();
-    await loadSummary(); await loadUsers();
+    await Promise.all([loadSummary(), loadUsers()]);
   }
+  /** Loads with the page's busy state: the refresh button turns, a failure shows once at the top. */
+  let runs = 0;
+  async function run(fn) {
+    const mine = ++runs;
+    UI.busy(true);
+    try { await fn(); if (mine === runs) UI.busy(false); }
+    catch (e) { if (mine === runs) UI.failed(`Couldn't load that: ${e instanceof Error ? e.message : e} The last numbers stay on screen.`); }
+  }
+  window.StyleLiftAdmin = { run: (fn) => run(fn) };
+  const setPlan = (v) => {
+    filter.value = v;
+    for (const x of document.querySelectorAll("#plan-filter button")) x.setAttribute("aria-pressed", String(x.dataset.v === v));
+    page = 1;
+    void run(loadUsers);
+  };
+  for (const b of document.querySelectorAll("#plan-filter button")) b.addEventListener("click", () => setPlan(b.dataset.v));
   async function signIn(candidate) {
     key = candidate;
     await api("/api/admin/summary");
     sessionStorage.setItem(keyName, key);
     showSignedIn(true); loginError.textContent = "";
-    await refresh();
+    await run(refresh);
   }
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); loginError.textContent = "Checking access…";
@@ -370,11 +419,10 @@
     catch (e) { key = ""; loginError.textContent = e.message; }
   });
   $("#logout").addEventListener("click", () => { sessionStorage.removeItem(keyName); key = ""; showSignedIn(false); });
-  $("#refresh").addEventListener("click", () => refresh().catch((e) => { status.textContent = e.message; }));
-  $("#prev").addEventListener("click", () => { page = Math.max(1, page - 1); loadUsers().catch((e) => { status.textContent = e.message; }); });
-  $("#next").addEventListener("click", () => { page = Math.min(pages, page + 1); loadUsers().catch((e) => { status.textContent = e.message; }); });
-  query.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; loadUsers().catch((e) => { status.textContent = e.message; }); }, 250); });
-  filter.addEventListener("change", () => { page = 1; loadUsers().catch((e) => { status.textContent = e.message; }); });
+  $("#refresh").addEventListener("click", () => void run(refresh));
+  $("#prev").addEventListener("click", () => { page = Math.max(1, page - 1); void run(loadUsers); });
+  $("#next").addEventListener("click", () => { page = Math.min(pages, page + 1); void run(loadUsers); });
+  query.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; void run(loadUsers); }, 250); });
   if (key) signIn(key).catch(() => { sessionStorage.removeItem(keyName); key = ""; showSignedIn(false); });
   else showSignedIn(false);
 })();
