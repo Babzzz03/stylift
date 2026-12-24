@@ -26,6 +26,9 @@
 //   POST /api/admin/kits/<slug>/files                { kind, label, url, access, name, size }: link a file
 //   POST /api/admin/kits/<slug>/files/<file>         { label, access, kind } | { remove: true }
 //   POST /api/admin/kits/<slug>/extract              { url }: read a site's design system and picture (hosted browser)
+//   POST /api/admin/kits/many                        { slugs, action: show | hide | delete }
+//   GET|POST /api/admin/kits/bulk[/run|clear|retry|claim|<id>[/result]]   adding many sites (see "adding many sites")
+//   GET|POST /api/admin/kits/publish[/next]          showing a few of them a day (see "publishing a few a day")
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -50,7 +53,7 @@ export const KINDS = {
 };
 const ACCESS = ["free", "signin", "pro"];
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
-const RESERVED = ["media", "files", "bulk", "many"]; // (addresses the admin API uses itself)
+const RESERVED = ["media", "files", "bulk", "many", "publish"]; // (addresses the admin API uses itself)
 const FILE_ID = /^[\w-]{6,40}$/;
 const TYPES = { ".zip": "application/zip", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8", ".css": "text/css; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".gif": "image/gif", ".fig": "application/octet-stream" };
 const typeOf = (name) => TYPES[extname(String(name)).toLowerCase()] || "application/octet-stream";
@@ -60,6 +63,16 @@ const httpUrl = (v) => { try { const u = new URL(String(v)); return /^https?:$/.
 const problem = (status, message) => Object.assign(new Error(message), { status });
 const clean = (v, n = 200) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+/** The name part of a host: linear.app → linear, docs.acme.co.uk → acme (an IP address stays whole). */
+const mainLabel = (host) => {
+  if (/^\d+(\.\d+){3}$/.test(host)) return host;
+  const labels = String(host).split(".").filter((l) => !["www", "app", "en", "home", "web"].includes(l));
+  return (labels.length >= 3 && /^(co|com|org|net|ac|gov)$/.test(labels.at(-2)) ? labels.at(-3) : labels.at(-2) || labels[0]) || "";
+};
+// what an entry shouldn't be shown unseen with: a page name from a block, sign in or error page, a picture this
+// small (an empty 1280 × 800 page is about 7 KB; the sparsest real pages measured 18 KB and up)
+const BLOCKED = /\b(just a moment|attention required|access denied|forbidden|captcha|are you (a )?(human|robot)|verify(ing)? (that )?you|security check|checking your browser|page not found|not found|404|403|502|503|error|log ?in|sign ?in|cookies? (are )?(required|disabled)|enable javascript|unavailable|under maintenance|coming soon|domain (is )?for sale|parked)\b/i;
+const EMPTY_SHOT = 12000;
 const sizeText = (b) => (!b ? "" : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const seconds = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`);
 
@@ -135,7 +148,7 @@ export function builtinKits(root) {
 }
 
 // ── the gallery ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function createKits({ send, accounts, ledger, store, builtins = [], kitsRoot = "", render, extract = null, finish = null, robots = null, storageLimit = 0, maxBytes = 200e6, now = Date.now, secret = randomBytes(32), pause = 1500, resume = 4000, allowLocal = false }) {
+export function createKits({ send, accounts, ledger, store, builtins = [], kitsRoot = "", render, extract = null, finish = null, robots = null, announce = null, storageLimit = 0, maxBytes = 200e6, now = Date.now, secret = randomBytes(32), pause = 1500, resume = 4000, every = 5 * 60000, allowLocal = false }) {
   const isOn = () => !!store;
   /** Every kit as the gallery sees it: the built-in ones, with the admin's copies and new kits over them. */
   const all = () => {
@@ -147,7 +160,8 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     }
     // a file that ships with the site is found beside its kit.json (also from the admin's copy of a built-in kit)
     for (const k of byslug.values()) for (const f of k.files || []) if (f.source === "repo") f.path = join(kitsRoot, k.slug, basename(String(f.name)));
-    return [...byslug.values()].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    // (the admin's order first, then the newest in the gallery: when it was shown, else when it was made)
+    return [...byslug.values()].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(b.publishedAt || b.createdAt || "").localeCompare(String(a.publishedAt || a.createdAt || "")));
   };
   const visible = () => all().filter((k) => k.published !== false && !k.deleted);
   const find = (slug) => all().find((k) => k.slug === slug && !k.deleted) || null;
@@ -232,8 +246,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
   /** A short address for a site: linear.app → linear, docs.acme.co.uk → acme, then the name, then the whole host. */
   const slugFor = (url, name) => {
     const host = hostOf(url);
-    const labels = host.split(".").filter((l) => !["www", "app", "en", "home", "web"].includes(l));
-    const main = /^\d+(\.\d+){3}$/.test(host) ? "" : labels.length >= 3 && /^(co|com|org|net|ac|gov)$/.test(labels.at(-2)) ? labels.at(-3) : labels.at(-2) || labels[0];
+    const main = /^\d+(\.\d+){3}$/.test(host) ? "" : mainLabel(host);
     const tidy = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
     const options = [tidy(main), tidy(name), tidy(host.replace(/\./g, "-"))].filter((x) => SLUG.test(x));
     for (const x of options) if (!taken(x)) return x;
@@ -279,6 +292,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       store.data.kits.push(k);
     }
     await applyResult(k, job.url, r);
+    if (k.bulk && k.published === false) await review(k).catch(() => {});
     const bytes = (k.files || []).reduce((n, f) => n + (f.source === "store" ? f.size || 0 : 0), 0);
     const b = bulkState();
     b.made = (b.made || 0) + 1;
@@ -319,6 +333,117 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     for (const q of store.data.queue || []) if (q.status === "running" && q.by === "server") q.status = "queued";
     if (store.data.bulk?.run) setTimeout(pump, resume).unref?.();
   }
+
+  // ── publishing a few a day (the Kits tab's "Publish automatically") ───────────────────────────────────────────────
+  // Entries added in bulk wait hidden. With this on, the oldest one that passes the checks is shown every so often:
+  // up to perDay a day, spread over the day (UTC), so the gallery grows steadily. One that looks wrong (a block or
+  // sign in page, an empty picture, too little measured, another site) waits for the admin; one the admin hid is
+  // never shown by this. It runs every few minutes while the server is up, and when a visit wakes it (Render sleeps).
+  const DAY = 86400000;
+  const publishState = () => (store.data.publish ||= { on: false, perDay: 5, day: "", count: 0, total: 0 });
+  /** How many the schedule allows by this time of day: one at midnight, then one every 24 / perDay hours. */
+  const due = (p, t) => Math.min(p.perDay, Math.ceil((p.perDay * (Math.floor((t % DAY) / 60000) + 1)) / 1440));
+  const waiting = () => store.data.kits.filter((k) => k.bulk && !k.deleted && k.published === false && !k.hold && !k.publishedAt).sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+  /** The last check's findings while the entry hasn't changed since (null: not checked as it is now). */
+  const fresh = (k, check = k.check) => (check && check.for === (k.updatedAt || "") ? check.why : null);
+  /** What stops an entry being shown unseen (nothing: it's ready), read from its files as they are now. */
+  async function review(k) {
+    const why = [];
+    const file = (kind) => (k.files || []).find((f) => f.kind === kind);
+    const missing = ["design-md", "tokens", "css", "tailwind"].filter((kind) => !file(kind));
+    if (missing.length) why.push(`Files missing: ${missing.map((kind) => KINDS[kind].label).join(", ")}.`);
+    const poster = file("poster");
+    if (!poster) why.push("It has no picture.");
+    else if (poster.source !== "link" && (poster.size || 0) < EMPTY_SHOT) why.push("The picture looks empty.");
+    if (BLOCKED.test(k.title || "")) why.push(`Its name, “${clean(k.title, 60)}”, looks like a block, sign in or error page.`);
+    if (file("tokens")) {
+      let d = null;
+      try { d = JSON.parse(await textOf(file("tokens"))); } catch { /* said below */ }
+      if (!d || typeof d !== "object") why.push("Its tokens file can't be read.");
+      else {
+        const colours = Object.keys(d.color || {}).length, styles = Object.keys(d.typography || {}).length, fonts = Object.keys(d.fontFamily || {}).length;
+        if (colours < 3 || styles < 3 || !fonts) why.push(`Too little was measured (${colours} colours, ${styles} text styles, ${fonts} fonts).`);
+        else if (!d.color?.primary) why.push("No main button colour was found.");
+        const went = d.$extensions?.["org.stylelift"]?.url;
+        if (went && k.credit?.url && mainLabel(hostOf(went)) !== mainLabel(hostOf(k.credit.url))) why.push(`It opened ${hostOf(went)} instead of ${hostOf(k.credit.url)}.`);
+      }
+    }
+    k.check = { for: k.updatedAt || "", why, at: iso() };
+    dirty = true;
+    return why;
+  }
+  /** The next entry to show: the oldest waiting one that passes the checks (a few files read at a time). */
+  async function nextReady(most = 25) {
+    let read = 0;
+    for (const k of waiting()) {
+      if (fresh(k)?.length) continue; // needs a look, until it changes
+      if (read++ >= most) return null;
+      if (!(await review(k)).length) return k;
+    }
+    return null;
+  }
+  async function refreshChecks(most = 60) {
+    let n = 0;
+    for (const k of waiting()) { if (fresh(k)) continue; if (n++ >= most) break; await review(k); }
+  }
+  const goLive = (k, by) => Object.assign(k, { published: true, hold: false, publishedAt: k.publishedAt || iso(), shownBy: k.shownBy || by, updatedAt: iso() });
+  /** Pages that just went live: search engines that take IndexNow (Bing…) are told, when the server can. */
+  function wentLive(slugs) {
+    if (!announce || !slugs.length) return;
+    const p = publishState();
+    Promise.resolve().then(() => announce(slugs.map((s) => `/kits/${s}`)))
+      .then((r) => { p.told = { at: iso(), n: slugs.length, ok: !!r?.ok, status: clean(r?.status, 80) }; }, (e) => { p.told = { at: iso(), n: slugs.length, ok: false, status: clean(e instanceof Error ? e.message : e, 80) }; })
+      .finally(() => { dirty = true; });
+  }
+  let ticking = false;
+  /** One step of the schedule: shows the next entry when one is due. force: one now, whatever the schedule says. */
+  async function tick(force = false) {
+    if (!store || ticking) return "";
+    const p = publishState();
+    if (!force && !p.on) return "";
+    ticking = true;
+    try {
+      const t = now(), day = new Date(t).toISOString().slice(0, 10);
+      if (p.day !== day) Object.assign(p, { day, count: 0, shown: 0 });
+      if (!force && p.count >= due(p, t)) return "";
+      const k = await nextReady();
+      if (!k) {
+        const note = "Nothing is ready to show: add more sites, or open the ones that need a look.";
+        if (!force && p.note !== note) { p.note = note; await store.save(); }
+        return "";
+      }
+      goLive(k, force ? "admin" : "schedule");
+      if (!force) { p.count++; p.shown = (p.shown || 0) + 1; p.total = (p.total || 0) + 1; }
+      p.last = { slug: k.slug, title: k.title, at: iso() };
+      p.note = "";
+      await store.save();
+      wentLive([k.slug]);
+      return k.slug;
+    } finally { ticking = false; }
+  }
+  let woke = 0;
+  /** Any visit: a sleeping server catches up with the schedule (at most once a minute). */
+  const wake = () => { if (!store || now() - woke < 60000) return; woke = now(); tick().catch((e) => console.error("Publishing: " + (e instanceof Error ? e.message : e))); };
+  if (store) setInterval(() => tick().catch((e) => console.error("Publishing: " + (e instanceof Error ? e.message : e))), every).unref?.();
+  /** What an entry added in bulk is waiting for, for the admin's table. */
+  const autoOf = (k, check) => (k.published !== false ? "shown" : k.hold || k.publishedAt ? "held" : !fresh(k, check) ? "unchecked" : fresh(k, check).length ? "look" : "ready");
+  async function publishView() {
+    const p = publishState(), t = now();
+    const today = p.day === new Date(t).toISOString().slice(0, 10) ? p.shown || 0 : 0; // (shown, not the slots the schedule counted as used when it was turned on)
+    const counts = { ready: 0, look: 0, unchecked: 0, held: 0, shown: 0 };
+    for (const k of store.data.kits) if (k.bulk && !k.deleted) counts[autoOf(k)]++;
+    // when the next one is due: the first minute of the day (UTC) the schedule allows one more
+    let next = "";
+    if (p.on && counts.ready + counts.unchecked) {
+      const midnight = t - (t % DAY);
+      const used = p.day === new Date(t).toISOString().slice(0, 10) ? p.count : 0;
+      next = new Date(used < p.perDay ? Math.max(t, midnight + Math.floor((used * 1440) / p.perDay) * 60000) : midnight + DAY).toISOString();
+    }
+    const recent = store.data.kits.filter((k) => k.bulk && !k.deleted && k.published !== false && k.publishedAt).sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt))).slice(0, 6)
+      .map((k) => ({ slug: k.slug, title: k.title, at: k.publishedAt, by: k.shownBy || "" }));
+    if (counts.unchecked) setTimeout(() => refreshChecks().catch(() => {}), 10);
+    return { on: !!p.on, perDay: p.perDay, today, total: p.total || 0, counts, next, note: p.note || "", told: p.told || null, announce: !!announce, recent };
+  }
   async function bulkView() {
     reclaim();
     const q = queue();
@@ -337,6 +462,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       const slugs = [...new Set((Array.isArray(body.slugs) ? body.slugs : []).map((x) => String(x)))].slice(0, 1000);
       if (!["show", "hide", "delete"].includes(body.action)) throw problem(400, "Choose show, hide or delete.");
       let n = 0;
+      const live = [];
       for (const slug of slugs) {
         const k = find(slug);
         if (!k) continue;
@@ -345,15 +471,42 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
           for (const f of mine?.files || []) if (f.source === "store") await store.remove(f.id).catch(() => {});
           store.data.kits = store.data.kits.filter((x) => x.slug !== slug);
           if (k.builtin) store.data.kits.push({ slug, deleted: true });
-        } else {
+        } else if (body.action === "show") {
           const mine = own(slug);
-          mine.published = body.action === "show";
-          mine.updatedAt = iso();
+          if (mine.published === false) { goLive(mine, "admin"); live.push(slug); }
+        } else {
+          // hidden by the admin: the schedule leaves it alone from now on
+          Object.assign(own(slug), { published: false, hold: true, updatedAt: iso() });
         }
         n++;
       }
       await store.save();
+      wentLive(live);
       return send(res, 200, { ...(await adminView()), changed: n });
+    }
+    if (path === "/api/admin/kits/publish" && req.method === "GET") return send(res, 200, await publishView(), undefined, { "cache-control": "no-store" });
+    if (path === "/api/admin/kits/publish" && req.method === "POST") {
+      const body = await readJson();
+      const p = publishState(), t = now(), day = new Date(t).toISOString().slice(0, 10);
+      if (body.perDay !== undefined) {
+        const n = Math.round(Number(body.perDay));
+        if (!(n >= 1 && n <= 50)) throw problem(400, "Between 1 and 50 a day.");
+        p.perDay = n;
+      }
+      if (body.on !== undefined) {
+        // turned on: the first one now, the rest on the schedule (not the whole day's at once)
+        if (body.on && !p.on) { if (p.day !== day) Object.assign(p, { day, count: 0, shown: 0 }); p.count = Math.max(p.count, due(p, t) - 1); }
+        p.on = !!body.on;
+        p.note = "";
+      }
+      await store.save();
+      if (p.on) setTimeout(() => tick().catch(() => {}), 50);
+      return send(res, 200, await publishView());
+    }
+    if (path === "/api/admin/kits/publish/next" && req.method === "POST") {
+      const slug = await tick(true);
+      if (!slug) throw problem(409, "Nothing is ready to show. Entries that need a look wait for you.");
+      return send(res, 200, { ...(await publishView()), slug });
     }
     if (path === "/api/admin/kits/bulk" && req.method === "GET") return send(res, 200, await bulkView(), undefined, { "cache-control": "no-store" });
     if (path === "/api/admin/kits/bulk" && req.method === "POST") {
@@ -458,8 +611,16 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     store.data.kits.push(k);
     return k;
   };
+  /** Links to a hidden entry's pictures for the admin's page (the public can't open them), good for six hours. */
+  const previews = (k) => {
+    const exp = now() + 6 * 3600000;
+    return Object.fromEntries((k.files || []).filter((f) => KINDS[f.kind]?.media && f.source !== "link").map((f) => {
+      const id = f.id || f.name;
+      return [f.kind, `/kits/${k.slug}/media/${encodeURIComponent(id)}?exp=${exp}&sig=${sign(k.slug, `media:${id}`, exp)}`];
+    }));
+  };
   const adminView = async () => ({
-    kits: all().map((k) => ({ ...k, files: (k.files || []).map(({ path, ...f }) => f), stats: store?.data.stats[k.slug] || { views: 0, downloads: {} } })),
+    kits: all().map(({ check, ...k }) => ({ ...k, files: (k.files || []).map(({ path, ...f }) => f), stats: store?.data.stats[k.slug] || { views: 0, downloads: {} }, ...(k.bulk ? { auto: autoOf(k, check), why: fresh(k, check) || [] } : {}), ...(k.published === false || k.deleted ? { preview: previews(k) } : {}) })),
     storage: store ? { backend: store.backend, ...(await store.used().catch(() => ({ files: 0, bytes: 0 }))) } : null,
     extract: !!extract,
     kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, { label: v.label, code: !!v.code, media: !!v.media }])),
@@ -470,7 +631,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     if (!accounts.isAdmin(req, ip)) throw problem(401, "Admin access wasn't accepted.");
     if (!store) throw problem(503, "Kits need storage: set MONGODB_URI on Render (or run with a data folder).");
     const readJson = async (most = 200000) => { const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > most) throw problem(413, "Too large."); parts.push(c); } try { return JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"); } catch { throw problem(400, "Bad request."); } };
-    if (path === "/api/admin/kits/many" || path.startsWith("/api/admin/kits/bulk")) return handleBulk(req, res, path, readJson);
+    if (path === "/api/admin/kits/many" || path.startsWith("/api/admin/kits/bulk") || path === "/api/admin/kits/publish" || path === "/api/admin/kits/publish/next") return handleBulk(req, res, path, readJson);
     if (path === "/api/admin/kits" && req.method === "GET") return send(res, 200, await adminView(), undefined, { "cache-control": "no-store" });
     if (path === "/api/admin/kits" && req.method === "POST") {
       const body = await readJson();
@@ -505,11 +666,15 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       }
       const k = own(slug);
       if (!k) throw problem(404, "No such kit.");
-      const had = k.files || [];
+      const had = k.files || [], wasShown = k.published !== false;
       Object.assign(k, pick(body, k));
+      let live = false;
+      if (body.published !== undefined && k.published === false && wasShown) k.hold = true; // hidden by the admin: the schedule leaves it alone
+      else if (k.published !== false && !wasShown) { goLive(k, "admin"); live = true; }
       // (files a change dropped, like code when it became a design system, leave storage too)
       for (const f of had) if (f.source === "store" && !k.files.includes(f)) await store.remove(f.id).catch(() => {});
       await store.save();
+      if (live) wentLive([slug]);
       return send(res, 200, await adminView());
     }
     m = /^\/api\/admin\/kits\/([a-z0-9-]+)\/files$/.exec(path);
@@ -608,7 +773,9 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       }
       m = /^\/kits\/([a-z0-9-]+)\/media\/([\w.-]+)$/.exec(path);
       if (m && (req.method === "GET" || req.method === "HEAD")) {
-        const k = visible().find((x) => x.slug === m[1]);
+        // (a hidden entry's pictures too, for the admin's page only: by a link signed for a few hours)
+        const q = new URL(req.url || "/", "http://x").searchParams;
+        const k = visible().find((x) => x.slug === m[1]) || (q.get("sig") && signedOk(m[1], `media:${m[2]}`, q.get("exp"), q.get("sig")) ? find(m[1]) : null);
         const f = k?.files?.find((x) => (x.id === m[2] || x.name === m[2]) && KINDS[x.kind]?.media);
         if (!f) return send(res, 404, "Not found.", "text/plain; charset=utf-8"), true;
         return (await stream(req, res, f)), true;
@@ -900,5 +1067,5 @@ ${kits.map(card).join("\n")}
     return k ? kitPage(k) : null;
   }
 
-  return { handle, pages, teaser, htmlFor, all, visible, on: isOn };
+  return { handle, pages, teaser, htmlFor, all, visible, on: isOn, wake, tick };
 }

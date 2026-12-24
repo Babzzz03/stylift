@@ -31,7 +31,8 @@
   const total = (o) => Object.values(o || {}).reduce((n, v) => n + Number(v || 0), 0);
   const ACCESS = [["free", "Free"], ["signin", "Free with sign-in"], ["pro", "Pro"]];
   const kitOf = (slug) => data?.kits.find((k) => k.slug === slug);
-  const mediaUrl = (k, kind) => { const f = (k.files || []).find((x) => x.kind === kind); return f ? `/kits/${k.slug}/media/${encodeURIComponent(f.id || f.name)}` : ""; };
+  // (a hidden entry's pictures come by a signed link: the public page doesn't serve them)
+  const mediaUrl = (k, kind) => { const f = (k.files || []).find((x) => x.kind === kind); return !f ? "" : k.preview?.[kind] || `/kits/${k.slug}/media/${encodeURIComponent(f.id || f.name)}`; };
   const field = (label, input, hint) => h("label", { className: "field" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
   const input = (value = "", props = {}) => h("input", { value: value ?? "", ...props });
   const area = (value = "", props = {}) => h("textarea", { value: value ?? "", ...props });
@@ -45,7 +46,7 @@
     try { data = await api("/api/admin/kits"); }
     catch (e) { root.dataset.built = ""; root.replaceChildren(h("section", { className: "panel" }, h("div", { className: "toolbar" }, h("span", { className: "notice" }, e.message)))); return; }
     render(); // (the first time, it builds the tab and loads the queue)
-    if (built) loadBulk();
+    if (built) { loadBulk(); loadPublish(); }
     if (open && dialog.open) edit(open, true);
   }
   // what the table shows: a search, a filter, a page, and the rows ticked for a change to many at once
@@ -55,18 +56,19 @@
   const matches = (k) => {
     const f = view.filter, shown = k.published !== false && !k.deleted;
     if ((f === "shown" && !shown) || (f === "hidden" && shown) || (f === "style" && k.kind !== "style") || (f === "kit" && k.kind === "style") || (f === "bulk" && !k.bulk)) return false;
+    if ((f === "ready" && !["ready", "unchecked"].includes(k.auto)) || (f === "look" && k.auto !== "look") || (f === "held" && k.auto !== "held")) return false;
     const q = view.q.trim().toLowerCase();
     return !q || [k.title, k.slug, k.category, k.credit?.url, k.credit?.name].some((v) => String(v || "").toLowerCase().includes(q));
   };
   const search = h("input", { type: "search", placeholder: "Search name, address or category", autocomplete: "off", on: { input: () => { view.q = search.value; view.page = 0; renderTable(); } } });
-  const filter = select("all", [["all", "All"], ["shown", "Shown"], ["hidden", "Hidden"], ["style", "Design systems"], ["kit", "Full kits"], ["bulk", "Added in bulk"]], { "aria-label": "Which kits", on: { change: () => { view.filter = filter.value; view.page = 0; renderTable(); } } });
+  const filter = select("all", [["all", "All"], ["shown", "Shown"], ["hidden", "Hidden"], ["style", "Design systems"], ["kit", "Full kits"], ["bulk", "Added in bulk"], ["ready", "Ready to publish"], ["look", "Needs a look"], ["held", "Kept hidden"]], { "aria-label": "Which kits", on: { change: () => { view.filter = filter.value; view.page = 0; renderTable(); } } });
   const picked = h("span", { className: "muted" });
   const many = async (action) => {
     const slugs = [...view.selected];
     if (!slugs.length) return;
     if (action === "delete" && !confirm(`Delete ${slugs.length} ${slugs.length === 1 ? "entry" : "entries"} and every file uploaded to them? Built-in kits are hidden instead. This can't be undone.`)) return;
     status.textContent = "Saving…";
-    try { const d = await post("/api/admin/kits/many", { slugs, action }); data = d; view.selected.clear(); renderTable(); status.textContent = `${d.changed} ${action === "show" ? "shown" : action === "hide" ? "hidden" : "deleted"}.`; }
+    try { const d = await post("/api/admin/kits/many", { slugs, action }); data = d; view.selected.clear(); render(); loadPublish(); status.textContent = `${d.changed} ${action === "show" ? "shown" : action === "hide" ? "hidden" : "deleted"}.`; }
     catch (e) { status.textContent = e.message; }
   };
   const showBtn = h("button", { type: "button", className: "ghost", on: { click: () => many("show") } }, "Show");
@@ -74,6 +76,7 @@
   const delBtn = h("button", { type: "button", className: "danger", on: { click: () => many("delete") } }, "Delete");
   const tbody = h("tbody"), pager = h("div", { className: "pager" }), allBox = h("input", { type: "checkbox", "aria-label": "Tick every row on this page" });
   const statsBox = h("section", { className: "cards", "aria-label": "Kit totals" });
+  const AUTO = { ready: ["Ready to publish", "queued"], unchecked: ["Ready to publish", "queued"], look: ["Needs a look", "failed"], held: ["Kept hidden", "skipped"] };
 
   function render() {
     const kits = data.kits;
@@ -89,6 +92,7 @@
       root.replaceChildren(
         statsBox,
         bulkPanel(),
+        publishPanel(),
         h("section", { className: "panel" },
           h("div", { className: "toolbar" },
             h("button", { type: "button", className: "refresh", on: { click: () => create("kit") } }, "New kit"),
@@ -105,6 +109,7 @@
       );
       allBox.addEventListener("change", () => { for (const k of pageRows()) allBox.checked ? view.selected.add(k.slug) : view.selected.delete(k.slug); renderTable(); });
       loadBulk();
+      loadPublish();
     }
     renderTable();
   }
@@ -118,14 +123,15 @@
       const poster = mediaUrl(k, "poster");
       const pub = h("input", { type: "checkbox", checked: k.published !== false && !k.deleted, disabled: !!k.deleted, "aria-label": `Show ${k.title} in the gallery`, on: { change: async (e) => {
         status.textContent = "Saving…";
-        try { data = await post(`/api/admin/kits/${k.slug}`, { published: e.target.checked }); render(); status.textContent = ""; }
+        try { data = await post(`/api/admin/kits/${k.slug}`, { published: e.target.checked }); render(); loadPublish(); status.textContent = ""; }
         catch (err) { status.textContent = err.message; e.target.checked = !e.target.checked; }
       } } });
       const tick = h("input", { type: "checkbox", checked: view.selected.has(k.slug), "aria-label": `Tick ${k.title}`, on: { change: (e) => { e.target.checked ? view.selected.add(k.slug) : view.selected.delete(k.slug); renderPicked(); } } });
       return h("tr", {},
         h("td", {}, tick),
         h("td", {}, poster ? h("img", { className: "kit-thumb", src: poster, alt: "", loading: "lazy" }) : h("span", { className: "kit-thumb blank" })),
-        h("td", {}, h("b", {}, k.title || k.slug), h("span", { className: "bits" }, `/kits/${k.slug}${k.builtin ? (k.edited ? " · built in, edited" : " · built in") : ""}${k.bulk ? " · added in bulk" : ""}${k.deleted ? " · hidden" : ""}`)),
+        h("td", {}, h("b", {}, k.title || k.slug), h("span", { className: "bits" }, `/kits/${k.slug}${k.builtin ? (k.edited ? " · built in, edited" : " · built in") : ""}${k.bulk ? " · added in bulk" : ""}${k.deleted ? " · hidden" : ""}`),
+          AUTO[k.auto] ? h("span", { className: "auto" }, h("span", { className: `qstate ${AUTO[k.auto][1]}` }, AUTO[k.auto][0]), k.auto === "look" && k.why?.length ? h("span", { className: "bits warn" }, k.why.join(" ")) : null) : null),
         h("td", {}, k.kind === "style" ? "Design system" : "Full kit", h("span", { className: "bits" }, k.category || "")),
         h("td", {}, String((k.files || []).filter((f) => !data.kinds[f.kind]?.media).length)),
         h("td", {}, String(k.stats?.views || 0)),
@@ -178,7 +184,7 @@
     try { bulk = await api("/api/admin/kits/bulk"); } catch (e) { bulk = null; bulkBox.replaceChildren(h("p", { className: "muted" }, e.message)); return; }
     renderBulk();
   }
-  const ago = (at) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+  const ago = (at) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
   const LABEL = { queued: "Waiting", running: "Reading…", done: "Added", failed: "Failed", skipped: "Skipped" };
   function renderBulk() {
     clearTimeout(poll);
@@ -222,8 +228,60 @@
       if (root.hidden || !root.isConnected) return;
       const before = bulk.counts.done + bulk.counts.failed + bulk.counts.skipped;
       await loadBulk();
-      if (bulk && bulk.counts.done + bulk.counts.failed + bulk.counts.skipped !== before) { try { data = await api("/api/admin/kits"); render(); } catch {} }
+      if (bulk && bulk.counts.done + bulk.counts.failed + bulk.counts.skipped !== before) { try { data = await api("/api/admin/kits"); render(); loadPublish(); } catch {} }
     }, 4000);
+  }
+
+  // ── publishing a few a day: the hidden entries added in bulk go live gradually, each one checked first ──
+  let pub = null;
+  const pubOn = h("input", { type: "checkbox", "aria-label": "Publish automatically" });
+  const pubDay = h("input", { type: "number", min: 1, max: 50, step: 1, value: 5, "aria-label": "How many a day", className: "pub-day" });
+  const pubSay = h("span", { className: "notice", role: "status" });
+  const pubLabel = h("b", { className: "pub-label" }, "Off");
+  const pubBox = h("div", { className: "pub-state" });
+  const savePub = async (payload, done) => {
+    pubSay.textContent = "Saving…";
+    try { pub = await post("/api/admin/kits/publish", payload); renderPublish(); pubSay.textContent = done || ""; setTimeout(() => { loadPublish(); load(); }, 1500); }
+    catch (e) { pubSay.textContent = e.message; renderPublish(); }
+  };
+  pubOn.addEventListener("change", () => savePub({ on: pubOn.checked, perDay: Number(pubDay.value) }, pubOn.checked ? "On. The first one goes live now, the rest through the day." : "Off. Nothing more is shown by itself."));
+  pubDay.addEventListener("change", () => savePub({ perDay: Number(pubDay.value) }, "Saved."));
+  const pubNow = h("button", { type: "button", className: "ghost", on: { click: async () => {
+    pubSay.textContent = "Publishing…";
+    try { pub = await post("/api/admin/kits/publish/next"); renderPublish(); pubSay.textContent = `Shown: /kits/${pub.slug}`; data = await api("/api/admin/kits"); render(); }
+    catch (e) { pubSay.textContent = e.message; }
+  } } }, "Publish the next one now");
+  function publishPanel() {
+    return h("section", { className: "panel bulk pub" },
+      h("div", { className: "bulk-head" }, h("h2", {}, "Publish automatically"), h("p", { className: "muted" }, "Shows a few of the hidden entries added in bulk each day, oldest first, so the gallery grows steadily. Each one is checked first: one that looks like a block, sign in or error page, has an empty picture, too little measured or opened another site waits for you. Entries you hide are never shown by this.")),
+      h("div", { className: "inline pub-ctrl" }, h("label", { className: "switch" }, pubOn, h("i")), pubLabel, h("label", { className: "pub-per" }, pubDay, " a day"), pubNow, pubSay),
+      pubBox);
+  }
+  async function loadPublish() {
+    try { pub = await api("/api/admin/kits/publish"); } catch (e) { pub = null; pubBox.replaceChildren(h("p", { className: "muted" }, e.message)); return; }
+    renderPublish();
+  }
+  const at = (iso) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  function renderPublish() {
+    if (!pub) return;
+    pubOn.checked = pub.on;
+    if (document.activeElement !== pubDay) pubDay.value = pub.perDay;
+    pubLabel.textContent = pub.on ? "On" : "Off";
+    const c = pub.counts, ready = c.ready + c.unchecked;
+    pubNow.disabled = !ready;
+    // a count opens the table on those entries
+    const chip = (n, label, cls, f) => h("button", { type: "button", className: `qchip ${cls}`, disabled: !n, on: { click: () => { filter.value = f; view.filter = f; view.page = 0; renderTable(); tbody.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, h("b", {}, String(n)), ` ${label}`);
+    pubBox.replaceChildren(...[
+      h("div", { className: "qchips" }, chip(ready, "ready", "queued", "ready"), chip(c.look, c.look === 1 ? "needs a look" : "need a look", "failed", "look"), chip(c.held, "kept hidden", "skipped", "held"), chip(c.shown, "shown", "done", "bulk")),
+      h("p", { className: "muted" }, pub.on
+        ? `${pub.next ? `Next one about ${at(pub.next)}` : "Nothing waiting"} · ${pub.today} shown today, up to ${pub.perDay} a day · ${pub.total.toLocaleString()} shown this way so far. It runs while the server is awake; any visit wakes it.`
+        : `Off.${ready ? ` At ${pub.perDay} a day, the ${ready.toLocaleString()} ready ${ready === 1 ? "entry takes" : "entries take"} about ${Math.max(1, Math.ceil(ready / pub.perDay)).toLocaleString()} ${Math.ceil(ready / pub.perDay) === 1 ? "day" : "days"}.` : ""}`),
+      pub.note ? h("p", { className: "bits warn" }, pub.note) : null,
+      pub.announce
+        ? (pub.told ? h("p", { className: pub.told.ok ? "bits ok" : "bits warn" }, `Bing and the other IndexNow search engines were told about the last ${pub.told.n === 1 ? "page" : `${pub.told.n} pages`} ${ago(pub.told.at)} (${pub.told.status || (pub.told.ok ? "accepted" : "not accepted")}).`) : h("p", { className: "bits" }, "Each page is sent to Bing and the other IndexNow search engines as it goes live."))
+        : h("p", { className: "bits" }, "With INDEXNOW_KEY set on Render, each page is also sent to Bing as it goes live."),
+      pub.recent.length ? h("p", { className: "pub-recent" }, h("span", { className: "muted" }, "Lately shown: "), ...pub.recent.flatMap((r, i) => [i ? ", " : "", h("a", { href: `/kits/${r.slug}`, target: "_blank", rel: "noopener" }, r.title || r.slug), h("span", { className: "muted" }, ` ${ago(r.at)}`)])) : null,
+    ].filter(Boolean));
   }
 
   // ── a new kit ──

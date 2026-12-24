@@ -319,6 +319,12 @@ const kits = createKits({
   // the queue stops before the storage fills (MongoDB's free tier holds 512 MB in all)
   storageLimit: Math.max(0, Number(process.env.STYLELIFT_KIT_STORAGE_MB) || (kitStore?.backend === "mongodb" ? 450 : 0)) * 1e6,
   allowLocal: process.env.STYLELIFT_KITS_ALLOW_LOCAL === "1", // (tests only: a page on this computer in the queue)
+  // a page that just went live in the gallery: Bing and the other IndexNow engines are told (the live site only)
+  announce: process.env.RENDER && INDEXNOW_KEY ? async (paths) => {
+    const body = { host: new URL(SITE_URL).host, key: INDEXNOW_KEY, keyLocation: `${SITE_URL}/${INDEXNOW_KEY}.txt`, urlList: paths.map((p) => SITE_URL + p) };
+    const r = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+    return { ok: r.status === 200 || r.status === 202, status: `IndexNow answered ${r.status}` };
+  } : null,
 });
 kitPages = kits.pages;
 kitTeaser = kits.teaser;
@@ -328,6 +334,7 @@ setInterval(() => { const now = Date.now(); for (const [id, j] of jobs) if (now 
 const server = createServer(async (req, res) => {
   const ip = clientIp(req);
   const path = new URL(req.url || "/", "http://x").pathname;
+  kits.wake(); // (the gallery's publishing schedule catches up after Render's sleep)
   try {
     // Lightweight Render health check and optional external uptime ping. Keep this ahead of
     // account/API handlers so a probe never creates state or starts an expensive capture.

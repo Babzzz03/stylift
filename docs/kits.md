@@ -47,6 +47,41 @@ then tick **Shown**.
 Each upload can be up to 200 MB (`STYLELIFT_KIT_MAX_MB`). Bigger files can be linked instead (Google Drive, Dropbox,
 R2): visitors pass the same sign-in or Pro check, then go on to the link.
 
+## Adding many sites
+
+In the Kits tab, paste addresses under **Add many sites**, one per line, with an optional category after a comma
+(`linear.app, SaaS`). Up to 500 at a time; sites already in the gallery or the queue are left out. Each one becomes a
+hidden design system entry with its DESIGN.md, tokens, Tailwind theme, CSS variables, picture and icon, credited to
+the site. Then either:
+
+- press **Start on the server**: the hosted browser reads one site at a time (Browserless time, 20 to 40 seconds
+  each; keep the page open on Render's free plan), or
+- run `npm run bulk` in the StyleLift folder: Chrome on your computer reads them and sends the measurements to the
+  site, which finishes them. It costs no Browserless time. It needs `STYLELIFT_ADMIN_KEY` in `.env.local`, the same
+  key as the live site's. `npm run bulk -- --help` lists the options (`--watch`, `--show`, `--max`, `--site`).
+
+Pages whose robots.txt asks bots not to read them are skipped. The queue stops before the storage fills:
+`STYLELIFT_KIT_STORAGE_MB`, 450 by default on MongoDB (a site takes about 110 to 250 KB). Every design system page
+says StyleLift isn't affiliated with the site and has a link for the owner to ask for its removal.
+
+## Publishing a few a day
+
+**Publish automatically** shows the hidden entries added in bulk gradually: up to the number a day you choose (5 to
+begin with), spread over the day (UTC), oldest first. When you turn it on, the first one goes live straight away.
+Before an entry goes live it's checked. It waits for you instead (*Needs a look*, with the reason in the table) when:
+
+- its name looks like a block, sign in or error page ("Just a moment…", "Access denied", "Log in")
+- its picture looks empty
+- too little was measured, or there's no main button colour
+- it opened another site than the one queued
+- files are missing
+
+Fix it (rename it, extract again) and it's checked again, or show it yourself. An entry you hide, or switch off after
+it was shown, is *Kept hidden*: the schedule never shows it. *Publish the next one now* shows the next ready one at
+once without using up the day's share. The schedule runs every few minutes while the server is awake, and any visit
+wakes it (an uptime ping on `/healthz` keeps it on time). With `INDEXNOW_KEY` set on Render, each page is sent to Bing
+and the other IndexNow search engines as it goes live; the sitemap has it straight away either way.
+
 ## Where things are kept
 
 - **Built-in kits** ship with the site in `web/kits/<slug>/`: a `kit.json` and its files.
@@ -66,4 +101,4 @@ account token. The server checks the account and returns a link signed for 5 min
 another file or a later time. A visitor who isn't signed in is sent to `/account?next=/kits/<slug>`, and comes back
 to the kit after signing in.
 
-Tests: `node web/verify-kits.mjs` (part of `npm run test:web`).
+Tests: `node web/verify-kits.mjs`, `web/verify-bulk.mjs` and `web/verify-publish.mjs` (all part of `npm run test:web`).
