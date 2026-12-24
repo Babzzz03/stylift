@@ -1,21 +1,22 @@
-<!-- {"title": "Partner dashboard | StyleLift", "description": "Your StyleLift partner link, and the clicks, sign-ups, subscribers and earnings it brought in.", "page": "partners", "robots": "noindex, nofollow"} -->
-
-<section class="page-head">
-  <div class="wrap">
-    <span class="chip" data-reveal>{{icon:ph-handshake}}Partners</span>
-    <h1 class="h1" data-reveal style="--d:.06s">Your link. <span class="grad">Your numbers.</span></h1>
-    <p class="lead" data-reveal style="--d:.12s">Sign in with the email you partner with us on. You'll see every click, sign-up and subscriber your link brings in, and what you've earned.</p>
-  </div>
-</section>
-
-<section class="section tight">
-  <div class="wrap partner-wrap">
-    <div id="partner-root" aria-live="polite">
-      <div class="account-card"><p class="account-state">Loading your dashboard…</p></div>
-    </div>
-    <p class="account-legal">Want to partner with StyleLift? Write to <a href="mailto:{{email}}">{{email}}</a>. Read our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
-  </div>
-</section>
+<!-- {"title": "Partner dashboard | StyleLift", "description": "Your StyleLift partner link, and the clicks, sign-ups, subscribers and earnings it brought in.", "page": "partners", "robots": "noindex, nofollow", "layout": "app"} -->
+<div class="app" id="dashboard" hidden>
+<aside class="side">
+<a class="brand" href="/" aria-label="StyleLift home"><img src="/assets/mark.png" alt="" width="28" height="28"><b>StyleLift</b><small>Partners</small></a>
+<button type="button" class="icon-btn menu-btn" id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">{{icon:menu}}</button>
+<nav class="nav" id="nav" aria-label="Sections"><button type="button" class="tab" data-tab="overview" aria-pressed="true">{{icon:layout-grid}}<span>Overview</span></button><button type="button" class="tab" data-tab="referrals" aria-pressed="false">{{icon:users}}<span>Referrals</span><em class="count" id="nav-referrals"></em></button><button type="button" class="tab" data-tab="payouts" aria-pressed="false">{{icon:wallet}}<span>Payouts</span></button></nav>
+<div class="side-foot"><div class="who" id="who"><b></b><small></small></div><button type="button" class="tab" id="theme" aria-label="Light or dark">{{icon:moon}}{{icon:sun}}<span>Theme</span></button><button type="button" class="tab" id="signout" aria-label="Sign out">{{icon:log-out}}<span>Sign out</span></button></div>
+</aside>
+<main class="main" id="main"><div class="page">
+<header class="head"><h1 id="title">Overview</h1><div class="pills"><span class="updated" id="updated"><span>Loading</span></span><button type="button" class="icon-btn" id="refresh" aria-label="Refresh" data-tip="Refresh">{{icon:refresh-cw}}</button></div></header>
+<div class="page-error" id="page-error" role="alert" hidden>{{icon:circle-alert}}<span></span></div>
+<div class="page-note" id="page-note" role="status" hidden>{{icon:info}}<span></span></div>
+<div id="view-overview" class="view"></div>
+<div id="view-referrals" class="view" hidden></div>
+<div id="view-payouts" class="view" hidden></div>
+</div></main>
+</div>
+<section class="login" id="signin" hidden><div class="login-stack"><div class="login-box" id="signin-box"></div><p class="login-foot">Partner with StyleLift: <a href="mailto:{{email}}">{{email}}</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p></div></section>
 <link rel="stylesheet" href="/assets/partners.css">
+<script src="/assets/admin-ui.js" defer></script>
 <script src="/assets/code-field.js" defer></script>
 <script src="/assets/partners.js" defer></script>

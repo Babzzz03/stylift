@@ -1,26 +1,38 @@
-// The partner dashboard (/partners): sign in with the partner's email (the same code sign-in and the same browser tab
-// token as /account), then the partner's link and code, their numbers, the last 30 days, the people they referred
-// (masked emails) and their payouts. Everything comes from GET /api/partners/me (partners.mjs) and is put on the page as
-// text, never as markup.
+// The partner dashboard (/partners), in the same shell as /admin (site/app.html, admin.css, admin-ui.js). Sign in with
+// the partner's email (a one-time code; the same browser tab token as /account), then three sections: Overview (the
+// numbers, the link and the last 30 days), Referrals (the people they brought, emails masked) and Payouts. Everything
+// comes from GET /api/partners/me (partners.mjs) and is put on the page as text, never as markup. What each number
+// counts is in its tooltip, so the screen stays numbers and names.
 (() => {
-  const root = document.querySelector("#partner-root");
-  if (!root) return;
+  const UI = window.SLAdmin;
+  const $ = (s) => document.querySelector(s);
+  const app = $("#dashboard"), signin = $("#signin"), box = $("#signin-box");
+  if (!app || !signin || !UI) return;
   const tokenKey = "stylelift-web-token";
   let token = sessionStorage.getItem(tokenKey) || "";
-  let step = "email", email = "", busy = false, config = { email: false };
+  let step = "email", email = "", busy = false, config = { email: false }, data = null;
 
-  const el = (tag, cls, text) => {
+  /** An element: h("td", { className: "r", "data-tip": "…", on: { click } }, ...children). Text stays text. */
+  const h = (tag, props = {}, ...kids) => {
     const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "className") n.className = v;
+      else if (k === "on") for (const [e, f] of Object.entries(v)) n.addEventListener(e, f);
+      else if (k === "style") n.setAttribute("style", v);
+      else if (!k.includes("-") && k in n) n[k] = v;
+      else n.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false && c !== "") n.append(c instanceof Node ? c : String(c));
     return n;
   };
-  const add = (parent, ...kids) => { for (const k of kids) if (k) parent.append(k); return parent; };
   // ($150, as the deal is written: the same sign whatever the browser's region)
   const usd = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
   const day = (iso, year = true) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }) : "");
   const count = (n) => Number(n || 0).toLocaleString();
   const plural = (n, one, many = one + "s") => `${count(n)} ${n === 1 ? one : many}`;
+  /** A share as a compact fact ("12% of visitors"), left out on a base too small to mean anything. */
+  const share = (n, of, what) => (of >= 5 ? `${Math.round((100 * n) / of)}% of ${what}` : "");
   async function api(path, body) {
     const r = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
@@ -28,69 +40,58 @@
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(data.error || `Request failed (${r.status}).`), { status: r.status, code: data.code, data });
-    return data;
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(out.error || `Request failed (${r.status}).`), { status: r.status, code: out.code, data: out });
+    return out;
   }
-  const card = (cls = "") => el("div", `account-card ${cls}`.trim());
-  const note = (text, kind = "") => { const p = el("p", `account-note ${kind}`.trim(), text); p.setAttribute("role", "status"); return p; };
-  const copyButton = (text, label = "Copy") => {
-    const b = el("button", "btn light sm", label);
-    b.type = "button";
+  /** Copy a link or code: a button with a label (the main one), or a small icon button. It says "Copied" for a moment. */
+  const copyButton = (text, label, main = false) => {
+    const b = main
+      ? h("button", { type: "button", className: "refresh" }, UI.icon("copy"), h("span", {}, label))
+      : h("button", { type: "button", className: "icon-btn", "aria-label": label, "data-tip": "Copy" }, UI.icon("copy"));
     b.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; setTimeout(() => { b.textContent = label; }, 1600); }
-      catch { prompt("Copy this:", text); }
+      try { await navigator.clipboard.writeText(text); }
+      catch { prompt("Copy this:", text); return; }
+      b.replaceChildren(UI.icon("check"), ...(main ? [h("span", {}, "Copied")] : []));
+      if (!main) { b.setAttribute("data-tip", "Copied"); UI.hideTip(); }
+      setTimeout(() => { b.replaceChildren(UI.icon("copy"), ...(main ? [h("span", {}, label)] : [])); if (!main) b.setAttribute("data-tip", "Copy"); }, 1600);
     });
     return b;
   };
 
-  // ── sign-in: a code by email ──
-  function renderSignIn(message = "", bad = false) {
-    const box = card();
-    add(box, el("h2", "", "Sign in to your partner dashboard"), el("p", "", "Use the email you partner with StyleLift on. We'll email you a one-time code; no password needed."));
-    const status = note(message, bad ? "bad" : "");
-    if (message) box.append(status);
-    if (!config.email) { box.append(note("Email sign-in isn't available right now. Please try again later.", "bad")); root.replaceChildren(box); return; }
-    const form = el("form", "account-form");
-    form.noValidate = true;
+  // ── signing in: a code by email ──
+  const brand = () => h("div", { className: "brand" }, h("img", { src: "/assets/mark.png", alt: "", width: 32, height: 32 }), h("b", {}, "StyleLift"), h("small", {}, "Partners"));
+  function showSignIn(message = "", bad = false) {
+    app.hidden = true;
+    signin.hidden = false;
+    document.title = "Partner sign in | StyleLift";
+    const status = h("p", { className: `note${bad ? " bad" : ""}`, role: "status" }, message);
+    const parts = [brand(), h("h2", {}, step === "code" ? "Check your email" : "Partner sign in")];
+    if (message) parts.push(status);
+    if (!config.email) { parts.push(h("p", { className: "note bad" }, "Email sign-in isn't available right now. Please try again later.")); box.replaceChildren(...parts); return; }
+    const form = h("form", { className: "login-form", noValidate: true });
     // the code: six boxes over one real input (code-field.js); a plain field if that script is missing
     const CodeField = step === "code" ? window.StyleLiftCodeField : null;
     const code = CodeField ? CodeField({ id: "partner-code", onComplete: () => form.requestSubmit() }) : null;
-    const input = code ? code.input : el("input");
+    const input = code ? code.input : h("input");
     input.required = true;
-    if (step === "code") Object.assign(input, { id: "partner-code", inputMode: "numeric", autocomplete: "one-time-code" }, code ? {} : { maxLength: 6, placeholder: "Enter the code from your email" });
+    if (step === "code") Object.assign(input, { id: "partner-code", inputMode: "numeric", autocomplete: "one-time-code" }, code ? {} : { maxLength: 6, placeholder: "6-digit code" });
     else Object.assign(input, { id: "partner-email", type: "email", autocomplete: "email", placeholder: "you@example.com", value: email });
-    const label = el("label", "", step === "code" ? "6-digit code" : "Email address");
-    label.htmlFor = input.id;
-    const go = el("button", "btn primary", busy ? "Please wait…" : step === "code" ? "Verify and sign in" : "Email me a sign-in code");
-    go.type = "submit";
-    go.disabled = busy;
-    const actions = el("div", "account-actions");
-    actions.append(go);
-    if (step === "code") {
-      const other = el("button", "btn light", "Use another email");
-      other.type = "button";
-      other.addEventListener("click", () => { step = "email"; renderSignIn(); });
-      actions.append(other);
-    }
-    add(form, label, code ? code.el : input, actions);
+    const go = h("button", { type: "submit", className: "refresh", disabled: busy }, busy ? "Please wait…" : step === "code" ? "Verify and sign in" : "Email me a code");
+    const actions = h("div", { className: "login-acts" }, go,
+      step === "code" ? h("button", { type: "button", className: "ghost", on: { click: () => { step = "email"; showSignIn(); } } }, "Use another email") : null);
+    form.append(h("label", { className: "field", htmlFor: input.id }, h("span", {}, step === "code" ? "6-digit code" : "Partner email")), code ? code.el : input, actions);
+    const say = (text, isBad) => { Object.assign(status, { className: `note${isBad ? " bad" : ""}`, textContent: text }); if (!status.isConnected) box.insertBefore(status, form); };
     if (step === "code" && CodeField) {
       form.append(CodeField.resendLine(async () => {
-        try {
-          await api("/api/auth/start", { email });
-          Object.assign(status, { className: "account-note", textContent: `We sent a new code to ${email}. It works for 10 minutes.` });
-        } catch (err) {
-          Object.assign(status, { className: "account-note bad", textContent: err.message });
-          throw err;
-        } finally {
-          if (!status.isConnected) box.insertBefore(status, form);
-        }
+        try { await api("/api/auth/start", { email }); say(`New code sent to ${email}. It works for 10 minutes.`); }
+        catch (err) { say(err.message, true); throw err; }
       }));
     }
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (busy) return;
-      if (step === "code" && input.value.trim().length < 6) { Object.assign(status, { className: "account-note bad", textContent: "Enter all 6 digits of the code from your email." }); if (!status.isConnected) box.insertBefore(status, form); input.focus(); return; }
+      if (step === "code" && input.value.trim().length < 6) { say("Enter all 6 digits of the code from your email.", true); input.focus(); return; }
       busy = true;
       try {
         if (step === "email") {
@@ -98,7 +99,7 @@
           await api("/api/auth/start", { email });
           step = "code";
           busy = false;
-          renderSignIn(`We sent a code to ${email}. It works for 10 minutes.`);
+          showSignIn(`Code sent to ${email}. It works for 10 minutes.`);
         } else {
           go.textContent = "Checking…";
           go.disabled = true;
@@ -107,217 +108,243 @@
           sessionStorage.setItem(tokenKey, token);
           step = "email";
           busy = false;
+          showApp();
+          skeleton();
           await load();
         }
       } catch (err) {
         busy = false;
         if (err.code === "expired") step = "email";
-        renderSignIn(err.message, true);
+        showSignIn(err.message, true);
       }
     });
-    box.append(form);
-    root.replaceChildren(box);
+    parts.push(form);
+    box.replaceChildren(...parts);
     input.focus({ preventScroll: true });
   }
-  async function signOut() {
+  async function signOut(quiet = false) {
     try { await api("/api/auth/signout", {}); } catch { /* signed out here either way */ }
     token = "";
+    data = null;
+    step = "email";
     sessionStorage.removeItem(tokenKey);
-    renderSignIn("You've signed out.");
+    showSignIn(quiet ? "" : "You've signed out.");
   }
-  const signOutButton = () => { const b = el("button", "btn sm", "Sign out"); b.type = "button"; b.addEventListener("click", () => void signOut()); return b; };
-
-  function renderNotPartner(who) {
-    const box = card();
-    add(box, el("h2", "", "No partner dashboard for this email"),
-      el("p", "", `You're signed in as ${who}, which isn't set up as a StyleLift partner. If you signed up to partner with us under another email, sign out and use that one.`));
-    box.append(add(el("div", "account-actions"), signOutButton()));
-    root.replaceChildren(box);
+  function showNotPartner(who) {
+    app.hidden = true;
+    signin.hidden = false;
+    box.replaceChildren(brand(), h("h2", {}, "No partner dashboard here"),
+      h("p", { className: "note" }, `${who} isn't set up as a StyleLift partner. If you partner with us under another email, use that one.`),
+      h("div", { className: "login-acts" }, h("button", { type: "button", className: "refresh", on: { click: () => void signOut(true) } }, "Use another email")));
   }
 
-  // ── the dashboard ──
-  // (said once under the label only where the label alone doesn't say it)
-  const STATUS_HELP = {
-    linked: "Already had an account; counts if they subscribe.",
-    "not-counted": "A repeat, or a check failed.",
+  // ── the sections ──
+  const views = { overview: $("#view-overview"), referrals: $("#view-referrals"), payouts: $("#view-payouts") };
+  const TITLES = { overview: "Overview", referrals: "Referrals", payouts: "Payouts" };
+  const sections = document.querySelectorAll(".tab[data-tab]");
+  function go(name, remember = true) {
+    if (!TITLES[name]) name = "overview";
+    for (const b of sections) b.setAttribute("aria-pressed", String(b.dataset.tab === name));
+    for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
+    $("#title").textContent = TITLES[name];
+    if (!app.hidden) document.title = `${TITLES[name]} · Partner dashboard | StyleLift`;
+    if (remember) history.replaceState(null, "", name === "overview" ? location.pathname : `#${name}`);
+    UI.hideTip();
+  }
+  for (const b of sections) b.addEventListener("click", () => go(b.dataset.tab));
+  const showApp = () => {
+    signin.hidden = true;
+    app.hidden = false;
+    document.title = `${$("#title").textContent} · Partner dashboard | StyleLift`;
   };
-  function tile(label, value, sub = "") {
-    const t = el("div", "pd-tile");
-    add(t, el("span", "", label), el("strong", "", value), sub ? el("small", "", sub) : null);
-    return t;
-  }
-  function chart(series) {
-    const most = Math.max(1, ...series.map((s) => s.visitors));
-    const wrap = el("div", "pd-chart");
-    const head = add(el("div", "pd-chart-head"), el("h3", "", "Visitors, last 30 days"), el("span", "", `${plural(series.reduce((n, s) => n + s.visitors, 0), "visitor")} · ${plural(series.reduce((n, s) => n + s.signups, 0), "sign-up")}`));
-    const plot = el("div", "pd-plot");
-    const axis = add(el("div", "pd-axis"), el("span", "", count(most)), el("span", "", "0"));
-    const bars = el("ol", "pd-bars");
-    const tip = el("div", "pd-tip");
-    tip.hidden = true;
-    const show = (li, s) => {
-      tip.replaceChildren(el("b", "", day(s.day, false)), el("span", "", `${plural(s.visitors, "visitor")} · ${plural(s.clicks, "click")}`), el("span", "", `${plural(s.signups, "sign-up")} · ${plural(s.subscribers, "subscriber")}`));
-      tip.hidden = false;
-      // beside the day's bar (never over it, nor over the heading): to its right, or to its left near the right edge
-      const box = plot.getBoundingClientRect(), r = li.getBoundingClientRect(), w = tip.offsetWidth;
-      const right = r.right - box.left + 8, left = r.left - box.left - 8 - w;
-      tip.style.left = `${right + w <= box.width || left < 0 ? Math.min(right, box.width - w) : left}px`;
-    };
-    for (const s of series) {
-      const li = el("li");
-      li.tabIndex = 0;
-      li.setAttribute("aria-label", `${day(s.day, false)}: ${plural(s.visitors, "visitor")}, ${plural(s.clicks, "click")}, ${plural(s.signups, "sign-up")}, ${plural(s.subscribers, "subscriber")}`);
-      const bar = el("i");
-      bar.style.height = s.visitors ? `max(3px, ${(s.visitors / most) * 100}%)` : "0";
-      if (s.signups) li.classList.add("has-signup");
-      li.append(bar);
-      li.addEventListener("pointerenter", () => show(li, s));
-      li.addEventListener("focus", () => show(li, s));
-      li.addEventListener("pointerleave", () => { tip.hidden = true; });
-      li.addEventListener("blur", () => { tip.hidden = true; });
-      bars.append(li);
-    }
-    add(plot, axis, bars, tip);
-    const dates = add(el("div", "pd-dates"), el("span", "", day(series[0].day, false)), el("span", "", day(series[series.length - 1].day, false)));
-    // the same numbers as a table, for screen readers and anyone who'd rather read them
-    const more = el("details", "pd-table");
-    more.append(el("summary", "", "Show as a table"));
-    const table = el("table");
-    const hr = el("tr");
-    for (const h of ["Day", "Visitors", "Clicks", "Sign-ups", "Subscribers"]) hr.append(el("th", "", h));
-    add(table, add(el("thead"), hr));
-    const body = el("tbody");
-    for (const s of [...series].reverse()) {
-      const tr = el("tr");
-      for (const v of [day(s.day, false), count(s.visitors), count(s.clicks), count(s.signups), count(s.subscribers)]) tr.append(el("td", "", v));
-      body.append(tr);
-    }
-    table.append(body);
-    more.append(table);
-    return add(wrap, head, plot, dates, add(el("p", "pd-key"), el("i"), document.createTextNode("A dot under a day means someone signed up that day.")), more);
-  }
-  function renderDashboard(d) {
-    const p = d.partner, s = d.stats, paidDeal = p.pays === "paid";
-    const what = paidDeal ? "verified subscriber" : "verified sign-up";
-    const parts = [];
 
-    // who, the deal, the link
-    const head = card("pd-head");
-    add(head, add(el("div", "pd-hello"), el("h2", "", `Hi, ${p.name}`), el("span", `pd-deal ${p.status}`, p.status === "active" ? p.dealText : `${p.dealText} · ${p.status}`)));
-    if (p.status === "paused") head.append(note("Your partnership is paused, so new visitors aren't counted for now. Everything you've earned stays."));
-    if (p.status === "ended") head.append(note("This partnership has ended. Your numbers and payouts stay here."));
-    const linkRow = el("div", "pd-link");
-    const input = el("input");
-    Object.assign(input, { readOnly: true, value: p.link });
-    input.setAttribute("aria-label", "Your link");
-    input.addEventListener("focus", () => input.select());
-    add(linkRow, input, copyButton(p.link, "Copy link"));
-    add(head, el("h3", "", "Your link"), linkRow,
-      add(el("p", "pd-code"), document.createTextNode("Your code: "), el("b", "", p.code), document.createTextNode(" "), copyButton(p.code, "Copy code")),
-      el("p", "pd-help", `Anyone who opens your link is remembered for ${p.windowDays} days in that browser, so it still counts if they sign up later. People who sign up in the Chrome extension can type your code instead.`));
-    const deep = el("ul", "pd-deep");
-    for (const [label, url] of [["Pricing page", p.links.pricing], ["Get started page", p.links.start]]) {
-      const li = el("li");
-      add(li, el("span", "", label), el("code", "", url), copyButton(url));
-      deep.append(li);
-    }
-    head.append(deep);
-    if (p.access) head.append(note(`Your account has ${p.access === "team" ? "Team" : "Pro"} access while we work together, so you can try everything you show.`, "ok"));
-    parts.push(head);
+  const tile = (label, icon, value, fact, tip, money = false) => h("div", { className: `kpi${money ? " money" : ""}`, "data-tip": tip },
+    h("div", { className: "lab" }, h("span", {}, label), h("span", { className: "sq" }, UI.icon(icon))), h("strong", { title: value }, value), h("small", {}, fact || ""));
+  /** Every section's shape while the first load is on its way. */
+  function skeleton() {
+    const blank = () => h("div", { className: "kpi" }, h("div", { className: "lab" }, h("span", {}, h("span", { className: "sk" }))), h("strong", {}, h("span", { className: "sk" })), h("small", {}));
+    views.overview.replaceChildren(h("section", { className: "kpis" }, ...Array.from({ length: 6 }, blank)),
+      h("div", { className: "ov-grid no-goal" },
+        h("section", { className: "panel ov-link" }, h("div", { className: "pbody" }, h("span", { className: "sk line" }), h("span", { className: "sk line" }), h("span", { className: "sk line" }))),
+        h("section", { className: "panel ov-chart" }, h("div", { className: "pbody" }, h("span", { className: "sk plot-sk" })))));
+    const rows = h("tbody");
+    UI.skeleton(rows, 4, 6);
+    views.referrals.replaceChildren(h("section", { className: "panel" }, h("table", { className: "list" }, rows)));
+    views.payouts.replaceChildren(h("section", { className: "kpis k3" }, blank(), blank(), blank()));
+  }
 
-    // the numbers
-    const tiles = el("div", "pd-tiles");
-    add(tiles,
-      tile("Clicks", count(s.clicks), plural(s.visitors, "visitor")),
-      tile("Sign-ups", count(s.signups), "new accounts through you"),
-      tile("Subscribers", count(s.subscribers), s.pending ? `${count(s.pending)} still on hold` : s.refunded ? `${count(s.refunded)} refunded` : "paid for Pro or Team"),
-      tile(paidDeal ? "Verified subscribers" : "Verified sign-ups", s.target ? `${count(s.verified)} of ${count(s.target)}` : count(s.verified), paidDeal ? `after a ${p.holdDays} day hold` : "one per person"),
-      tile("Earned", usd(s.earned), s.pendingEarnings ? `${usd(s.pendingEarnings)} more once holds end` : "so far"),
-      tile("Owed to you", usd(s.owed), `${usd(s.paid)} paid so far`));
-    const numbers = card("pd-numbers");
-    numbers.append(tiles);
+  function render(d) {
+    showApp();
+    const p = d.partner;
+    const who = $("#who");
+    who.querySelector("b").textContent = p.name;
+    who.querySelector("small").textContent = p.createdAt ? `Partner since ${new Date(p.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" })}` : "";
+    $("#nav-referrals").textContent = d.referrals.length ? count(d.referrals.length) : "";
+    const note = $("#page-note");
+    const paused = p.status === "paused", ended = p.status === "ended";
+    note.hidden = !paused && !ended;
+    note.querySelector("span").textContent = paused ? "Paused: new visitors aren't counted for now. What you've earned stays." : ended ? "This partnership has ended. Your numbers and payouts stay here." : "";
+    renderOverview(d);
+    renderReferrals(d);
+    renderPayouts(d);
+  }
+
+  // ── overview: the numbers, the link, the goal and the last 30 days ──
+  function renderOverview(d) {
+    const p = d.partner, s = d.stats, paid = p.pays === "paid";
+    const what = paid ? "verified subscriber" : "verified sign-up";
+    const tiles = h("section", { className: "kpis", "aria-label": "Your numbers" },
+      tile("Clicks", "mouse-pointer-click", count(s.clicks), plural(s.visitors, "visitor"), "Each visit through your link. Visitors counts each browser once a day; link preview bots aren't counted."),
+      tile("Sign-ups", "user-plus", count(s.signups), share(s.signups, s.visitors, "visitors"), "People who made a StyleLift account with their email after coming through your link or code."),
+      tile("Subscribers", "credit-card", count(s.subscribers), s.pending ? `${count(s.pending)} on hold` : s.refunded ? `${count(s.refunded)} refunded` : share(s.subscribers, s.signups, "sign-ups"), "People you referred who then paid for Pro or Team. A payment refunded in full doesn't count."),
+      tile("Verified", "badge-check", s.target ? `${count(s.verified)} of ${count(s.target)}` : count(s.verified), paid ? `after a ${p.holdDays} day hold` : "one per person",
+        paid ? `A subscriber whose first payment is more than ${p.holdDays} days old and wasn't refunded. This is what your deal pays for.` : "A sign-up through you, one per person. This is what your deal pays for."),
+      tile("Earned", "banknote", usd(s.earned), s.pendingEarnings ? `${usd(s.pendingEarnings)} more after holds` : "",
+        p.deal.type === "fixed" ? `${usd(p.deal.amount)} once you reach ${count(p.deal.target)} ${what}s.` : `${usd(p.deal.amount)} for each ${what}${p.deal.cap ? `, up to ${count(p.deal.cap)}` : ""}.`),
+      tile("Owed to you", "wallet", usd(s.owed), `${usd(s.paid)} paid`, "Earned and not paid yet. We pay the way we agreed; each payment shows under Payouts.", true));
+
+    // the link, the code and two deep links, each one copied in a click
+    const linkInput = h("input", { readOnly: true, value: p.link, "aria-label": "Your link", on: { focus: (e) => e.target.select() } });
+    const row = (label, value, mono) => h("li", {}, h("span", {}, label), h("code", { className: mono ? "strong" : "", title: value }, value), copyButton(value, `Copy ${label.toLowerCase()}`));
+    const access = p.access ? (p.access === "team" ? "Team" : "Pro") : "";
+    const linkPanel = h("section", { className: "panel ov-link" },
+      h("div", { className: "panel-head" },
+        h("h2", {}, "Your link", UI.info(`Anyone who opens your link is remembered for ${p.windowDays} days in that browser, so it still counts if they sign up later. People who sign up in the Chrome extension can type your code instead.`)),
+        h("span", { className: "grow" }),
+        h("span", { className: `deal${p.status === "active" ? "" : " off"}`, "data-tip": "Your deal" }, p.dealText)),
+      h("div", { className: "pbody" },
+        h("div", { className: "copy-row" }, linkInput, copyButton(p.link, "Copy link", true)),
+        h("ul", { className: "links" }, row("Code", p.code, true), row("Pricing page", p.links.pricing), row("Get started", p.links.start)),
+        access ? h("p", { className: "facts" }, h("span", { className: "pill manual", "data-tip": `Your account has ${access} access while we work together, so you can try everything you show.` }, `${access} access`)) : null));
+
+    // a fixed deal: how close the target is (verified, then the part still on hold)
+    let goal = null;
     if (s.target) {
-      const done = Math.min(s.verified, s.target);
-      const meter = el("div", "pd-meter");
-      meter.setAttribute("role", "progressbar");
-      meter.setAttribute("aria-valuemin", "0");
-      meter.setAttribute("aria-valuemax", String(s.target));
-      meter.setAttribute("aria-valuenow", String(done));
-      meter.setAttribute("aria-label", `${done} of ${s.target} ${what}s`);
-      const fill = el("i");
-      fill.style.width = `${(done / s.target) * 100}%`;
-      const held = el("i", "held");
-      held.style.width = `${(Math.min(s.pending, s.target - done) / s.target) * 100}%`;
-      add(meter, fill, held);
-      const left = s.target - done;
-      add(numbers, add(el("div", "pd-goal"), el("b", "", left > 0 ? `${count(left)} more ${left === 1 ? what : what + "s"} to ${usd(p.deal.amount)}` : `Target reached: ${usd(p.deal.amount)} earned`), el("span", "", `${count(done)} of ${count(s.target)}${s.pending ? `, ${count(s.pending)} on hold` : ""}`)), meter);
+      const done = Math.min(s.verified, s.target), held = Math.min(s.pending, s.target - done), left = s.target - done;
+      goal = h("section", { className: "panel ov-goal" },
+        h("div", { className: "panel-head" }, h("h2", {}, "Goal", UI.info(`${usd(p.deal.amount)} once ${count(s.target)} ${what}s are verified. The lighter part of the bar is still on hold.`))),
+        h("div", { className: "pbody" },
+          h("div", { className: "goal-num" }, h("strong", {}, `${count(done)} of ${count(s.target)}`), h("span", {}, left > 0 ? `${count(left)} to go` : "Reached")),
+          h("div", { className: "goal-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(s.target), "aria-valuenow": String(done), "aria-label": `${done} of ${s.target} ${what}s` },
+            h("i", { style: `width:${(done / s.target) * 100}%` }), held ? h("i", { className: "held", style: `width:${(held / s.target) * 100}%` }) : null),
+          h("p", { className: "facts" }, h("span", {}, "Pays ", h("b", {}, usd(p.deal.amount))), s.pending ? h("span", {}, UI.icon("hourglass"), h("b", {}, count(s.pending)), " on hold") : null)));
     }
-    numbers.append(chart(d.series));
-    parts.push(numbers);
-
-    // the people
-    const people = card("pd-people");
-    people.append(el("h3", "", `People you referred (${count(d.referrals.length)})`));
-    if (d.referrals.length) {
-      const scroll = el("div", "pd-scroll");
-      const table = el("table");
-      const hr = el("tr");
-      for (const h of ["Who", "Came", "How", "Status"]) hr.append(el("th", "", h));
-      add(table, add(el("thead"), hr));
-      const body = el("tbody");
-      for (const r of d.referrals) {
-        const tr = el("tr");
-        const status = add(el("td"), el("span", `pd-pill ${r.status}`, r.label), el("small", "", r.verifiesOn ? `Verified on ${day(r.verifiesOn)} if not refunded.` : STATUS_HELP[r.status] || ""));
-        add(tr, el("td", "pd-who", r.who), el("td", "", day(r.at)), el("td", "", r.how === "code" ? "your code" : r.how === "link" ? "your link" : r.how), status);
-        body.append(tr);
-      }
-      table.append(body);
-      scroll.append(table);
-      people.append(scroll);
-    } else people.append(el("p", "", "Nobody yet. Share your link, and each person who signs up shows here."));
-    parts.push(people);
-
-    // payouts
-    const pay = card("pd-pay");
-    pay.append(el("h3", "", "Payouts"));
-    if (d.payouts.length) {
-      const list = el("ul", "pd-payouts");
-      for (const x of d.payouts) list.append(add(el("li"), el("b", "", usd(x.amount)), el("span", "", [day(x.at), x.method].filter(Boolean).join(" · "))));
-      pay.append(list);
-    } else pay.append(el("p", "", s.owed ? `${usd(s.owed)} is owed to you. We'll pay it the way we agreed and it will show here.` : "No payouts yet. Once you've earned something, each payment shows here."));
-    parts.push(pay);
-
-    // how it's counted, plainly
-    const how = card("pd-how");
-    how.append(el("h3", "", "How we count"));
-    const dl = el("dl");
-    const rows = [
-      ["Clicks", "Each visit through your link. Visitors counts each browser once a day; link preview bots aren't counted."],
-      ["Sign-ups", "People who make a StyleLift account with their email after coming through your link or code."],
-      ["Subscribers", "People you referred who then paid for Pro or Team. A payment refunded in full doesn't count."],
-      paidDeal
-        ? ["Verified", `A subscriber whose first payment is more than ${p.holdDays} days old and wasn't refunded. This is what your deal pays for.`]
-        : ["Verified", "A sign-up through you, one per person. This is what your deal pays for."],
-      ["Earned", p.deal.type === "fixed" ? `${usd(p.deal.amount)} once you reach ${count(p.deal.target)} ${what}s.` : `${usd(p.deal.amount)} for each ${what}${p.deal.cap ? `, up to ${count(p.deal.cap)}` : ""}.`],
-      ["Fair play", "Each person counts once, for the first partner they came through. Your own account and people who already paid for StyleLift don't count."],
-    ];
-    for (const [t, dd] of rows) add(dl, el("dt", "", t), el("dd", "", dd));
-    how.append(dl, add(el("div", "account-actions"), signOutButton()));
-    parts.push(how);
-    root.replaceChildren(...parts);
+    views.overview.replaceChildren(tiles, h("div", { className: `ov-grid${goal ? "" : " no-goal"}` }, linkPanel, goal, chartPanel(d.series)));
   }
 
+  // the last 30 days: visitors per day as bars, a dot under a day with a sign-up; the same numbers as a table
+  let chartMode = "chart";
+  const niceTop = (n) => { if (n <= 4) return 4; const p = 10 ** Math.floor(Math.log10(n)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((v) => v >= n); };
+  function chartPanel(series) {
+    const sum = (k) => series.reduce((n, x) => n + x[k], 0);
+    const top = niceTop(Math.max(0, ...series.map((x) => x.visitors)));
+    const bars = h("ol", { className: "bars", "aria-label": "Visitors per day" });
+    for (const x of series) {
+      const said = `${day(x.day, false)}: ${plural(x.visitors, "visitor")} · ${plural(x.clicks, "click")} · ${plural(x.signups, "sign-up")} · ${plural(x.subscribers, "subscriber")}`;
+      bars.append(h("li", { tabIndex: 0, className: x.signups ? "signup" : "", "aria-label": said, "data-tip": said },
+        h("i", { style: `height:${x.visitors ? `max(3px, ${(x.visitors / top) * 100}%)` : "0"}` })));
+    }
+    const chart = h("div", { className: "chart", hidden: chartMode !== "chart" },
+      h("div", { className: "plot" }, h("div", { className: "axis", "aria-hidden": "true" }, h("span", {}, count(top)), h("span", {}, count(top / 2)), h("span", {}, "0")), bars,
+        sum("visitors") ? null : h("p", { className: "plot-empty" }, "Visits through your link show here, day by day.")),
+      h("div", { className: "dates", "aria-hidden": "true" }, h("span", {}, day(series[0].day, false)), h("span", {}, day(series[series.length - 1].day, false))),
+      h("p", { className: "legend" }, h("span", {}, h("i", { className: "sw" }), "Visitors"), h("span", {}, h("i", { className: "dot" }), "A sign-up that day")));
+    const rows = [...series].reverse().map((x) => h("tr", {}, h("td", {}, day(x.day, false)), ...[x.visitors, x.clicks, x.signups, x.subscribers].map((v) => h("td", { className: "r" }, count(v)))));
+    const table = h("div", { className: "chart-table", hidden: chartMode !== "table" },
+      h("table", { className: "list" }, h("thead", {}, h("tr", {}, h("th", {}, "Day"), ...["Visitors", "Clicks", "Sign-ups", "Subscribers"].map((t) => h("th", { className: "r" }, t)))), h("tbody", {}, rows)));
+    const seg = h("div", { className: "seg", role: "group", "aria-label": "Show as" });
+    for (const [mode, icon, label] of [["chart", "chart-column", "Chart"], ["table", "table-2", "Table"]]) {
+      seg.append(h("button", { type: "button", "aria-pressed": String(chartMode === mode), "aria-label": label, "data-tip": label, on: { click: () => {
+        chartMode = mode;
+        chart.hidden = mode !== "chart";
+        table.hidden = mode !== "table";
+        for (const b of seg.children) b.setAttribute("aria-pressed", String(b === seg.children[mode === "chart" ? 0 : 1]));
+      } } }, UI.icon(icon)));
+    }
+    return h("section", { className: "panel ov-chart" },
+      h("div", { className: "panel-head" },
+        h("h2", {}, "Last 30 days", UI.info("Visitors through your link each day. Hover a day for its clicks, sign-ups and subscribers.")),
+        h("p", { className: "facts" }, h("span", {}, h("b", {}, count(sum("visitors"))), " visitors"), h("span", {}, h("b", {}, count(sum("signups"))), " sign-ups")),
+        h("span", { className: "grow" }), seg),
+      h("div", { className: "pbody" }, chart, table));
+  }
+
+  // ── referrals: who came through the partner (emails masked), when, how, and where each one stands ──
+  const PILL = { verified: ["Verified", "active"], subscribed: ["Subscribed", "manual"], "signed-up": ["Signed up", ""], linked: ["Linked", ""], refunded: ["Refunded", "muted"], "not-counted": ["Not counted", "muted"] };
+  const HELP = { linked: "Already had an account when they came; counts if they subscribe.", refunded: "Their payment was refunded in full, so it doesn't count.", "not-counted": "A repeat, or a check failed." };
+  const GROUPS = [["all", "All"], ["signed-up", "Signed up"], ["subscribed", "Subscribed"], ["verified", "Verified"], ["other", "Other"]];
+  const groupOf = (r) => (["signed-up", "subscribed", "verified"].includes(r.status) ? r.status : "other");
+  let refFilter = "all";
+  function renderReferrals(d) {
+    const list = d.referrals;
+    const n = (g) => (g === "all" ? list.length : list.filter((r) => groupOf(r) === g).length);
+    if (refFilter !== "all" && !n(refFilter)) refFilter = "all";
+    const tbody = h("tbody");
+    const draw = () => {
+      const shown = list.filter((r) => refFilter === "all" || groupOf(r) === refFilter);
+      tbody.replaceChildren(...shown.map((r) => {
+        const [label, cls] = PILL[r.status] || [r.label || r.status, ""];
+        return h("tr", {},
+          h("td", { className: "strong mono-cell" }, r.who),
+          h("td", { className: "muted" }, day(r.at)),
+          h("td", { className: "hide-sm muted" }, r.how === "code" ? "Code" : r.how === "link" ? "Link" : r.how),
+          h("td", {}, h("span", { className: `pill ${cls}`.trim(), "data-tip": HELP[r.status] }, label), r.verifiesOn ? h("span", { className: "bits" }, `Verifies ${day(r.verifiesOn)}`) : null));
+      }));
+      if (!list.length) tbody.append(h("tr", {}, h("td", { colSpan: 4, className: "empty" }, "People you refer appear here.", h("div", {}, copyButton(d.partner.link, "Copy your link", true)))));
+      else if (!shown.length) tbody.append(h("tr", {}, h("td", { colSpan: 4, className: "empty" }, "None with that status.", h("div", {}, h("button", { type: "button", className: "ghost", on: { click: () => setFilter("all") } }, "Show all")))));
+    };
+    const seg = h("div", { className: "seg", role: "group", "aria-label": "Status" });
+    const setFilter = (g) => { refFilter = g; for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.v === g)); draw(); };
+    for (const [g, label] of GROUPS) if (g === "all" || n(g)) seg.append(h("button", { type: "button", "data-v": g, "aria-pressed": String(refFilter === g), on: { click: () => setFilter(g) } }, label, h("em", { className: "n" }, count(n(g)))));
+    draw();
+    views.referrals.replaceChildren(h("section", { className: "panel" },
+      h("div", { className: "panel-head" },
+        h("h2", {}, "Referrals", UI.info("Each person counts once, for the first partner they came through. Your own account and people who already paid for StyleLift don't count.")),
+        list.length ? seg : null),
+      h("div", { className: "table-scroll" }, h("table", { className: "list" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Who"), h("th", {}, "Came"), h("th", { className: "hide-sm" }, "How"), h("th", {}, "Status"))), tbody))));
+  }
+
+  // ── payouts: what's been paid, how and when ──
+  function renderPayouts(d) {
+    const s = d.stats;
+    const tiles = h("section", { className: "kpis k3", "aria-label": "Payout totals" },
+      tile("Earned", "banknote", usd(s.earned), s.pendingEarnings ? `${usd(s.pendingEarnings)} more after holds` : "", "Everything your deal has earned so far."),
+      tile("Paid", "circle-check", usd(s.paid), d.payouts.length ? plural(d.payouts.length, "payout") : "", "What we've paid you so far."),
+      tile("Owed to you", "wallet", usd(s.owed), "", "Earned and not paid yet.", true));
+    const rows = d.payouts.map((x) => h("tr", {}, h("td", {}, day(x.at)), h("td", { className: "muted" }, x.method || "—"), h("td", { className: "r strong" }, usd(x.amount))));
+    if (!rows.length) rows.push(h("tr", {}, h("td", { colSpan: 3, className: "empty" }, s.owed ? `${usd(s.owed)} is owed to you. It shows here once it's paid.` : "Payouts appear here once you've earned something.")));
+    views.payouts.replaceChildren(tiles, h("section", { className: "panel" },
+      h("div", { className: "panel-head" }, h("h2", {}, "Payouts", UI.info("We pay outside StyleLift, the way we agreed (bank transfer, Payoneer or PayPal). Each payment shows here."))),
+      h("div", { className: "table-scroll" }, h("table", { className: "list" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Method"), h("th", { className: "r" }, "Amount"))), h("tbody", {}, rows)))));
+  }
+
+  // ── loading: the refresh button turns while it's on its way; a failure shows once at the top ──
+  let runs = 0;
   async function load() {
-    try { renderDashboard(await api("/api/partners/me")); }
-    catch (err) {
-      if (err.status === 401) { token = ""; sessionStorage.removeItem(tokenKey); renderSignIn(); }
-      else if (err.code === "not_partner") renderNotPartner(err.data?.email || "this email");
-      else { const box = card(); add(box, el("h2", "", "Your dashboard didn't load"), note(err.message, "bad"), add(el("div", "account-actions"), signOutButton())); root.replaceChildren(box); }
+    const mine = ++runs;
+    UI.busy(true);
+    try {
+      const d = await api("/api/partners/me");
+      if (mine !== runs) return;
+      data = d;
+      render(d);
+      UI.busy(false);
+    } catch (err) {
+      if (mine !== runs) return;
+      if (err.status === 401) { token = ""; data = null; sessionStorage.removeItem(tokenKey); showSignIn(); }
+      else if (err.code === "not_partner") showNotPartner(err.data?.email || "This email");
+      else { showApp(); UI.failed(`Your numbers didn't load: ${err.message}${data ? " The last ones stay on screen." : ""}`); }
     }
   }
+  $("#refresh").addEventListener("click", () => void load());
+  $("#signout").addEventListener("click", () => void signOut());
+
   (async () => {
+    go(location.hash.slice(1), false);
     try { config = await api("/api/auth/config"); } catch { /* shown as sign-in not available */ }
-    if (token) await load();
-    else renderSignIn();
+    if (token) { showApp(); skeleton(); await load(); }
+    else showSignIn();
   })();
 })();

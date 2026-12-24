@@ -36,7 +36,7 @@ try {
     ok(!!m && /immutable/.test(pinned.headers.get("cache-control") || "") && /max-age=300/.test(plain.headers.get("cache-control") || ""), `the site's files are linked with a fingerprint and kept long; without one they're checked again soon (${m ? m[1] : "no fingerprint"})`); }
   ok(/src="\/assets\/demo\.mp4(\?v=[0-9a-f]+)?"/.test(home) && /\bmuted\b/.test(home) && /playsinline/.test(home), "the hero plays the film, muted and inline");
   // every page: served in the layout, its own title, nothing left unfilled, and every link on it leads somewhere
-  const { readdirSync, statSync, mkdtempSync, existsSync, rmSync } = await import("node:fs");
+  const { readdirSync, statSync, mkdtempSync, existsSync, rmSync, readFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const walk = (d, pre = "") => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n), pre + n + "/") : n.endsWith(".html") ? [pre + n.slice(0, -5)] : []));
   const pages = walk(join(here, "site", "pages")).filter((r) => r !== "404").map((r) => (r === "index" ? "/" : "/" + r));
@@ -44,7 +44,10 @@ try {
   for (const p of pages) {
     const r = await fetch(base + p), h = await r.text();
     const shown = h.replace(/<!--[\s\S]*?-->|<(pre|code|script|style)\b[\s\S]*?<\/\1>|<[^>]+>/g, " ");
-    if (r.status !== 200 || !/<title>[^<]+StyleLift|<title>StyleLift/.test(h) || /\{\{[\w:-]+\}\}/.test(h) || !/class="nav"/.test(h) || !/class="foot"/.test(h) || !/script-src 'self'/.test(r.headers.get("content-security-policy") || "")) unfit.push(`${p} (${r.status})`);
+    // (a dashboard page, "layout": "app" in its first line, has the dashboard's sidebar instead of the site's header and footer)
+    const app = /"layout":\s*"app"/.test(readFileSync(join(here, "site", "pages", (p === "/" ? "index" : p.slice(1)) + ".html"), "utf8").split("\n")[0]);
+    const framed = app ? /class="app"/.test(h) && /class="side"/.test(h) && !/class="foot"/.test(h) : /class="nav"/.test(h) && /class="foot"/.test(h);
+    if (r.status !== 200 || !/<title>[^<]+StyleLift|<title>StyleLift/.test(h) || /\{\{[\w:-]+\}\}/.test(h) || !framed || !/script-src 'self'/.test(r.headers.get("content-security-policy") || "")) unfit.push(`${p} (${r.status})`);
     if (/[—–]/.test(shown)) unfit.push(`${p} (a dash in the copy)`);
     if (!/<svg class="i i-/.test(h)) unfit.push(`${p} (no icons)`);
     for (const m of h.matchAll(/href="(\/[^"#?]*)/g)) links.add(m[1]);

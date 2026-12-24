@@ -8,7 +8,11 @@ numbers in the admin dashboard, and record what you've paid them. The code is `w
 
 - **Each partner** has their own dashboard at `https://stylelift.org/partners`. They sign in with the email you added
   them under (the same email code sign-in as `/account`) and see only their own link, numbers, referrals and payouts.
-  People they referred appear as masked emails (`m•••@e•••.com`), never in full.
+  People they referred appear as masked emails (`m•••@e•••.com`), never in full. It looks like `/admin`: a sidebar
+  with **Overview** (their totals, link and code, goal and the last 30 days, as a chart or a table), **Referrals**
+  (filtered by status) and **Payouts**. What each total counts is in its tooltip. The page is
+  `web/site/pages/partners.html` with `"layout": "app"`, set in `web/site/app.html`; the script is
+  `web/site/assets/partners.js`.
 - **You** see every partner in `/admin` → **Partners**: totals, each partner's numbers, the referred accounts with full
   emails, payouts, and checks.
 

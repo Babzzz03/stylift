@@ -55,6 +55,8 @@ const INDEXNOW_KEY = /^[A-Za-z0-9-]{8,128}$/.test(ANALYTICS_ENV.INDEXNOW_KEY || 
 const MOVED = { "case-studies": "use-cases" };
 
 // A page: site/pages/<route>.html — a first-line comment {"title", "description", "page"} and the body — set in the layout.
+// A dashboard page says "layout": "app": it's set in site/app.html instead (the same head, no site header or footer,
+// the admin's styles and icon sprite), like the partner dashboard at /partners.
 // Routes are "" (home), "pricing", "blog/<slug>"…: lower-case words only, so nothing outside the folder is reachable.
 const META = /^<!--\s*(\{[\s\S]*?\})\s*-->\s*/;
 function renderPage(route) {
@@ -77,8 +79,10 @@ function renderWith(route, meta, src) {
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
     .replace(/\{\{email\}\}/g, fill.email)
     .replace(/\{\{kits:teaser\}\}/g, () => kitTeaser());
-  const page = readFileSync(join(SITE, "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
-  return versioned(withIcons(page));
+  const app = meta.layout === "app";
+  const page = readFileSync(join(SITE, app ? "app.html" : "layout.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, k) => (k === "body" ? body : fill[k] ?? all));
+  const html = versioned(withIcons(page));
+  return app ? html.replace("</body>", iconSprite() + "</body>") : html;
 }
 // The site's own files are linked with a short fingerprint of what's in them (/assets/site.js?v=1a2b3c4d), so a
 // browser keeps each one as long as it likes and still fetches the new one the moment it changes (a deploy, an edit).
@@ -126,8 +130,8 @@ const ADMIN_HTML = `<!doctype html>
 <dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="icon-btn" id="detail-close" aria-label="Close" data-tip="Close">{{icon:x}}</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
 <section class="login" id="login"><form class="login-box" id="login-form"><div class="brand"><img src="/assets/mark.png" alt="" width="32" height="32"><b>StyleLift</b><small>Admin</small></div><label class="field"><span>Admin key</span><input id="admin-key" type="password" autocomplete="current-password" required></label><button type="submit" class="refresh">Continue</button><div id="login-error" class="error" role="status"></div></form></section>
 </body></html>`;
-/** The icons the admin scripts draw, as one hidden sprite they point at (<use href="#i-name">). */
-const ADMIN_ICONS = ["users", "user-check", "crown", "briefcase", "credit-card", "banknote", "handshake", "mouse-pointer-click", "user-plus", "badge-check", "wallet", "layout-grid", "eye", "eye-off", "download", "hard-drive", "search", "info", "chevron-right", "chevron-left", "chevron-down", "plus", "x", "copy", "check", "play", "pause", "laptop", "server", "trash-2", "external-link", "refresh-cw", "circle-alert", "circle-check", "sparkles", "clock", "layers", "package", "globe", "link", "upload", "pencil", "rotate-ccw", "triangle-alert", "list-checks", "file-text", "tag", "calendar"];
+/** The icons the dashboard scripts draw (admin and /partners), as one hidden sprite they point at (<use href="#i-name">). */
+const ADMIN_ICONS = ["users", "user-check", "crown", "briefcase", "credit-card", "banknote", "handshake", "mouse-pointer-click", "user-plus", "badge-check", "wallet", "layout-grid", "eye", "eye-off", "download", "hard-drive", "search", "info", "chevron-right", "chevron-left", "chevron-down", "plus", "x", "copy", "check", "play", "pause", "laptop", "server", "trash-2", "external-link", "refresh-cw", "circle-alert", "circle-check", "sparkles", "clock", "layers", "package", "globe", "link", "upload", "pencil", "rotate-ccw", "triangle-alert", "list-checks", "file-text", "tag", "calendar", "target", "chart-column", "table-2", "hourglass", "mail", "arrow-right"];
 function adminSprite() {
   const symbols = ADMIN_ICONS.map((name) => {
     const f = join(SITE, "assets", "icons", name + ".svg");
@@ -137,9 +141,10 @@ function adminSprite() {
   }).join("");
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${symbols}</svg>`;
 }
-let adminCache = "";
+let adminCache = "", spriteCache = "";
+const iconSprite = () => (spriteCache ||= adminSprite());
 /** The admin page as served: its icons drawn in, its files linked by fingerprint (a deploy never serves an old copy). */
-const adminPage = () => (adminCache ||= versioned(withIcons(ADMIN_HTML)).replace("</body>", adminSprite() + "</body>"));
+const adminPage = () => (adminCache ||= versioned(withIcons(ADMIN_HTML)).replace("</body>", iconSprite() + "</body>"));
 
 // Icons written into the page: {{icon:name}} — a Lucide icon or a brand logo in the text colour; {{brand:name}} — a
 // brand logo in its own colour (light on this dark site when the brand's colour is black).

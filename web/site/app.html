@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- A dashboard page ("layout": "app" in its first line): the site's head with the dashboard styles, no site header or footer. -->
+<html lang="en" data-store="{{store}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="robots" content="{{robots}}">
+<link rel="canonical" href="{{url}}">
+<link rel="icon" href="/assets/mark.png" type="image/png">
+<link rel="alternate" type="text/markdown" title="StyleLift for AI assistants (llms.txt)" href="/llms.txt">
+<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/admin.css">
+<meta property="og:type" content="{{og_type}}">
+<meta property="og:site_name" content="StyleLift">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{image}}">
+<meta property="og:url" content="{{url}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{image}}">
+{{article}}
+{{schema}}
+{{analytics}}
+</head>
+<body data-page="{{page}}">
+{{body}}
+</body>
+</html>
