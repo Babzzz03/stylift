@@ -562,6 +562,8 @@ const synthUrl = `http://127.0.0.1:${server.address().port}/page.html`;
 // ── chrome ─────────────────────────────────────────────────────────────────────
 const port = 9335;
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${CHROME_PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1440,900"]);
+// (stopped however the script ends: a check that throws left it running for a day and a half)
+process.prependListener("exit", () => { try { chrome.kill("SIGKILL"); } catch {} });
 const getJSON = async (p, m = "GET") => (await fetch(`http://127.0.0.1:${port}${p}`, { method: m })).json();
 let up = false;
 for (let i = 0; i < 150; i++) { try { await getJSON("/json/version"); up = true; break; } catch { await sleep(200); } }

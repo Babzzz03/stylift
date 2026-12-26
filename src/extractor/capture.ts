@@ -338,6 +338,29 @@ export async function capturePage(rawOpts?: CaptureOptions): Promise<CaptureResu
     const n = m[2].split(",").map(Number);
     return m[1] ? [n[0], n[1], n[4], n[5], n[12], n[13]] : n;
   };
+  /** The looks one element went through at a single scroll position, in order: a glide to rest (every part moving one way
+   *  only, and slowing — the second half of the way much shorter than the first), not a timer (a loop goes back, a ticker
+   *  keeps its speed). */
+  function glidesToRest(seq: number[][]): boolean {
+    if (seq.length < 3 || seq.some((v) => v.length !== 7)) return false;
+    // (translate in px, the rest unitless: put on one scale, 100 px ≈ a whole turn of the others)
+    const scale = (c: number) => (c >= 4 && c <= 5 ? 0.01 : 1);
+    // (the end of a glide, all but still: under a pixel, a few thousandths of a scale, at every look)
+    if ([0, 1, 2, 3, 4, 5, 6].every((c) => (Math.max(...seq.map((v) => v[c])) - Math.min(...seq.map((v) => v[c]))) * scale(c) < 0.005)) return true;
+    for (let c = 0; c < 7; c++) {
+      let up = false, down = false;
+      for (let i = 1; i < seq.length; i++) {
+        const d = (seq[i][c] - seq[i - 1][c]) * scale(c);
+        if (d > 0.002) up = true;
+        if (d < -0.002) down = true;
+      }
+      if (up && down) return false;
+    }
+    const moved = (a: number[], b: number[]) => Math.max(...a.map((v, c) => Math.abs(b[c] - v) * scale(c)));
+    const mid = Math.floor(seq.length / 2);
+    const first = moved(seq[0], seq[mid]), second = moved(seq[mid], seq[seq.length - 1]);
+    return first > 0.005 && second < first * 0.6;
+  }
   function isScrollLinked(el: HTMLElement, arr: { y: number; tf: string; op: number }[], inGroup = false, fewSteps = false): boolean {
     const r = el.getBoundingClientRect();
     // parallax layers are blocks, not glyphs — unless the element is one of a row of words / letters that all
@@ -349,14 +372,21 @@ export async function capturePage(rawOpts?: CaptureOptions): Promise<CaptureResu
       const tl = (el.textContent || "").trim().length;
       if (getComputedStyle(el).display === "inline" || (tl > 0 && tl <= 2 && !el.querySelector("img,svg,video,picture,canvas") && !/url\(/.test(getComputedStyle(el).backgroundImage))) return false;
     } else if (r.width < 4 || r.height < 4) return false;
-    // 1. still page → still value: several different values at one scroll position = timer
-    const byY = new Map<number, Set<string>>();
+    // 1. still page → still value: several different values at one scroll position = timer — unless they glide there,
+    //    one way, slowing to a stop: a smoothed scrub catching up after the jump (GSAP's scrub: 1, smooth scrolling;
+    //    nixtio.com's hero tilting back went through 26 looks at one stop). The look it comes to rest at is that stop's
+    //    (the points below keep the last look at each scroll position).
+    const byY = new Map<number, { keys: Set<string>; seq: number[][] }>();
     for (const p of arr) {
       const k = `${p.tf}|${p.op.toFixed(2)}`;
-      if (!byY.has(p.y)) byY.set(p.y, new Set());
-      byY.get(p.y)!.add(k);
+      if (!byY.has(p.y)) byY.set(p.y, { keys: new Set(), seq: [] });
+      const at = byY.get(p.y)!;
+      // (every look in order, repeats in a row merged: a loop coming back to an earlier look must show it)
+      const v = [...matrixNums(p.tf), p.op], last = at.seq[at.seq.length - 1];
+      if (!last || v.some((x, i) => x !== last[i])) at.seq.push(v);
+      at.keys.add(k);
     }
-    if (Array.from(byY.values()).some((set) => set.size > 2)) return false;
+    if (Array.from(byY.values()).some((at) => at.keys.size > 2 && !glidesToRest(at.seq))) return false;
     const pts = Array.from(new Map(arr.map((p) => [p.y, p])).values()).sort((a, b) => a.y - b.y);
     if (pts.length < 3) return false;
     // 2. monotonic in every component, with a real amount of change somewhere
@@ -1035,6 +1065,8 @@ ${out.join("\n")}
     // cards), when it comes into view — not scrubbed by the scroll position.
     let stopN = 0;
     const stopYs = new Map<number, number>(); // where each stop of the pass scrolled to
+    // the stop before the one the pass is at (stops are closer over the first screen)
+    const prevStop = () => stopYs.get(stopN - 1) ?? Math.round(scrollY) - stepPx;
     const firstStop = new Map<Element, number>(); // the stop at which each element first changed
     // letters / words of slide titles inside a slideshow on a timer → their look in place, when the pass saw it
     type Tween = { stop: number; first: number; last: number; n: number; key: string; pts: { t: number; v: ReturnType<typeof visualOf> }[]; wait?: boolean };
@@ -1136,13 +1168,13 @@ ${out.join("\n")}
         switchWatch.add(el);
         const v0 = startVisual.get(el);
         const z0 = startSize.get(el);
-        if (v0) switchSamples.set(el, [{ y: startY, tf: v0.transform, op: v0.opacity, w: z0?.w, h: z0?.h, c: z0?.c }, ...(Math.round(scrollY) - stepPx > startY ? [{ y: Math.round(scrollY) - stepPx, tf: v0.transform, op: v0.opacity, w: z0?.w, h: z0?.h, c: z0?.c }] : [])]);
+        if (v0) switchSamples.set(el, [{ y: startY, tf: v0.transform, op: v0.opacity, w: z0?.w, h: z0?.h, c: z0?.c }, ...(prevStop() > startY ? [{ y: prevStop(), tf: v0.transform, op: v0.opacity, w: z0?.w, h: z0?.h, c: z0?.c }] : [])]);
       }
       if (scrollPhase === "down" && !chrome && !stickyWatch.has(el) && stickyWatch.size < 1000 && el instanceof HTMLElement && inSticky(el)) {
         stickyWatch.add(el);
         // it looked like its starting self until the stop before this one
         const v0 = startVisual.get(el);
-        if (v0) stickySamples.set(el, [{ y: startY, tf: v0.transform, op: v0.opacity }, ...(Math.round(scrollY) - stepPx > startY ? [{ y: Math.round(scrollY) - stepPx, tf: v0.transform, op: v0.opacity }] : [])]);
+        if (v0) stickySamples.set(el, [{ y: startY, tf: v0.transform, op: v0.opacity }, ...(prevStop() > startY ? [{ y: prevStop(), tf: v0.transform, op: v0.opacity }] : [])]);
       }
       if (scrollPhase === "down") {
         const now = performance.now();
@@ -1547,8 +1579,12 @@ ${out.join("\n")}
       // "in view" trigger and stay hidden in the copy. Each stop gets a share of the
       // time left; past the deadline the pass keeps going with quick stops (bounded).
       const hardStop = deadline + 15000;
+      const fineEnd = Math.floor(innerHeight / step) * step;
       while (y < docH() - innerHeight && performance.now() < hardStop) {
-        y += step;
+        // (closer stops over the first screen: what the scroll moves there often runs its whole way inside it —
+        // nixtio.com's client logos slide out from under the hero over the first 390 px, seen at one stop only
+        // and kept tucked under it. Three to a step, the usual stops kept where they were from there on.)
+        y = y < fineEnd ? Math.min(fineEnd, y + Math.round(step / 3)) : y + step;
         stopN++;
         stopYs.set(stopN, Math.min(y, Math.max(0, docH() - innerHeight)));
         lastScrollAt = performance.now();
@@ -2502,6 +2538,13 @@ ${out.join("\n")}
           }
           dbg(el, "timer-driven / slideshow: kept as it is now");
           continue;
+        }
+        // (--why: what the scroll sampling saw at each stop, and why it wasn't taken as scroll-linked)
+        if (DBG && samples.get(el)) {
+          const seqs = new Map<number, number[][]>();
+          for (const p of samples.get(el)!) seqs.set(p.y, [...(seqs.get(p.y) || []), [...matrixNums(p.tf), p.op]]);
+          const look = (v: number[]) => v.map((x) => +x.toFixed(3)).join(" ");
+          dbg(el, `samples by scroll position: ${Array.from(seqs).slice(0, 8).map(([y, q]) => `${y}: ${q.length} [${look(q[0])} … ${look(q[q.length - 1])}]${q.length > 2 ? ` glide ${glidesToRest(q)}` : ""}`).join(" | ")}; scroll-linked ${el instanceof HTMLElement && isScrollLinked(el, samples.get(el)!, false, inChrome(el))}, timer ${timerTouched.has(el)}, anchor ${revealAnchor(el)}`);
         }
         if (!changed) { dbg(el, `unchanged (samples ${samples.get(el)?.length || 0}, seen ${seen.has(el)}, ${inSnapshot.has(el) ? "in the snapshot" : lateBorn.has(el) ? "made during the pass" : "made after"})`); continue; }
         dbg(el, `put back as it was (samples ${samples.get(el)?.length || 0}, switch ${switchSamples.get(el)?.length || 0}, sticky ${stickySamples.get(el)?.length || 0}, best ${seen.get(el)?.best?.toFixed(2)} vs before ${seen.get(el)?.preScore?.toFixed(2)}; ${inSnapshot.has(el) ? "in the snapshot" : lateBorn.has(el) ? "made during the pass" : "made after"}, start look ${preVisual.has(el) ? "recorded" : "not recorded"} ${seen.get(el)?.pre?.transform}; switch x ${(switchSamples.get(el) || []).map((p) => Math.round(matrixNums(p.tf)[4] ?? 0)).join(",")}; y/top/op ${(switchSamples.get(el) || []).map((p) => `${p.y}/${typeof p.top === "number" ? Math.round(p.top) : "-"}/${p.op.toFixed(2)}`).join(" ")})`);
