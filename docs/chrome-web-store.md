@@ -7,9 +7,9 @@ people's websites". No "clone / copy / rip / steal" in the title or descriptions
 
 StyleLift – Website to Code (HTML, React, Next.js, Figma)
 
-## Short description (≤ 132 characters)
+## Short description (≤ 132 characters; the manifest's description, which the store checks, is the same text)
 
-Turn a web page into clean, editable HTML, React, Next.js or Figma — animations included. Prototype faster, learn from great design.
+Turn a web page into clean, editable HTML, React, Next.js or Figma, animations included. Prototype faster, learn from great design.
 
 ## Category
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StyleLift",
   "version": "0.2.0",
-  "description": "Capture any website \u2014 a page or the whole site \u2014 as an editable HTML, React or Elementor project, and generate a DESIGN.md design-system reference measured from the live page.",
+  "description": "Turn a web page into clean, editable HTML, React, Next.js or Figma, animations included. Prototype faster, learn from great design.",
   "action": {
     "default_title": "Open StyleLift panel"
   },
