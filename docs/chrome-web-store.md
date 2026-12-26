@@ -17,32 +17,34 @@ Developer Tools
 
 ## Full description
 
-Go from a page you're working on to code you can build on — in a minute.
+(No dashes in listing copy. This is the text pasted into the dashboard.)
 
-StyleLift reads a web page in your own browser and turns it into an editable project: the layout, fonts, pictures and
-its animations (scroll effects, entrances, hovers — Framer, Webflow and GSAP sites included), plus its tablet and
+Go from a web page to code you can build on, in a minute.
+
+StyleLift reads a page in your own browser and turns it into an editable project: its layout, fonts, pictures and
+animations, including scroll effects, entrances and hovers on Framer, Webflow and GSAP sites, plus its tablet and
 phone layouts.
 
 What you can do
 • Export a page or a whole site as HTML, React (Vite), Next.js or an Elementor template
-• Open it in StyleLift Studio: edit text, styles and animations visually, side by side at desktop, tablet and phone
-  sizes, then export
-• Optionally ask StyleLift's AI to edit a selected part of a page
+• Edit it in StyleLift Studio: change text, styles and animations visually at desktop, tablet and phone sizes side by
+  side, then export
+• Ask StyleLift's AI to edit a selected part of a page (optional)
 • Send a page to Figma as real layers (text, Auto Layout, colour variables, text styles) with the StyleLift Figma
-  plugin — and turn Figma frames back into code
-• Get the page's design system as DESIGN.md, a Tailwind v4 theme, CSS variables or design tokens — ready for AI coding
+  plugin, and turn Figma frames back into code
+• Get the page's design system as DESIGN.md, a Tailwind v4 theme, CSS variables or design tokens, ready for AI coding
   tools
 • Preview the result before you download, and publish to Netlify, Vercel or GitHub
 
-Built for frontend developers, freelancers and agencies prototyping and migrating their sites, designers handing off
-to code, and anyone learning how real layouts and animations are built.
+Built for frontend developers, freelancers and agencies prototyping and moving their own sites to new code, designers
+handing off to developers, and anyone learning how real layouts and animations are built.
 
-Private by design: page capture and saved projects stay in your browser. If you ask for an AI edit, StyleLift sends
-the selected part of the page and your instruction to its server, which passes them to DeepSeek. See the privacy
-policy for details.
+Private by design: captures and saved projects stay in your browser. If you ask for an AI edit, StyleLift sends the
+selected part of the page and your instruction to its server, which passes them to DeepSeek. See the privacy policy
+for details.
 
 Please use it responsibly: capture and reuse only pages you own or have permission to use. Respect copyright and
-trademarks — don't reuse other brands' logos, pictures or copy.
+trademarks, and don't reuse other brands' logos, pictures or text.
 
 ## Screenshots (1280 × 800, up to 5)
 
