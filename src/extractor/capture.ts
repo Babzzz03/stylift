@@ -2547,6 +2547,14 @@ ${out.join("\n")}
           dbg(el, `samples by scroll position: ${Array.from(seqs).slice(0, 8).map(([y, q]) => `${y}: ${q.length} [${look(q[0])} … ${look(q[q.length - 1])}]${q.length > 2 ? ` glide ${glidesToRest(q)}` : ""}`).join(" | ")}; scroll-linked ${el instanceof HTMLElement && isScrollLinked(el, samples.get(el)!, false, inChrome(el))}, timer ${timerTouched.has(el)}, anchor ${revealAnchor(el)}`);
         }
         if (!changed) { dbg(el, `unchanged (samples ${samples.get(el)?.length || 0}, seen ${seen.has(el)}, ${inSnapshot.has(el) ? "in the snapshot" : lateBorn.has(el) ? "made during the pass" : "made after"})`); continue; }
+        // Part of a drawing a player draws frame by frame (a Lottie: its layers are made hidden, then shown as it plays),
+        // or of one a script built during the pass: how it was made means nothing, the frame it shows now is the look —
+        // nixtio.com's logo had every layer put back to the moment Lottie made it, hidden
+        const drawing = el.localName !== "svg" ? el.closest("svg") : null;
+        if (drawing && (drawing.querySelector('[id^="__lottie_element"]') || !inSnapshot.has(drawing))) {
+          dbg(el, "part of a drawing a player draws (Lottie) or a script built: kept as it is now");
+          continue;
+        }
         dbg(el, `put back as it was (samples ${samples.get(el)?.length || 0}, switch ${switchSamples.get(el)?.length || 0}, sticky ${stickySamples.get(el)?.length || 0}, best ${seen.get(el)?.best?.toFixed(2)} vs before ${seen.get(el)?.preScore?.toFixed(2)}; ${inSnapshot.has(el) ? "in the snapshot" : lateBorn.has(el) ? "made during the pass" : "made after"}, start look ${preVisual.has(el) ? "recorded" : "not recorded"} ${seen.get(el)?.pre?.transform}; switch x ${(switchSamples.get(el) || []).map((p) => Math.round(matrixNums(p.tf)[4] ?? 0)).join(",")}; y/top/op ${(switchSamples.get(el) || []).map((p) => `${p.y}/${typeof p.top === "number" ? Math.round(p.top) : "-"}/${p.op.toFixed(2)}`).join(" ")})`);
         if (cls === null) { if (el.hasAttribute("class")) el.removeAttribute("class"); }
         else if (el.getAttribute("class") !== cls) el.setAttribute("class", cls);
@@ -3733,8 +3741,16 @@ ${out.join("\n")}
   // the scroll pass, written as data-sl-scroll-classes='[{"t":token,"a":from,"b":to}]' for the trigger
   // script. Only what follows the position: a class still there back at the top (a "loaded" flag set while
   // we scrolled) isn't one, nor a bar hiding while scrolling down (that follows the direction).
-  const scrollCls: { y: number; c: Map<Element | string, Set<string>> }[] = [];
+  // (and, for the bars and what's in them: their inline style — a script setting a width once you scroll — and the colour
+  // their drawings are filled with — a logo turned from white to black over light sections)
+  const scrollCls: { y: number; c: Map<Element | string, Set<string>>; s?: Map<Element, Map<string, string>>; f?: Map<Element, string> }[] = [];
   let clsTargets: Element[] | null = null;
+  // (the drawings in the bars are looked for again at each stop: a player may draw one only once the page scrolls; and
+  // each is known by the box holding it, as a player may draw it afresh in each colour — nixtio.com's Lottie logo is a
+  // new <svg> each time the header turns)
+  const fillTargets: Element[] = [];
+  const drawingIn = (box: Element) => Array.from(box.children).find((k) => k.localName === "svg") || null;
+  let barEls: Element[] = [];
   // Framer components are followed by WHERE they sit, not by element: Framer may render a component afresh as it
   // switches variant (verris.framer.website's nav — the element watched at the start was gone by the end)
   let compPaths: string[] = [];
@@ -3789,6 +3805,19 @@ ${out.join("\n")}
           clsTargets.push(b);
           bars++;
         }
+        // …and what's inside each bar, whose own class may follow the page too (nixtio.com's "Start a Project" button
+        // turns from white to black over light sections: a class on the button, not on its header). Pictures' insides
+        // (svg) aren't: a drawing's parts change as it plays.
+        let inner = 0;
+        barEls = clsTargets.slice(2);
+        for (const b of barEls) {
+          for (const k of Array.from(b.querySelectorAll("[class]"))) {
+            if (inner >= 150) break;
+            if (k.closest("svg") || clsTargets.includes(k)) continue;
+            clsTargets.push(k);
+            inner++;
+          }
+        }
         // …and Framer components held on the screen that switch to another variant past a point of the page
         // (arpeggio.framer.website: the big wordmark, in a layer fixed to the screen, becomes the bar's small logo once
         // a marker scrolls by). A component's variant is a class on its root (framer-v-…); the page's CSS draws each.
@@ -3813,7 +3842,33 @@ ${out.join("\n")}
         const e = byPath(p);
         if (e) c.set(p, new Set(Array.from(e.classList)));
       }
-      scrollCls.push({ y, c });
+      const st = new Map<Element, Map<string, string>>();
+      for (const t of clsTargets) {
+        const m = new Map<string, string>();
+        const css = (t as HTMLElement).style;
+        for (let i = 0; css && i < css.length; i++) m.set(css.item(i), css.getPropertyValue(css.item(i)));
+        st.set(t, m);
+      }
+      // a drawing's colour: the fill of its first part that shows
+      for (const b of barEls)
+        for (const sv of Array.from(b.querySelectorAll("svg"))) {
+          const box = sv.parentElement;
+          if (box && fillTargets.length < 12 && !fillTargets.includes(box) && !box.closest("svg")) fillTargets.push(box);
+        }
+      const fl = new Map<Element, string>();
+      for (const box of fillTargets) {
+        const sv = drawingIn(box);
+        let fill = "";
+        if (sv)
+        for (const part of Array.from(sv.querySelectorAll("[fill]"))) {
+          const v = part.getAttribute("fill") || "";
+          if (!v || v === "none" || /^url\(/.test(v) || part.getBoundingClientRect().width === 0) continue;
+          fill = v;
+          break;
+        }
+        fl.set(box, fill);
+      }
+      scrollCls.push({ y, c, s: st, f: fl });
     } catch {
       /* never in the way */
     }
@@ -3829,7 +3884,7 @@ ${out.join("\n")}
       if (!el || !el.isConnected) continue;
       const all = new Set<string>();
       for (const s0 of scrollCls) for (const t of s0.c.get(key) || []) all.add(t);
-      const rules: { t: string; a: number; b: number | null }[] = [];
+      const rules: ScrollRule[] = [];
       const top = scrollCls[0].c.get(key) || new Set<string>();
       // feature flags, Modernizr-style ("x" / "no-x": apple.com drops "enhanced-rt" for "no-enhanced-rt" when frames
       // run slow — the capture's doing, not the scroll's)
@@ -3850,17 +3905,78 @@ ${out.join("\n")}
           }
           continue;
         }
-        if (!flips.length || flips.length > 2) continue;
-        if (!on[0] && flips.length === 1) rules.push({ t, a: at(flips[0]), b: null });
-        else if (on[0] && flips.length === 1) rules.push({ t, a: 0, b: at(flips[0]) });
-        else if (!on[0] && flips.length === 2) rules.push({ t, a: at(flips[0]), b: at(flips[1]) });
+        if (!flips.length) continue;
+        if (flips.length <= 2) {
+          if (!on[0] && flips.length === 1) rules.push({ t, a: at(flips[0]), b: null });
+          else if (on[0] && flips.length === 1) rules.push({ t, a: 0, b: at(flips[0]) });
+          else if (!on[0] && flips.length === 2) rules.push({ t, a: at(flips[0]), b: at(flips[1]) });
+          continue;
+        }
+        // On and off again more than once: a bar that takes the look of each section under it (nixtio.com's header
+        // turns dark over each dark section — the hero, one further down, the footer). Each stretch it's on is one
+        // rule. Every stretch between the first and the last must span two stops or more: a class a timer flips
+        // (a slideshow) changes from one stop to the next.
+        if (flips.length > 8 || flips.slice(1).some((f, k) => f - flips[k] < 2)) continue;
+        const edges = [0, ...flips, on.length];
+        for (let k = 0; k + 1 < edges.length; k++) {
+          if (!on[edges[k]]) continue;
+          rules.push({ t, a: edges[k] === 0 ? 0 : at(edges[k]), b: edges[k + 1] === on.length ? null : at(edges[k + 1]) });
+        }
+      }
+      // its inline style: a value a script sets past a scroll position (nixtio.com's nav narrows from 51rem to 528 px once
+      // you scroll) — as it was at the top now, a few values at most (a progress number isn't one), never what the scroll
+      // effects above replay (transform, opacity)
+      if (typeof key !== "string" && el instanceof HTMLElement) {
+        const props = new Set<string>();
+        for (const s0 of scrollCls) for (const p of s0.s?.get(el)?.keys() || []) props.add(p);
+        for (const p of props) {
+          if (p.startsWith("--") || /^(transform|translate|rotate|scale|opacity|transition|animation|will-change)/.test(p)) continue;
+          const vals = scrollCls.map((s0) => s0.s?.get(el)?.get(p) || "");
+          if (el.style.getPropertyValue(p) !== vals[0]) continue;
+          for (const r of stretches(vals) || []) rules.push({ p, v: r.v, a: r.a, b: r.b });
+        }
       }
       if (rules.length) {
-        el.setAttribute("data-sl-scroll-classes", JSON.stringify(rules.slice(0, 8)));
+        el.setAttribute("data-sl-scroll-classes", JSON.stringify(rules.slice(0, 12)));
         n += rules.length;
       }
     }
+    // the colour of the bars' drawings, switching with the sections under them: the parts filled with the colour they had at
+    // the top take another over each stretch
+    for (const box of fillTargets) {
+      const sv = box.isConnected ? drawingIn(box) : null;
+      if (!sv) continue;
+      const vals = scrollCls.map((s0) => s0.f?.get(box) || "");
+      dbg(sv, `its colour by stop: ${vals.map((v, i) => `${scrollCls[i].y}:${v || "-"}`).join(" ")}`);
+      // (drawn a stop or two into the pass: it had its first colour before)
+      const first = vals.findIndex((v) => !!v);
+      if (first < 0 || first > 2) continue;
+      for (let i = 0; i < first; i++) vals[i] = vals[first];
+      if (vals.some((v) => !v)) continue;
+      const rules: ScrollRule[] = [];
+      for (const r of stretches(vals) || []) rules.push({ f: r.v, o: vals[0], a: r.a, b: r.b });
+      if (!rules.length) continue;
+      sv.setAttribute("data-sl-scroll-classes", JSON.stringify(rules.slice(0, 12)));
+      n += rules.length;
+    }
     return n;
+  }
+  type ScrollRule = { t?: string; p?: string; v?: string; f?: string; o?: string; a: number; b: number | null };
+  /** The stretches of the page over which a value sampled at each stop differs from its value at the top — or null when it
+   *  doesn't follow the position: more than 8 changes, a stretch between the first and last under two stops (a timer
+   *  flips it from one stop to the next), more than 3 values (a number moving with the scroll). */
+  function stretches(vals: string[]): { v: string; a: number; b: number | null }[] | null {
+    const flips: number[] = [];
+    for (let i = 1; i < vals.length; i++) if (vals[i] !== vals[i - 1]) flips.push(i);
+    if (!flips.length || flips.length > 8 || flips.slice(1).some((f, k) => f - flips[k] < 2) || new Set(vals).size > 3) return null;
+    const at = (i: number) => Math.round((scrollCls[i - 1].y + scrollCls[i].y) / 2);
+    const edges = [0, ...flips, vals.length];
+    const out: { v: string; a: number; b: number | null }[] = [];
+    for (let k = 0; k + 1 < edges.length; k++) {
+      if (vals[edges[k]] === vals[0]) continue;
+      out.push({ v: vals[edges[k]], a: at(edges[k]), b: edges[k + 1] === vals.length ? null : at(edges[k + 1]) });
+    }
+    return out;
   }
   // ── Widgets the page's scripts run: made to work in the copy by the trigger script ─────────────
   // Marked on the live page just before the copy is cloned (the marks travel with it; cleared after):

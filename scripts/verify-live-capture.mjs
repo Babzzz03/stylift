@@ -327,6 +327,16 @@ writeFileSync(join(outdir, "manynavs.html"), `<!doctype html><html><head><style>
 <nav id="mn"><div id="mnc" class="localnav-container" style="height:44px">iPhone · Overview · Buy</div></nav>
 ${Array.from({ length: 14 }, (_, i) => `<section><nav role="navigation" class="tabnav">tabs ${i}</nav></section>`).join("")}
 <script>addEventListener("scroll", () => document.getElementById("mnc").classList.toggle("reveal", scrollY > 900)); addEventListener("scroll", () => { if (scrollY > 2000) { document.documentElement.classList.remove("enhanced-rt"); document.documentElement.classList.add("no-enhanced-rt"); } else { document.documentElement.classList.add("enhanced-rt"); document.documentElement.classList.remove("no-enhanced-rt"); } });</script></body></html>`);
+// a header that takes the look of the section under it, by script (nixtio.com): its nav narrowed by an inline width
+// once scrolled, its logo drawn afresh — a new <svg> — in black over each light section, white over each dark one
+writeFileSync(join(outdir, "sectionbar.html"), `<!doctype html><html><head><style>body{margin:0;font:16px sans-serif} #sbh{position:fixed;top:0;left:0;right:0;height:60px;display:flex;align-items:center;gap:20px;z-index:5} #sbl{width:40px;height:40px} #sbn{flex:1;height:30px;background:#eee} .dk{height:900px;background:#111} .lt{height:1800px;background:#f5f5f5}</style></head><body>
+<header id="sbh" class="hd"><div id="sbl" class="logo"></div><nav id="sbn" class="nav">Work · About</nav></header>
+<section class="dk"></section><section class="lt"></section><section class="dk"></section><section class="lt"></section>
+<script>{ const hd = document.getElementById("sbh"), nav = document.getElementById("sbn"), box = document.getElementById("sbl"); let col = null;
+  const draw = (c) => { box.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40"><g><path fill="' + c + '" d="M0 0h40v40H0z"/></g><g style="display:none"><path fill="#ffffff" d="M0 0h10v10H0z"/></g></svg>'; };
+  const dark = (y) => [[0, 900], [2700, 3600]].some(([a, b]) => y + 30 >= a && y + 30 < b);
+  const upd = () => { const dk = dark(scrollY); hd.classList.toggle("is-dark", dk); const c = dk ? "rgb(255,255,255)" : "rgb(0,0,0)"; if (c !== col) { col = c; draw(c); } nav.style.maxWidth = scrollY > 68 ? "528px" : "51rem"; };
+  addEventListener("scroll", upd, { passive: true }); upd(); }</script></body></html>`);
 // letters a script slides in by switching a CSS variable once as their word comes into view (and back when it
 // leaves; the site's CSS glides them) — and splits the text into letters AGAIN on every resize (wearebulletproof.com's
 // "DON JULIO"): the letters the scroll pass watched must be the ones the copy keeps, each following the scroll
@@ -965,6 +975,32 @@ for (const variant of ["", "#bundled"]) {
   ok(!!rv && rv.a > 500 && rv.a < 1300, `a local nav bar on a page with many sticky tab navs further down is still watched — its "reveal" replayed (${JSON.stringify(rules)})`);
   const hr = new JSDOM(mc.html || "<html></html>").window.document.documentElement.getAttribute("data-sl-scroll-classes") || "";
   ok(!/enhanced-rt/.test(hr), `…a feature flag the page switches on <html> (enhanced-rt → no-enhanced-rt) is not replayed as scroll state (${hr || "none"})`);
+}
+{ const bc = await capture(synthUrl.replace("page.html", "sectionbar.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(bc.html || "<html></html>").window.document;
+  const rulesOf = (q) => { try { return JSON.parse(d.querySelector(q)?.getAttribute("data-sl-scroll-classes") || "[]"); } catch { return []; } };
+  const nr = rulesOf("#sbn"), lr = rulesOf("#sbl > svg"), hr = rulesOf("#sbh");
+  const mw = nr.find((r) => r.p === "max-width");
+  ok(!!mw && mw.v === "528px" && mw.a > 0 && mw.a < 300 && mw.b === null, `a width the site's script sets on its nav once scrolled is replayed from there (${JSON.stringify(nr)})`);
+  const blk = lr.filter((r) => r.f === "rgb(0,0,0)" && r.o === "rgb(255,255,255)");
+  ok(blk.length === 2 && blk[0].a > 600 && blk[0].a < 1100 && blk[0].b > 2400 && blk[0].b < 2900 && blk[1].a > 3300 && blk[1].a < 3800 && blk[1].b === null, `…and its logo, drawn afresh in black over each light section, turns black over the same stretches (${JSON.stringify(lr)}; header ${JSON.stringify(hr)})`);
+  // the copy with its trigger script, scrolled in a real tab
+  const rt = readFileSync("public/sl-motion-runtime.js", "utf8");
+  writeFileSync(join(outdir, "sectionbar.captured.html"), (bc.html || "").replace(/<\/body>(?![\s\S]*<\/body>)/, `<script>${rt}</script></body>`));
+  const t = await getJSON(`/json/new?about:blank`, "PUT");
+  const c = cdpConnect(t.webSocketDebuggerUrl); await c.ready;
+  await c.send("Page.enable");
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await c.send("Page.navigate", { url: synthUrl.replace("page.html", "sectionbar.captured.html") });
+  await sleep(1000);
+  const at = [];
+  for (const y of [1500, 3000, 4500, 0]) {
+    await c.send("Runtime.evaluate", { expression: `scrollTo(0, ${y})` });
+    await sleep(250);
+    at.push((await c.send("Runtime.evaluate", { expression: `[document.querySelector("#sbl path").getAttribute("fill"), document.getElementById("sbn").style.maxWidth].join(" ")`, returnByValue: true })).result.value);
+  }
+  c.close(); await getJSON(`/json/close/${t.id}`).catch(() => {});
+  ok(at.join(" | ") === "rgb(0,0,0) 528px | rgb(255,255,255) 528px | rgb(0,0,0) 528px | rgb(255,255,255) 51rem", `…the copy's script turns them there: logo colour and nav width at 1500 / 3000 / 4500 / back at the top (${at.join(" | ")})`);
 }
 { const rc = await capture(synthUrl.replace("page.html", "resplit.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
   const cs = [...new JSDOM(rc.html || "<html></html>").window.document.querySelectorAll("#rp > *")];

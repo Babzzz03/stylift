@@ -467,15 +467,41 @@
       } catch (e) {
         r = [];
       }
-      return { el: el2, r };
+      var orig = {};
+      var parts = [];
+      for (var k5 = 0; k5 < r.length; k5++) {
+        if (r[k5].p) orig[r[k5].p] = el2.style.getPropertyValue(r[k5].p);
+        if (r[k5].f && !parts.length)
+          [].slice.call(el2.querySelectorAll("[fill]")).forEach(function(pt) {
+            if (pt.getAttribute("fill") === r[k5].o) parts.push({ el: pt, fill: r[k5].o });
+          });
+      }
+      return { el: el2, r, orig, parts };
     });
     var sApply = function() {
       var y = win.scrollY || 0;
-      for (var i2 = 0; i2 < sRules.length; i2++)
-        for (var j = 0; j < sRules[i2].r.length; j++) {
-          var ru = sRules[i2].r[j];
-          sRules[i2].el.classList.toggle(ru.t, y >= ru.a && (ru.b === null || y < ru.b));
+      for (var i2 = 0; i2 < sRules.length; i2++) {
+        var sr = sRules[i2];
+        var want = {};
+        var wantS = {};
+        var wantF = null;
+        for (var j = 0; j < sr.r.length; j++) {
+          var ru = sr.r[j];
+          var on2 = y >= ru.a && (ru.b === null || y < ru.b);
+          if (ru.t) want[ru.t] = want[ru.t] || on2;
+          else if (ru.p) {
+            if (on2) wantS[ru.p] = ru.v || "";
+            else if (!(ru.p in wantS)) wantS[ru.p] = null;
+          } else if (ru.f && on2) wantF = ru.f;
         }
+        for (var t in want) sr.el.classList.toggle(t, want[t]);
+        for (var p in wantS) {
+          var val = wantS[p] !== null ? wantS[p] : sr.orig[p];
+          if (val) sr.el.style.setProperty(p, val);
+          else sr.el.style.removeProperty(p);
+        }
+        for (var q = 0; q < sr.parts.length; q++) sr.parts[q].el.setAttribute("fill", wantF || sr.parts[q].fill);
+      }
     };
     var sQ = false;
     win.addEventListener("scroll", function() {

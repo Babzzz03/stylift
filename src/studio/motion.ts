@@ -779,25 +779,55 @@ export function motionRuntime(doc: Document, win: Window, split: (doc: Document,
           } else v.pause();
         });
     })(mvs[mj]);
-  // Classes the page put on itself / its bars past a scroll position (recorded at capture)
+  // Classes the page put on itself / its bars past a scroll position (recorded at capture); also a value a script set in
+  // a bar's inline style ({ p, v }), and the colour its drawings were filled with ({ f: colour, o: the colour at the top })
   var sClsEls = list("[data-sl-scroll-classes]");
   if (sClsEls.length) {
+    type SRule = { t?: string; p?: string; v?: string; f?: string; o?: string; a: number; b: number | null };
     var sRules = sClsEls.map(function (el) {
-      var r: { t: string; a: number; b: number | null }[] = [];
+      var r: SRule[] = [];
       try {
         r = JSON.parse(el.getAttribute("data-sl-scroll-classes") || "[]");
       } catch (e) {
         r = [];
       }
-      return { el: el, r: r };
+      // what each style value and filled part was at the top, to go back to
+      var orig: Record<string, string> = {};
+      var parts: { el: Element; fill: string }[] = [];
+      for (var k = 0; k < r.length; k++) {
+        if (r[k].p) orig[r[k].p as string] = (el as HTMLElement).style.getPropertyValue(r[k].p as string);
+        if (r[k].f && !parts.length)
+          [].slice.call(el.querySelectorAll("[fill]")).forEach(function (pt: Element) {
+            if (pt.getAttribute("fill") === r[k].o) parts.push({ el: pt, fill: r[k].o as string });
+          });
+      }
+      return { el: el, r: r, orig: orig, parts: parts };
     });
+    // (a class may have several stretches, one rule each: on where any of them is; a value or colour, where its is)
     var sApply = function () {
       var y = win.scrollY || 0;
-      for (var i = 0; i < sRules.length; i++)
-        for (var j = 0; j < sRules[i].r.length; j++) {
-          var ru = sRules[i].r[j];
-          sRules[i].el.classList.toggle(ru.t, y >= ru.a && (ru.b === null || y < ru.b));
+      for (var i = 0; i < sRules.length; i++) {
+        var sr = sRules[i];
+        var want: Record<string, boolean> = {};
+        var wantS: Record<string, string | null> = {};
+        var wantF: string | null = null;
+        for (var j = 0; j < sr.r.length; j++) {
+          var ru = sr.r[j];
+          var on = y >= ru.a && (ru.b === null || y < ru.b);
+          if (ru.t) want[ru.t] = want[ru.t] || on;
+          else if (ru.p) {
+            if (on) wantS[ru.p] = ru.v || "";
+            else if (!(ru.p in wantS)) wantS[ru.p] = null;
+          } else if (ru.f && on) wantF = ru.f;
         }
+        for (var t in want) sr.el.classList.toggle(t, want[t]);
+        for (var p in wantS) {
+          var val = wantS[p] !== null ? wantS[p] : sr.orig[p];
+          if (val) (sr.el as HTMLElement).style.setProperty(p, val);
+          else (sr.el as HTMLElement).style.removeProperty(p);
+        }
+        for (var q = 0; q < sr.parts.length; q++) sr.parts[q].el.setAttribute("fill", wantF || sr.parts[q].fill);
+      }
     };
     var sQ = false;
     win.addEventListener("scroll", function () {
