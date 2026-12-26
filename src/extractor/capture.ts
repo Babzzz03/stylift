@@ -71,6 +71,8 @@ export interface CaptureStats {
   gsapMotion?: number;
   /** script-driven marquees / tickers measured while scrolling and looped with CSS */
   marquees?: number;
+  /** elements a script kept moving by itself at rest (orbiting cards), recorded and replayed back and forth */
+  ambient?: number;
   /** scroll locks (a paused smooth scroller, a modal's overflow:hidden) lifted in the copy */
   scrollUnlocked?: number;
   concealers: number;
@@ -676,6 +678,29 @@ ${out.join("\n")}
       timing(el, spec);
       loops++;
     });
+    // motion a script kept going by itself at rest, followed for a few seconds (recordAmbient): its path as keyframes,
+    // played forth and back
+    root.querySelectorAll("[data-sl-amb]").forEach((node) => {
+      const el = node as HTMLElement;
+      const raw = el.getAttribute("data-sl-amb");
+      el.removeAttribute("data-sl-amb");
+      let spec: { d?: number; k?: [number, string, number?][] };
+      try {
+        spec = JSON.parse(raw || "");
+      } catch {
+        return;
+      }
+      if (!spec.k || spec.k.length < 2 || loops >= 600 || spec.k.some(([, t]) => /[;{}<>]/.test(t))) return;
+      // (the page's own GSAP tween, written down by the GSAP recorder, wins over its path followed from outside)
+      if (el.hasAttribute("data-sl-loop") || el.hasAttribute("data-sl-in")) return;
+      const id = `l${loopKinds.size + 1}`;
+      loopKinds.set(`ambient|${id}`, id);
+      keyframes.push(`@keyframes sl-loop-${id} { ${spec.k.map(([pc, t, op]) => `${pc}% {${t ? ` transform: ${t};` : ""}${typeof op === "number" ? ` opacity: ${op};` : ""} }`).join(" ")} }`);
+      el.setAttribute("data-sl-loop", id);
+      el.setAttribute("data-sl-loop-dir", "alternate");
+      timing(el, { d: spec.d, dl: 0, e: "linear" });
+      loops++;
+    });
     if (!reveals && !loops) return { css: "", reveals, loops };
     const rules: string[] = [];
     for (const id of kinds.values()) rules.push(`[data-sl-in="${id}"] { animation: sl-in-${id} var(--sl-in-d, 800ms) var(--sl-in-e, cubic-bezier(.25,.46,.45,.94)) var(--sl-in-dl, 0ms) backwards; }`);
@@ -686,7 +711,8 @@ ${out.join("\n")}
       css:
         `/* The page's GSAP animations, recorded by StyleLift before they were fast-forwarded and replayed\n` +
         `   with CSS: entrances from where they started, with their own timing, easing and stagger; loops\n` +
-        `   (marquees, floating) forever. Scroll-triggered entrances wait until they come into view. */\n` +
+        `   (marquees, floating, motion a script kept going by itself) forever. Scroll-triggered entrances\n` +
+        `   wait until they come into view. */\n` +
         `@media (prefers-reduced-motion: no-preference) {\n${keyframes.join("\n")}\n${rules.join("\n")}\n}\n`,
       reveals,
       loops,
@@ -3873,6 +3899,136 @@ ${out.join("\n")}
       /* never in the way */
     }
   }
+  /** Motion a script keeps going by itself with the page at rest — pictures orbiting in a hero (outlay.studio's
+   *  "Cosmos Field" sets 56 cards' transform and opacity every frame, on paths that never repeat). The copy has no
+   *  script to move them: they would sit frozen where the copy found them. Elements on the first screen whose inline
+   *  transform / opacity changes on nearly every frame for the whole watch, smoothly — not a slideshow's turn now
+   *  and then, nor its progress bar jumping back to the start (timers: kept as they are), nor what's replayed
+   *  already (tickers, GSAP) — are followed for a few seconds. Each path, cut down to the keyframes that draw it
+   *  within about a pixel / half a degree, is replayed by CSS forth and back (marked data-sl-amb, turned into a
+   *  loop in gsapCss): a path that never repeats has no seamless loop. */
+  async function recordAmbient(): Promise<number> {
+    const counts = new Map<HTMLElement, number>();
+    const mo = new MutationObserver((recs) => {
+      for (const r of recs) if (r.target instanceof HTMLElement && counts.size < 3000) counts.set(r.target, (counts.get(r.target) || 0) + 1);
+    });
+    try {
+      mo.observe(document.body, { attributes: true, attributeFilter: ["style"], subtree: true });
+    } catch {
+      return 0;
+    }
+    let frames = 0;
+    const t0 = performance.now();
+    await new Promise<void>((res) => {
+      const tick = () => {
+        frames++;
+        if (performance.now() - t0 < 700) requestAnimationFrame(tick);
+        else res();
+      };
+      requestAnimationFrame(tick);
+      setTimeout(res, 1500);
+    });
+    mo.disconnect();
+    if (frames < 8) return 0; // not drawing (a hidden or starved page): nothing to follow
+    const onScreen = (el: Element) => {
+      // (the box it moves in — the first around it with a size: the cards' 0×0 centre point doesn't count — meets the
+      // screen: a card orbiting out at the sides right now comes back round; 16 of outlay.studio's 56 were out)
+      for (let a: Element | null = el.parentElement, i = 0; a && a !== document.body && i < 5; a = a.parentElement, i++) {
+        const r = a.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8) continue;
+        return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      }
+      return false;
+    };
+    const cands: HTMLElement[] = [];
+    for (const [el, n] of counts) {
+      if (cands.length >= 200) break;
+      if (n < frames * 0.6 || !el.isConnected || el === document.body) { dbg(el, `motion at rest: changed ${n} times in ${frames} frames — not every frame`); continue; }
+      if (el.closest("[data-sl-gsap-loop], [data-sl-gsap], [data-sl-cursor], [data-sl-magnet], [data-sl-tilt], [data-sl-scroll]")) continue;
+      if (!el.style.transform && !el.style.opacity) continue;
+      if (getComputedStyle(el).animationName !== "none" || !onScreen(el)) { dbg(el, "motion at rest: off the screen (or a CSS animation)"); continue; }
+      cands.push(el);
+    }
+    if (!cands.length) return 0;
+    const DUR = 6000;
+    const rec = cands.map(() => [] as { t: number; tf: string; op: string }[]);
+    const start = performance.now();
+    await new Promise<void>((res) => {
+      const tick = () => {
+        const now = performance.now() - start;
+        for (let i = 0; i < cands.length; i++) rec[i].push({ t: now, tf: cands[i].style.transform, op: cands[i].style.opacity });
+        if (now < DUR) requestAnimationFrame(tick);
+        else res();
+      };
+      requestAnimationFrame(tick);
+      setTimeout(res, DUR + 2000);
+    });
+    const NUM = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
+    const tpl = (v: string) => v.replace(NUM, "#");
+    let n = 0;
+    for (let i = 0; i < cands.length; i++) {
+      const a = rec[i], el = cands[i];
+      if (a.length < 10 || !el.isConnected || a[a.length - 1].t - a[0].t < DUR * 0.6) { dbg(el, `motion at rest: ${a.length} frames only`); continue; }
+      // moving the whole time
+      let changed = 0;
+      for (let k = 1; k < a.length; k++) if (a[k].tf !== a[k - 1].tf || a[k].op !== a[k - 1].op) changed++;
+      if (changed < (a.length - 1) * 0.75) { dbg(el, `motion at rest: moved in ${changed} of ${a.length - 1} frames — a turn now and then`); continue; }
+      const form = tpl(a[0].tf);
+      if (a.some((f) => tpl(f.tf) !== form)) { dbg(el, `motion at rest: its transform changes form (${form} → ${tpl(a.find((f) => tpl(f.tf) !== form)?.tf || "")})`); continue; }
+      const vec = a.map((f) => [...(f.tf.match(NUM) || []).map(Number), f.op === "" ? 1 : Number(f.op)]);
+      if (vec.some((v) => v.some((x) => !isFinite(x)))) continue;
+      // how closely each number is drawn, by its unit (the last is the opacity)
+      const tol: number[] = form.split("#").slice(1).map((rest) => (/^px/.test(rest) ? 0.6 : /^deg/.test(rest) ? 0.4 : /^(rad|turn)/.test(rest) ? 0.006 : /^%/.test(rest) ? 0.1 : 0.004));
+      tol.push(0.008);
+      const dims = tol.length;
+      // smooth (no jump back between two frames: a progress bar starting over), and moving at all
+      let jump = false, moves = false;
+      for (let d = 0; d < dims && !jump; d++) {
+        let lo = Infinity, hi = -Infinity;
+        for (const v of vec) { lo = Math.min(lo, v[d]); hi = Math.max(hi, v[d]); }
+        if (hi - lo < tol[d]) continue;
+        if (hi - lo >= tol[d] * 3) moves = true;
+        for (let k = 1; k < vec.length; k++) if (Math.abs(vec[k][d] - vec[k - 1][d]) > Math.max((hi - lo) * 0.25, tol[d] * 6)) { jump = true; break; }
+      }
+      if (jump || !moves) { dbg(el, `motion at rest: ${jump ? "jumps between two frames" : "hardly moves"}`); continue; }
+      // the keyframes needed (Ramer–Douglas–Peucker over time), loosened while there are too many
+      let keep: boolean[] = [];
+      for (let loose = 1; loose <= 8; loose *= 2) {
+        keep = vec.map((_, k) => k === 0 || k === vec.length - 1);
+        const stack: [number, number][] = [[0, vec.length - 1]];
+        while (stack.length) {
+          const [lo, hi] = stack.pop() as [number, number];
+          let worst = 0, at = -1;
+          for (let k = lo + 1; k < hi; k++) {
+            const u = (a[k].t - a[lo].t) / Math.max(1e-6, a[hi].t - a[lo].t);
+            let dev = 0;
+            for (let d = 0; d < dims; d++) dev = Math.max(dev, Math.abs(vec[k][d] - (vec[lo][d] + u * (vec[hi][d] - vec[lo][d]))) / (tol[d] * loose));
+            if (dev > worst) { worst = dev; at = k; }
+          }
+          if (worst > 1 && at > 0) {
+            keep[at] = true;
+            stack.push([lo, at], [at, hi]);
+          }
+        }
+        if (keep.filter(Boolean).length <= 60) break;
+      }
+      const parts = form.split("#");
+      const opMoves = Math.max(...vec.map((v) => v[dims - 1])) - Math.min(...vec.map((v) => v[dims - 1])) >= 0.01;
+      const span = a[a.length - 1].t - a[0].t;
+      const keys: [number, string, number?][] = [];
+      for (let k = 0; k < vec.length; k++) {
+        if (!keep[k]) continue;
+        let t = parts[0];
+        for (let d = 0; d < dims - 1; d++) t += String(Number(vec[k][d].toFixed(tol[d] >= 0.1 ? 1 : 4))) + parts[d + 1];
+        const pc = Math.round(((a[k].t - a[0].t) / span) * 10000) / 100;
+        keys.push(opMoves ? [pc, form ? t : "", Math.round(vec[k][dims - 1] * 1000) / 1000] : [pc, form ? t : ""]);
+      }
+      el.setAttribute("data-sl-amb", JSON.stringify({ d: Math.round(span), k: keys }));
+      dbg(el, `kept moving by itself at rest: ${keys.length} keyframes over ${Math.round(span)} ms (of ${a.length} frames)`);
+      n++;
+    }
+    return n;
+  }
   function markScrollClasses(): number {
     if (scrollCls.length < 3 || !clsTargets) return 0;
     const DIRECTION = /pin|unpin|hidden|hide|hiding|scroll(ing)?[-_]?(up|down)|direction|(^|[-_])(up|down)($|[-_])|headroom|invisible|out$/i;
@@ -4854,6 +5010,14 @@ ${out.join("\n")}
     } catch (e) {
       warnings.push("Framer cursor pass failed: " + (e instanceof Error ? e.message : String(e)));
     }
+  }
+  // Motion a script keeps going by itself (orbiting cards in a hero): followed a few seconds, replayed by CSS. Here,
+  // not later: what follows settles slideshows between turns and fixes things up right before the copy — time spent
+  // after that lets the timers move on (slides mid-turn, digits rolled on, a torn-down canvas built again)
+  try {
+    stats.ambient = (await recordAmbient()) || undefined;
+  } catch (e) {
+    warnings.push("Ambient motion pass failed: " + (e instanceof Error ? e.message : String(e)));
   }
   // Live widgets (rotating carousels, number roll-ups, tickers) keep changing while we
   // fetch sprites and images. Take the copy in a quiet moment, not mid-transition —

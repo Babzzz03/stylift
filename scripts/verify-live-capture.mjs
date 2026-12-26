@@ -327,6 +327,13 @@ writeFileSync(join(outdir, "manynavs.html"), `<!doctype html><html><head><style>
 <nav id="mn"><div id="mnc" class="localnav-container" style="height:44px">iPhone · Overview · Buy</div></nav>
 ${Array.from({ length: 14 }, (_, i) => `<section><nav role="navigation" class="tabnav">tabs ${i}</nav></section>`).join("")}
 <script>addEventListener("scroll", () => document.getElementById("mnc").classList.toggle("reveal", scrollY > 900)); addEventListener("scroll", () => { if (scrollY > 2000) { document.documentElement.classList.remove("enhanced-rt"); document.documentElement.classList.add("no-enhanced-rt"); } else { document.documentElement.classList.add("enhanced-rt"); document.documentElement.classList.remove("no-enhanced-rt"); } });</script></body></html>`);
+// cards a script keeps orbiting by itself, every frame, on paths that never repeat (outlay.studio's "Cosmos Field" hero),
+// beside a slideshow's progress bar that starts over every 2 s (a timer's: kept as it is)
+writeFileSync(join(outdir, "orbit.html"), `<!doctype html><html><head><style>body{margin:0} #ohero{position:relative;height:900px;overflow:hidden;perspective:1200px} #octr{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d} .ocard{position:absolute;left:-40px;top:-50px;width:80px;height:100px;background:#c33;will-change:transform,opacity} #obar{position:absolute;left:0;top:0;height:4px;width:100%;background:#000;transform-origin:0 0} .tall{height:1500px}</style></head><body>
+<section id="ohero"><div id="octr">${Array.from({ length: 8 }, (_, i) => `<div class="ocard" id="oc${i}"></div>`).join("")}</div><div id="obar"></div></section><div class="tall"></div>
+<script>{ const cs = [...document.querySelectorAll(".ocard")], bar = document.getElementById("obar"), t0 = performance.now(); const st = cs.map((c, i) => ({ a: (i / cs.length) * Math.PI * 2, ph: i * 1.3 }));
+  const f = (t) => { const s = (t - t0) / 1000; cs.forEach((c, i) => { const p = st[i]; p.a += 0.004; c.style.transform = "translate3d(" + (Math.cos(p.a) * 400).toFixed(1) + "px," + (Math.sin(p.a) * 250).toFixed(1) + "px,0px) rotateZ(" + (Math.sin(s * 0.5 + p.ph) * 20).toFixed(2) + "deg)"; c.style.opacity = (0.6 + 0.4 * Math.sin(s * 0.7 + p.ph)).toFixed(3); }); bar.style.transform = "scaleX(" + ((s % 2) / 2).toFixed(3) + ")"; requestAnimationFrame(f); };
+  requestAnimationFrame(f); }</script></body></html>`);
 // a header that takes the look of the section under it, by script (nixtio.com): its nav narrowed by an inline width
 // once scrolled, its logo drawn afresh — a new <svg> — in black over each light section, white over each dark one
 writeFileSync(join(outdir, "sectionbar.html"), `<!doctype html><html><head><style>body{margin:0;font:16px sans-serif} #sbh{position:fixed;top:0;left:0;right:0;height:60px;display:flex;align-items:center;gap:20px;z-index:5} #sbl{width:40px;height:40px} #sbn{flex:1;height:30px;background:#eee} .dk{height:900px;background:#111} .lt{height:1800px;background:#f5f5f5}</style></head><body>
@@ -975,6 +982,27 @@ for (const variant of ["", "#bundled"]) {
   ok(!!rv && rv.a > 500 && rv.a < 1300, `a local nav bar on a page with many sticky tab navs further down is still watched — its "reveal" replayed (${JSON.stringify(rules)})`);
   const hr = new JSDOM(mc.html || "<html></html>").window.document.documentElement.getAttribute("data-sl-scroll-classes") || "";
   ok(!/enhanced-rt/.test(hr), `…a feature flag the page switches on <html> (enhanced-rt → no-enhanced-rt) is not replayed as scroll state (${hr || "none"})`);
+}
+{ const oc = await capture(synthUrl.replace("page.html", "orbit.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(oc.html || "<html></html>").window.document;
+  const cards = [...d.querySelectorAll(".ocard")];
+  const css = [...d.querySelectorAll("style[data-sl-gsap-motion]")].map((x) => x.textContent).join("\n");
+  const keysOf = (id) => ((new RegExp(`@keyframes sl-loop-${id} \\{([^\\n]*)\\}`).exec(css) || [])[1] || "").split("% {").length - 1;
+  const ks = cards.map((c) => keysOf(c.getAttribute("data-sl-loop")));
+  ok(cards.length === 8 && cards.every((c) => c.getAttribute("data-sl-loop-dir") === "alternate") && ks.every((k) => k >= 3 && k <= 61), `cards a script keeps orbiting by itself are followed and replayed by CSS, forth and back (${cards.map((c) => c.getAttribute("data-sl-loop") || "-").join(" ")}; keyframes ${ks.join("/")}; ${oc.stats?.ambient || 0} followed)`);
+  ok(!d.querySelector("#obar")?.hasAttribute("data-sl-loop"), `…not a progress bar that starts over every 2 s (a timer's: kept as it is) (${d.querySelector("#obar")?.getAttribute("data-sl-loop") || "none"})`);
+  // in a real tab, with no script of its own: the copy's cards still move
+  writeFileSync(join(outdir, "orbit.captured.html"), oc.html || "");
+  const t = await getJSON(`/json/new?about:blank`, "PUT");
+  const c = cdpConnect(t.webSocketDebuggerUrl); await c.ready;
+  await c.send("Page.enable");
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await c.send("Page.navigate", { url: synthUrl.replace("page.html", "orbit.captured.html") });
+  await sleep(800);
+  const look = async () => (await c.send("Runtime.evaluate", { expression: `[getComputedStyle(document.getElementById("oc0")).transform, document.scripts.length, document.getElementById("oc0").getAnimations().length].join(" | ")`, returnByValue: true })).result.value;
+  const l1 = await look(); await sleep(1500); const l2 = await look();
+  c.close(); await getJSON(`/json/close/${t.id}`).catch(() => {});
+  ok(l1.split(" | ")[0] !== l2.split(" | ")[0] && / \| 1$/.test(l2), `…and in the copy they move on their own (${l1} → ${l2})`);
 }
 { const bc = await capture(synthUrl.replace("page.html", "sectionbar.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
   const d = new JSDOM(bc.html || "<html></html>").window.document;
