@@ -32,7 +32,7 @@ import {
 } from "./model";
 import { createSiteProject, deleteProject, getPage, getProject, getScenes, listProjects, newProjectId, savePage, saveProject, type SceneFiles, type StudioProject } from "../shared/projects";
 import { importFigmaDesign } from "./figma-import";
-import { pageScrollInView } from "./scroll-hold";
+import { hideOffScreenFixed, pageScrollInView } from "./scroll-hold";
 import { addIslandTag, hasIslands, islandAttrs } from "../panel/islands";
 import { startFrameInterception, startPreview, type FrameSession } from "../panel/preview";
 import { buildFigmaBundle, copyToFigma, pasteSummary, writeFigmaClipboard } from "../panel/figma-export";
@@ -874,8 +874,14 @@ function wireFrame(f: HTMLIFrameElement, sc: Scope): void {
   // motion tied to the page's scroll, on a canvas that never scrolls: each element shown as it looks when the page is
   // scrolled to it (Chrome jumps a scroll timeline with nothing to scroll to its end — monodrift.framer.website's hero
   // panel sat slid away; held at the top instead, framer.com's sections that fade in as you scroll sat empty)
-  const screenH = SCOPES.find((x) => x.id === sc)?.height || 900;
-  for (const ms of [0, 400, 1500, 4000]) setTimeout(() => pageScrollInView(d, screenH), ms);
+  // (and what's fixed to the screen but parked off it, which a whole page laid out as its screen would show)
+  // (the artboard's screen height: what its 100vh was resolved against)
+  const screenH = sizeOf(sc).h;
+  for (const ms of [0, 400, 1500, 4000])
+    setTimeout(() => {
+      pageScrollInView(d, screenH);
+      hideOffScreenFixed(d, screenH);
+    }, ms);
   const st = d.createElement("style");
   st.setAttribute("data-sl-editor", "");
   st.textContent = EDITOR_CSS;

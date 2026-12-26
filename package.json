@@ -24,7 +24,7 @@
     "test:frameworks": "node scripts/verify-frameworks.mjs",
     "test:ai-studio": "node scripts/verify-ai-studio.mjs",
     "test:review-studio": "node scripts/verify-review-studio.mjs",
-    "test:studio": "node scripts/verify-studio-model.mjs",
+    "test:studio": "node scripts/verify-studio-model.mjs && node scripts/verify-studio-scroll.mjs",
     "test:brand": "node scripts/verify-brand.mjs",
     "test:mirror": "node scripts/verify-mirror.mjs",
     "test:mirror-static": "node scripts/verify-mirror-static.mjs",

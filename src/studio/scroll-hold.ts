@@ -49,3 +49,68 @@ export function pageScrollInView(d: Document, screenH: number): void {
     }
   }
 }
+
+/** Things fixed to the screen that a visitor never sees on it, parked just off it until a script brings them in (a page
+ *  change curtain waiting below the screen, a drawer slid out to the side), hidden on the artboard. A fixed element is
+ *  placed against the screen, and an artboard's screen is the whole page: one parked below the screen lay across the page
+ *  one screen down (nixtio.com's curtain, in the page's own colour, blanked its client logos and the Featured Projects
+ *  title on every artboard). Judged where it would sit on a real screen `screenH` tall: as here when placed from the top,
+ *  that far from the screen's bottom when placed from the bottom, a top in % a share of the screen. Hidden by an editor
+ *  style the exports drop; judged again as the page settles. Returns how many it hid. */
+export function hideOffScreenFixed(d: Document, screenH: number): number {
+  const W = d.defaultView;
+  if (!W || !d.body) return 0;
+  const vw = d.documentElement.clientWidth, vh = W.innerHeight;
+  const ids: string[] = [];
+  // where a top / bottom puts it: px from that edge, or a share of the screen; null when it can't be told (calc())
+  const edge = (v: unknown): { px: number } | { pc: number } | "auto" | null => {
+    const s = String(v ?? "");
+    if (s === "auto") return "auto";
+    const m = /^(-?[\d.]+)(px|%)$/.exec(s);
+    return !m ? null : m[2] === "%" ? { pc: parseFloat(m[1]) } : { px: parseFloat(m[1]) };
+  };
+  const judge = (el: Element) => {
+    const id = el.getAttribute("data-sl-id");
+    const map = (el as Element & { computedStyleMap?: () => { get(p: string): unknown } }).computedStyleMap?.();
+    if (!id || !map) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    const top = edge(map.get("top")), bottom = edge(map.get("bottom"));
+    if (!top || !bottom) return;
+    // how far down the artboard's screen (the whole page) puts it, past where a real screen would
+    const extra = vh - screenH;
+    let shift = 0;
+    if (top === "auto" && bottom !== "auto") shift = "pc" in bottom ? extra * (1 - bottom.pc / 100) : extra;
+    else if (top !== "auto" && "pc" in top) shift = (extra * top.pc) / 100;
+    const t = r.top - shift, b = r.bottom - shift;
+    if (t >= screenH - 1 || b <= 1 || r.left >= vw - 1 || r.right <= 1) ids.push(id);
+  };
+  // (a box with a transform, a filter or containment holds fixed things in its own box: they scroll with the page there)
+  const holds = (cs: CSSStyleDeclaration) =>
+    cs.transform !== "none" || cs.perspective !== "none" || cs.filter !== "none" || (!!cs.backdropFilter && cs.backdropFilter !== "none") ||
+    /paint|layout|strict|content/.test(cs.contain) || /transform|perspective|filter/.test(cs.willChange) || (!!cs.containerType && cs.containerType !== "normal");
+  const walk = (el: Element) => {
+    for (const k of Array.from(el.children)) {
+      if (k.localName === "svg" || k.localName === "script" || k.localName === "style") continue;
+      const cs = W.getComputedStyle(k);
+      if (cs.display === "none") continue;
+      if (cs.position === "fixed") judge(k); // (what's inside it moves with it)
+      else if (!holds(cs)) walk(k);
+    }
+  };
+  if (!holds(W.getComputedStyle(d.documentElement)) && !holds(W.getComputedStyle(d.body))) walk(d.body);
+  let st = d.getElementById("__sl_offscreen_fixed");
+  if (!ids.length) {
+    st?.remove();
+    return 0;
+  }
+  if (!st) {
+    st = d.createElement("style");
+    st.id = "__sl_offscreen_fixed";
+    st.setAttribute("data-sl-editor", "");
+    (d.head || d.documentElement).appendChild(st);
+  }
+  // (hidden with everything in it, still laid out and measured: judged the same way next time)
+  st.textContent = ids.map((id) => `[data-sl-id="${id}"], [data-sl-id="${id}"] *`).join(", ") + " { visibility: hidden !important; }";
+  return ids.length;
+}
