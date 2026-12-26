@@ -218,10 +218,12 @@ export function sniff(b: Uint8Array): "png" | "jpeg" | "gif" | "webp" | "avif" |
 /** the plugin itself, so the first import needs nothing else */
 async function pluginFiles(): Promise<ZipEntry[]> {
   const out: ZipEntry[] = [];
-  for (const p of ["manifest.json", "dist/code.js", "dist/ui.html"]) {
+  // (its manifest is kept as figma-manifest.json inside the extension: the Chrome Web Store refuses a package with a
+  // second manifest.json; Figma wants it named manifest.json, as it is in the bundle)
+  for (const [p, as] of [["figma-manifest.json", "manifest.json"], ["dist/code.js", "dist/code.js"], ["dist/ui.html", "dist/ui.html"]]) {
     try {
       const r = await fetch(chrome.runtime.getURL(`figma-plugin/${p}`));
-      if (r.ok) out.push({ name: `figma-plugin/${p}`, data: new Uint8Array(await r.arrayBuffer()) });
+      if (r.ok) out.push({ name: `figma-plugin/${as}`, data: new Uint8Array(await r.arrayBuffer()) });
     } catch {
       /* a build without the plugin: the bundle still opens in an installed one */
     }

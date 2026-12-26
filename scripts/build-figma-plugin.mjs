@@ -23,7 +23,9 @@ writeFileSync(join(dist, "ui.html"), html);
 const pub = join(root, "public/figma-plugin");
 rmSync(pub, { recursive: true, force: true });
 mkdirSync(join(pub, "dist"), { recursive: true });
-cpSync(join(dir, "manifest.json"), join(pub, "manifest.json"));
+// (under another name inside the extension: the Chrome Web Store refuses a package with a second manifest.json —
+// the Figma export names it manifest.json again in the bundle it writes)
+cpSync(join(dir, "manifest.json"), join(pub, "figma-manifest.json"));
 cpSync(join(dist, "code.js"), join(pub, "dist/code.js"));
 cpSync(join(dist, "ui.html"), join(pub, "dist/ui.html"));
 console.log(`Figma plugin built: code.js ${(readFileSync(join(dist, "code.js")).length / 1024).toFixed(1)} KB, ui.html ${(html.length / 1024).toFixed(1)} KB`);
