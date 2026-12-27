@@ -91,7 +91,7 @@ export function createAiPanel(host: AiHost) {
         method: body === undefined ? "GET" : "POST",
         headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(95000),
+        signal: AbortSignal.timeout(135000), // longer than the server gives the biggest edit (web/ai.mjs budgetFor: 120 s)
       });
     } catch {
       throw Object.assign(new Error("Couldn't reach StyleLift's AI server. Check your connection, then try again."), { code: "offline" });

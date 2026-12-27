@@ -219,7 +219,7 @@ Rules:
 2. "css" holds standard CSS properties in their hyphenated form with plain values. Never use url(), var(), !important, animations, transitions or positioning. Give every colour as hex or rgb(). When a background is a gradient, change "background-image" (or set it to "none" and set "background-color").
 3. Everything must stay easy to read: at least 4.5 to 1 contrast between text and what is behind it. When you darken or lighten a background, also change the colour of every text, icon ("fill" or "stroke"), border and button on it that would be hard to see, including items with their own colour.
 4. Prefer the colours and fonts the page already uses, unless the instruction names others. Keep the design's style and balance.
-5. "text" replaces all of an item's words. Keep the language it is in (unless asked to translate), the tone, and about the same length, so it still fits. Numbered tags such as <1>word</1> mark styled words, and tags such as <2/> mark a line break or an icon: keep each one exactly once, around words that make sense. Use no other tags or markup.
+5. "text" replaces all of an item's words. Keep the language it is in (unless asked to translate), the tone, and about the same length, so it still fits. When the instruction asks for the part to be written for a new audience, purpose, tone or language, give new words to every item that would read differently for it (headings, paragraphs, buttons and short labels alike), not only the first ones; leave words quoted from people, names, prices and numbers as they are. Numbered tags such as <1>word</1> mark styled words, and tags such as <2/> mark a line break or an icon: keep each one exactly once, around words that make sense. Use no other tags or markup.
 6. Never invent facts. Keep names, prices, numbers and dates as they are, and don't add claims, reviews, customers, awards or results that aren't there, unless the instruction gives them to you.
 7. "note" is one short, plain sentence in the language of the instruction that says what you changed. Don't use dashes in it.`;
 
@@ -288,20 +288,26 @@ const TRIES = 2; // a blank or broken reply is asked for once more
 /** The most an edit can cost. Every character is counted as a token, so this is always on the high side. */
 export const mostFor = (size, model) => (TRIES * ((size.chars + RULES.length + MAX_ASK + 200) * PRICES[model].miss + size.output * PRICES[model].out)) / 1e6;
 
+/** How long one edit may take, every try together: the biggest parts (a whole page's words) come back as long answers. */
+export const budgetFor = (size, wait) => (size.output > 6000 ? Math.round(wait * 1.6) : wait);
+
 /** Ask the AI service. Returns { reply, usd }; a failure carries what it cost, if anything (usd). */
 async function ask(edit, account, set, log, wait) {
   let usd = 0;
   const fail = (status, message, extra) => Object.assign(problem(status, message, extra), { usd });
   const trace = randomUUID(); // one trace per edit: its retry is another generation in the same trace
+  const deadline = Date.now() + budgetFor(edit.size, wait);
+  let dropped = null; // the last try lost its connection
   for (let n = 0; n < TRIES; n++) {
     let res;
     const began = Date.now();
+    if (n && deadline - began < Math.min(15000, wait / 4)) break; // no time left for another go
     const seen = (props) => { try { track(account, trace, { $ai_model: set.model, $ai_base_url: new URL(set.url).origin, $ai_max_tokens: edit.size.output, $ai_latency: (Date.now() - began) / 1000, ...props }); } catch { /* analytics must never fail an edit */ } };
     try {
       res = await fetch(set.url, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${set.key}` },
-        signal: AbortSignal.timeout(wait),
+        signal: AbortSignal.timeout(Math.max(100, deadline - began)), // (a second try only starts with time left)
         body: JSON.stringify({
           model: set.model,
           messages: [{ role: "system", content: RULES }, { role: "user", content: JSON.stringify({ instruction: edit.instruction, screen: edit.screen, part: edit.part }) }],
@@ -314,11 +320,15 @@ async function ask(edit, account, set, log, wait) {
         }),
       });
     } catch (e) {
-      log(`AI request failed: ${e?.name || "Error"}`);
+      // what kind of failure, never what was sent: a time-out, or the network's own code (ECONNRESET, UND_ERR_SOCKET…)
+      log(`AI request failed: ${e?.name || "Error"}${e?.cause?.code ? ` ${e.cause.code}` : ""}${e?.cause?.message ? ` (${String(e.cause.message).slice(0, 120)})` : ""} after ${((Date.now() - began) / 1000).toFixed(1)}s`);
       seen({ $ai_is_error: true, $ai_error: e?.name || "Error" });
       usd = mostFor(edit.size, set.model); // it may have been answered (and charged for) anyway
-      throw fail(504, "The AI took too long to answer. No credits were used. Please try again.");
+      if (e?.name === "TimeoutError") throw fail(504, "The AI took too long to answer. No credits were used. Please try again.");
+      dropped = fail(502, "Couldn't reach the AI service. No credits were used. Please try again.");
+      continue; // the connection dropped: once more, while there's time
     }
+    dropped = null;
     if (!res.ok) {
       const text = (await res.text().catch(() => "")).slice(0, 300);
       log(`AI service answered ${res.status}`); // never its text: it can repeat what was sent
@@ -336,7 +346,7 @@ async function ask(edit, account, set, log, wait) {
     const reply = readReply(choice?.message?.content, edit.ids, edit.part.only === "words");
     if (reply) return { reply, usd };
   }
-  throw fail(502, "The AI's answer didn't make sense. No credits were used. Please try again.");
+  throw dropped || fail(502, "The AI's answer didn't make sense. No credits were used. Please try again.");
 }
 
 // ── the design system write-up (DESIGN.md words; the values were measured, and the check keeps it that way) ──

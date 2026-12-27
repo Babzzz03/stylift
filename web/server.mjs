@@ -269,7 +269,7 @@ const accounts = createAccounts({ send, readBody, ledger, adminKey: aiSet.admin 
 // the DESIGN.md write-up's prompt and check (the same code the extension runs with its own key)
 // the write-up's prompt and check are bundled from src on first use (the engine takes seconds to build, the server shouldn't wait)
 const designer = () => designWriter();
-const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts, designer });
+const ai = createAi({ send, readBody, settings: aiSet, ledger, accounts, designer, wait: Number(process.env.STYLELIFT_AI_WAIT_MS) || undefined }); // (the wait setting is for tests)
 const reviews = createReviews({ send, readBody, accounts, page: (r) => withIcons(reviewPage(r)), headers: PAGE_HEADERS });
 const paystack = createPaystack({ send, readBody, ledger, accounts });
 const stripe = createStripe({ send, readBody, ledger, accounts, paystack });

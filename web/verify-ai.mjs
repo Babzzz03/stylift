@@ -16,7 +16,7 @@ const ok = (c, m) => { if (c) passed++; else failed++; console.log(`  ${c ? "✓
 
 // ── the stand-in AI service: what it's asked decides what it answers ──
 const asked = [];
-let emptyOnce = true;
+let emptyOnce = true, dropOnce = true;
 const ai = createServer(async (req, res) => {
   const parts = [];
   for await (const c of req) parts.push(c);
@@ -34,6 +34,7 @@ const ai = createServer(async (req, res) => {
   const first = sent.part.items[0].id;
   const say = sent.instruction;
   if (say.includes("slow")) await sleep(900);
+  if (say.includes("drop always") || (say.includes("drop once") && dropOnce)) { dropOnce = false; return req.socket.destroy(); } // the connection dies mid-request
   if (say.includes("empty once") && emptyOnce) { emptyOnce = false; return answer(""); }
   if (say.includes("broke")) { res.writeHead(402, { "content-type": "application/json" }); return res.end(`{"error":{"message":"Insufficient Balance for ${say}"}}`); }
   if (say.includes("risky")) { res.writeHead(400, { "content-type": "application/json" }); return res.end(`{"error":{"message":"Content Exists Risk"}}`); }
@@ -74,7 +75,8 @@ try {
   const made = await call(s.base, "/api/ai/account", { body: {} });
   const token = made.body?.token;
   ok(made.status === 201 && /^[\w-]{12}\.[\w-]{32}$/.test(token || "") && made.body.plan === "free" && made.body.left === 3 && made.body.total === 3 && /^\d{4}-\d{2}-01$/.test(made.body.resets) && made.body.sizes?.length === 3, "a new account is free, with its month's credits, when they start again and the price list");
-  ok((await call(s.base, "/api/ai/account", { token: token.split(".")[0] + ".x" + token.split(".")[1].slice(1) })).status === 401 && (await call(s.base, "/api/ai/account")).status === 401, "a wrong or missing token isn't let in");
+  const [tid, tkey] = token.split("."), wrongToken = `${tid}.${tkey[0] === "x" ? "y" : "x"}${tkey.slice(1)}`; // (never the right one by chance)
+  ok((await call(s.base, "/api/ai/account", { token: wrongToken })).status === 401 && (await call(s.base, "/api/ai/account")).status === 401, "a wrong or missing token isn't let in");
   ok((await call(s.base, "/api/ai/edit", { token, body: "instruction=x", headers: { "content-type": "text/plain" } })).status === 415, "only json is taken (another website can't post to it from a visitor's browser)");
 
   const one = await edit(s.base, token, "Make this section darker");
@@ -115,6 +117,20 @@ try {
   ok(w.status === 200 && w.body.changes.length === 1 && w.body.changes[0].text === "New words" && !w.body.changes[0].css, "from a words-only part only new words come back, never looks");
   await edit(pro.base, t2, "Darker", { part: { ...part(3), only: "everything" } });
   ok(!("only" in asked.at(-1).sent.part), "nothing else is passed on for it");
+
+  // a dropped connection is asked once more; one that keeps dropping, or a time-out, says what happened
+  const n0 = asked.length;
+  const once = await edit(pro.base, t2, "Make it warmer, drop once");
+  ok(once.status === 200 && once.body.used === 1 && asked.length === n0 + 2, "a connection that drops is asked once more, and the edit goes through");
+  const gone = await edit(pro.base, t2, "Make it warmer, drop always");
+  ok(gone.status === 502 && /Couldn't reach the AI service/.test(gone.body.error) && /No credits were used/.test(gone.body.error) && /AI request failed: TypeError/.test(pro.log()), "one that keeps dropping says the AI couldn't be reached (not that it was slow), costs nothing, and the log says what kind of failure");
+  ok(/give new words to every item that would read differently/.test(asked.at(-1).body.messages[0].content), "rewording for a new audience: the rules ask for every item that reads differently, not just the first ones");
+  const quick = await start({ DEEPSEEK_API_KEY: "sk-test-secret-key", STYLELIFT_AI_WAIT_MS: "500" });
+  const tq = (await call(quick.base, "/api/ai/account", { body: {} })).body.token;
+  const late = await edit(quick.base, tq, "Make it slow");
+  ok(late.status === 504 && /took too long/.test(late.body.error) && (await call(quick.base, "/api/ai/account", { token: tq })).body.left === 15, "an answer that takes too long says so, and costs nothing");
+  const { budgetFor } = await import("./ai.mjs");
+  ok(budgetFor({ output: 3000 }, 75000) === 75000 && budgetFor({ output: 8000 }, 75000) === 120000, "the biggest edits (a whole page's words) get longer to answer: 120 s, not 75");
 
   // the price follows the size, and the credits run out
   const big = await call(s.base, "/api/ai/edit", { token, body: { request: "big-request-0123456789", instruction: "Darker", part: part(41) } });
