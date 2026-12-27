@@ -2,7 +2,7 @@
 // cannot render chrome-extension:// pages — opens the real
 // side-panel page, and drives the "Get source code" flow by clicking its buttons —
 // page HTML project, Elementor template, and a whole-site crawl of a 3-page local
-// site — then unzips and inspects the downloads. Run `npm run build` first.
+// site — then unzips and inspects the downloads. Run `npm run build:test` first.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +14,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 // (e.g. `npx @puppeteer/browsers install chrome@stable`). Override with CHROME=/path/to/binary.
 import { globSync } from "node:fs";
 import { homedir } from "node:os";
+import { testBuild } from "./test-build.mjs";
 // throwaway Chrome profile, removed when the script exits (they are ~70 MB each)
 const CHROME_PROFILE = mkdtempSync(join(tmpdir(), "sl-chrome-"));
 process.on("exit", () => { try { rmSync(CHROME_PROFILE, { recursive: true, force: true }); } catch {} });
@@ -24,8 +25,7 @@ const CHROME =
   "/Applications/Chromium.app/Contents/MacOS/Chromium";
 if (!existsSync(CHROME)) { console.error("No Chromium / Chrome for Testing found. Set CHROME=/path/to/binary (Google Chrome ≥137 cannot load unpacked extensions from the command line)."); process.exit(1); }
 console.log("Using", CHROME);
-const DIST = (process.env.SL_DIST ? join(process.cwd(), process.env.SL_DIST) : join(process.cwd(), "dist"));
-if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing — run npm run build"); process.exit(1); }
+const DIST = testBuild(); // dist-test/ (npm run build:test)
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 

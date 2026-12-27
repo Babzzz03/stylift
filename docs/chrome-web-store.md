@@ -117,6 +117,8 @@ settings above really in the code, and no server key from `.env.local` anywhere 
 
 A version the store already has can't be uploaded again: use `--bump patch` for each new upload.
 
-For browser tests use `npm run build:test` and `SL_DIST=dist-test`: that copy has no server address and no analytics key,
-so tests never reach stylelift.org or send analytics. (`npm run build` takes both from `.env.local`.) The AI and review
-browser tests refuse a build that names a real server.
+Browser tests and the screenshot tools load `dist-test/` (`npm run build:test`), never `dist/`: `npm run build` takes the
+live server address and the analytics key from `.env.local`, so a test on it would make accounts and AI edits on
+stylelift.org and send analytics. scripts/test-build.mjs picks the folder and stops with a clear message when the test copy
+is missing, older than the code, or talks to the live site. `SL_DIST=dist SL_LIVE_BUILD=1` loads the release build on
+purpose (never in the AI and review tests, which have their own server).

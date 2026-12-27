@@ -1,7 +1,7 @@
 // AI edits through the REAL extension: Studio's AI tab, StyleLift's own server (web/server.mjs) and a stand-in for the
 // AI service. Turn it on, pick a section, ask; the changes land on every artboard (styled words kept, hidden copies
 // and icon shapes too), what the reply wasn't allowed to change isn't, text it made hard to read is fixed, credits go
-// down, and the AI card's Undo and Redo (and ⌘Z) work. A failure costs nothing. Run `npm run build` first.
+// down, and the AI card's Undo and Redo (and ⌘Z) work. A failure costs nothing. Run `npm run build:test` first.
 //   node scripts/verify-ai-studio.mjs
 // The Chrome profile is one folder in the system's temp folder, used again by every run.
 import { spawn } from "node:child_process";
@@ -10,18 +10,12 @@ import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
+const DIST = testBuild({ local: true }); // dist-test/: never a build that talks to the live server
 if (!CHROME || !existsSync(CHROME)) { console.error("No Chrome for Testing found (set CHROME=/path/to/binary)."); process.exit(1); }
-if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing: run npm run build"); process.exit(1); }
 
-// A build that names a real server (VITE_STYLELIFT_API from .env.local) would send this test's accounts and edits there,
-// not to the local server below: refuse it. Build a test copy instead: npm run build:test, then SL_DIST=dist-test.
-{
-  const baked = globSync(join(DIST, "assets", "*.js")).map((f) => readFileSync(f, "utf8").match(/"(https:\/\/[^"]+)"\.trim\(\)\.replace\(/)?.[1]).find(Boolean);
-  if (baked) { console.error(`This build sends AI and review requests to ${baked}, not to the test's own server. Run npm run build:test, then SL_DIST=dist-test node ${process.argv[1].split("/").slice(-2).join("/")}`); process.exit(1); }
-}
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 const children = [];

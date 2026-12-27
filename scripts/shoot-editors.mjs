@@ -2,19 +2,20 @@
 // the side panel's Visual editor with an element selected, the Get source code panel, and Studio (layers,
 // properties of a flex row and of a text block, the Export menu, a tooltip, the projects page).
 //
-//   npm run build && node scripts/shoot-editors.mjs [outDir]
+//   npm run build:test && node scripts/shoot-editors.mjs [outDir]
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, globSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const OUT = process.argv[2] || join(process.cwd(), "editor-shots");
 mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = (process.env.SL_DIST ? join(process.cwd(), process.env.SL_DIST) : join(process.cwd(), "dist"));
-if (!CHROME || !existsSync(join(DIST, "manifest.json"))) { console.error("Needs Chrome for Testing and a built dist/ (npm run build)."); process.exit(1); }
+const DIST = testBuild(); // dist-test/ (npm run build:test)
+if (!CHROME) { console.error("Needs Chrome for Testing."); process.exit(1); }
 const PROFILE = mkdtempSync(join(tmpdir(), "sl-shoot-"));
 process.on("exit", () => { try { rmSync(PROFILE, { recursive: true, force: true }); } catch {} });
 

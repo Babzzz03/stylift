@@ -2,19 +2,19 @@
 // to the original site; the dialog lists every link by where it goes; an address typed in a row is set on the page and
 // every artboard, marked, and undoable; "Make them paths on your site" changes the rest in one undo step; Show selects
 // the link; the Design tab's Link field marks what it sets; in a whole-site project the change reaches every page and
-// each page's own undo puts it back. Run `npm run build` first.
+// each page's own undo puts it back. Run `npm run build:test` first.
 //   node scripts/verify-links-studio.mjs [out-dir for screenshots]
 import { spawn } from "node:child_process";
 import { existsSync, globSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
+const DIST = testBuild(); // dist-test/ (npm run build:test)
 const SHOTS = process.argv[2] || "";
 if (!CHROME || !existsSync(CHROME)) { console.error("No Chrome for Testing found (set CHROME=/path/to/binary)."); process.exit(1); }
-if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing: run npm run build"); process.exit(1); }
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 const children = [];

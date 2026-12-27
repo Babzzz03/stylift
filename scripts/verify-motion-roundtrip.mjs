@@ -3,18 +3,19 @@
 // artboard → edit a heading's text and one recorded animation's duration on the artboards → Studio's
 // Preview runs the same code (trigger script, the edited timing, the edited text) → the HTML and
 // Next.js exports from Studio carry every edit and every animation.
-//   SL_DIST=dist-test node scripts/verify-motion-roundtrip.mjs
+//   npm run build:test && node scripts/verify-motion-roundtrip.mjs
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, globSync, statSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const PROFILE = mkdtempSync(join(tmpdir(), "sl-chrome-"));
 process.on("exit", () => { try { rmSync(PROFILE, { recursive: true, force: true }); } catch {} });
 const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
+const DIST = testBuild(); // dist-test/ (npm run build:test)
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 

@@ -1,23 +1,24 @@
 // Studio on a REAL 3D site (from the round trip's harness): Edit in Studio keeps the live 3D scene, an
 // edit on the artboard, export the HTML project from Studio, served: the scene runs live and the edit is there.
-//   SL_DIST=dist-test node scripts/verify-studio-3d-real.mjs [url]
+//   npm run build:test && node scripts/verify-studio-3d-real.mjs [url]
 // (Adapted from the motion round trip, through the REAL extension: a page animated with GSAP (from its CDN) and a ticker
 // moved by a script → Edit in Studio → the site's animations show in the Animate panel and play on the
 // artboard → edit a heading's text and one recorded animation's duration on the artboards → Studio's
 // Preview runs the same code (trigger script, the edited timing, the edited text) → the HTML and
 // Next.js exports from Studio carry every edit and every animation.
-//   SL_DIST=dist-test node scripts/verify-motion-roundtrip.mjs
+//   node scripts/verify-motion-roundtrip.mjs
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, globSync, statSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const PROFILE = mkdtempSync(join(tmpdir(), "sl-chrome-"));
 process.on("exit", () => { try { rmSync(PROFILE, { recursive: true, force: true }); } catch {} });
 const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
+const DIST = testBuild(); // dist-test/ (npm run build:test)
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 

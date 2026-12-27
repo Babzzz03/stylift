@@ -2,7 +2,7 @@
 // and screen recordings (the website, store listings, demo videos). One browser stays up between orders, so a shot can
 // be set up step by step: open a page, open the panel, click Capture, open Studio, select something, screenshot.
 //
-//   node scripts/drive-extension.mjs [--port 9555]            (npm run build first)
+//   node scripts/drive-extension.mjs [--port 9555]            (npm run build:test first)
 //   curl -s localhost:9555 -d '{"op":"open","url":"https://example.com/"}'
 //
 // Orders ({"op": …}):
@@ -21,14 +21,14 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, globSync } f
 import { tmpdir, homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { testBuild } from "./test-build.mjs";
 
 const args = process.argv.slice(2);
 const PORT = Number(args[args.indexOf("--port") + 1] || 9555);
 const CFT = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
-const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
+const DIST = testBuild(); // dist-test/ (npm run build:test); SL_DIST=dist SL_LIVE_BUILD=1 for the release build
 const FFMPEG = existsSync("/usr/local/bin/ffmpeg") ? "/usr/local/bin/ffmpeg" : "ffmpeg";
 if (!CFT || !existsSync(CFT)) { console.error("Needs Chrome for Testing (npx @puppeteer/browsers install chrome@stable)"); process.exit(1); }
-if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing: npm run build"); process.exit(1); }
 
 const dbg = 9600 + Math.floor(Math.random() * 300);
 const profile = mkdtempSync(join(tmpdir(), "sl-drive-"));
@@ -87,7 +87,7 @@ async function order(o) {
       return { id: tg.id };
     }
     case "reload": {
-      // a fresh build (npm run build) loaded into the same browser; projects in the extension's storage are kept
+      // a fresh build (npm run build:test) loaded into the same browser; projects in the extension's storage are kept
       await sw.send("Runtime.evaluate", { expression: "chrome.runtime.reload()" }).catch(() => {});
       sw.close(); sw = null; for (const c of conns.values()) c.close(); conns.clear(); delete named.panel;
       for (let i = 0; i < 75 && !sw; i++) {

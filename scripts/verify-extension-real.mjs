@@ -7,7 +7,7 @@
 // (Max pages = --pages) → Live mirror (.zip). Every download is unzipped and checked. Every mirror is
 // served with its own server.mjs and opened in a GPU Chrome with the internet cut off, at another domain:
 // each page must show itself, none of the mirror's own files may fail, no new errors.
-// Writes <out>/report.html (results, timings, screenshots). Run `npm run build` first.
+// Writes <out>/report.html (results, timings, screenshots). Run `npm run build:test` first.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, statSync, globSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
@@ -28,8 +28,7 @@ mkdirSync(OUT, { recursive: true });
 const CFT = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/chrome/*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")).sort().pop();
 const GPU_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 if (!CFT || !existsSync(CFT)) { console.error("Needs Chrome for Testing (npx @puppeteer/browsers install chrome@stable) — Google Chrome ≥137 can't load unpacked extensions."); process.exit(1); }
-const DIST = process.env.SL_DIST ? join(process.cwd(), process.env.SL_DIST) : join(process.cwd(), "dist");
-if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing — run npm run build"); process.exit(1); }
+const DIST = testBuild(); // dist-test/ (npm run build:test)
 
 const kids = [];
 const cleanup = () => { for (const k of kids) { try { k.kill("SIGKILL"); } catch {} } };
@@ -74,6 +73,7 @@ console.log(`StyleLift ${extId} loaded in ${CFT.split("/").pop()}`);
 // a small machine (8 GB, integrated graphics) freezes — and macOS restarts it — when heavy 3D pages
 // pile up: before each site, wait until memory and load have recovered
 import { loadavg, cpus } from "node:os";
+import { testBuild } from "./test-build.mjs";
 function availableGB() {
   try {
     const vm = execFileSync("vm_stat").toString();
