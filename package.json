@@ -1,6 +1,6 @@
 {
   "name": "stylelift",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Capture any website — one page or the whole site — as an editable HTML / React / Elementor project (Framer, Webflow, GSAP and other animated sites included), plus a DESIGN.md design-system reference measured from the live page.",
   "private": true,
   "type": "module",
