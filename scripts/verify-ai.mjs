@@ -55,6 +55,12 @@ const boxes = [...d1.querySelectorAll("h2 > span")];
 ok(boxes.length === 5 && boxes.every((b) => b.className === "w" && b.style.display === "inline-block") && d1.querySelector("h2").textContent === "Care that comes to you", "new words get the same boxes, one each");
 ok(d1.body.innerHTML === d2.body.innerHTML && boxes.map((b) => b.getAttribute("data-sl-id")).join() === "501,502,503,504,505", "the boxes are numbered the same in every copy of the page");
 ok(d1.querySelector("h2").getAttribute("aria-label") === "Care that comes to you", "a label that read the old words reads the new ones");
+// split text set on two lines (a line break among the boxes, as on Framer headings): still split text, and the break stays
+const twoLines = parse(`<h1><span style="display:inline-block">The</span> <span style="display:inline-block">Studio</span> <span style="display:inline-block">For</span><br class="hh-br"> <span style="display:inline-block">Brands</span></h1>`);
+const tl = twoLines.querySelector("h1"), brId = tl.querySelector("br").getAttribute("data-sl-id");
+ok(A.textKind(tl, look(twoLines)) === "split", "split text with a line break in it is still known as split text (one piece of text, not one per word)");
+A.setWords(tl, "split", "Design for people who care", counter(700));
+ok(tl.textContent.replace(/\s+/g, " ").trim() === "Design for people who care" && tl.children[3]?.localName === "br" && tl.querySelector("br").getAttribute("data-sl-id") === brId && tl.querySelector("br").className === "hh-br" && tl.querySelectorAll("span").length === 5, "new words keep the line break after the same number of words");
 
 // ── what's sent ──
 const page = parse(`<section class="hero" style="background:#ffffff;padding:40px">
@@ -87,6 +93,22 @@ const many = parse(`<div>${Array.from({ length: 60 }, (_, i) => `<p>Line ${i}</p
 ok(A.priceOf(A.describePart(many.querySelector("div"), look(many), { colors: [], fonts: [] }).part, sizes)?.credits === 2, "a bigger part costs more, by the server's price list");
 const huge = parse(`<div>${Array.from({ length: 320 }, (_, i) => `<p>Line ${i}</p>`).join("")}</div>`);
 ok(A.describePart(huge.querySelector("div"), look(huge), { colors: [], fonts: [] }) === null, "more than one edit can take: it says so instead of sending part of it");
+
+// a box that's only there for its children (display: contents, the root of a Framer page) has no size: its children are read
+const boxOf = (d) => ({ style: (el) => dom.window.getComputedStyle(el), box: (el) => (dom.window.getComputedStyle(el).display === "contents" ? { width: 0, height: 0 } : { width: 100, height: 20 }) });
+const framer = parse(`<main id="main"><div data-framer-root style="display:contents"><section style="background:#000000"><h1 style="color:#ffffff">Outlay</h1><p>Spend smarter.</p><div style="display:contents"><a style="color:#ffffff">Join</a></div></section></div></main>`);
+const fp = A.describePart(framer.querySelector("main"), boxOf(framer), { colors: [], fonts: [] });
+const fid = (sel) => framer.querySelector(sel).getAttribute("data-sl-id");
+ok(fp && ["h1", "p", "a"].every((t) => fp.part.items.some((i) => i.id === fid(t) && i.text)) && fp.part.items.find((i) => i.id === fid("h1")).in === fid("section"), "a box that only holds its children (display: contents) is looked through: its words are sent");
+ok(!fp.part.items.some((i) => i.id === fid("[data-framer-root]")), "and it isn't an item of its own (it has no box to change)");
+// a whole page: too much to send whole, so its words alone go (for rewording it all)
+const wholePage = parse(`<main>${Array.from({ length: 120 }, (_, i) => `<div style="background:#f${i % 10}f${i % 10}f${i % 10}"><p style="color:#111111">Line ${i}</p><span style="color:#333333;padding:4px">Tag ${i}</span></div>`).join("")}</main>`);
+const wm = wholePage.querySelector("main");
+ok(A.describePart(wm, look(wholePage), { colors: [], fonts: [] }) === null, "a whole page is more than one edit can take whole");
+const wp = A.describePart(wm, look(wholePage), { colors: [], fonts: [] }, true);
+ok(wp && wp.part.only === "words" && wp.part.items.length === 240 && wp.part.items.every((i) => i.text && !i.css && !i.in) && wp.texts.size === 240, "its words alone fit: every piece of text, without looks");
+ok(A.priceOf(wp.part, sizes)?.credits === 4, "and it's priced by the server's list like any other part");
+ok(A.describePart(huge.querySelector("div"), look(huge), { colors: [], fonts: [] }, true) === null, "more words than one edit can take: still too big");
 
 // ── what may be used from a reply ──
 const yes = () => true;

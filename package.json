@@ -36,7 +36,7 @@
     "test:publish": "node scripts/verify-publish.mjs",
     "test:report": "node scripts/verify-report.mjs",
     "test:align": "node scripts/verify-align.mjs",
-    "build:test": "node scripts/build-wp-plugin.mjs && node scripts/build-runtime.mjs && node scripts/build-figma-plugin.mjs && node scripts/build-figma-paste.mjs && vite build --outDir dist-test && touch dist-test/.metadata_never_index",
+    "build:test": "node scripts/build-wp-plugin.mjs && node scripts/build-runtime.mjs && node scripts/build-figma-plugin.mjs && node scripts/build-figma-paste.mjs && VITE_STYLELIFT_API= VITE_POSTHOG_PROJECT_TOKEN= vite build --outDir dist-test && touch dist-test/.metadata_never_index",
     "test:motion": "node scripts/verify-motion.mjs",
     "test:motion-roundtrip": "node scripts/verify-motion-roundtrip.mjs",
     "test:island-find": "node scripts/verify-island-find.mjs",

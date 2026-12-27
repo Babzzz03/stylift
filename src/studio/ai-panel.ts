@@ -66,12 +66,13 @@ export function createAiPanel(host: AiHost) {
   let tick = 0;
   // the price of what's picked: worked out once per selection, and again while it's unknown (the artboards reload
   // after an undo, and the part can't be read until they're back)
-  let priced: { price: AiSize | null; big: boolean } | null = null;
-  const priceNow = (): { price: AiSize | null; big: boolean } => {
+  // (words: the part is too big to send whole, so only its words go)
+  let priced: { price: AiSize | null; big: boolean; words: boolean } | null = null;
+  const priceNow = (): { price: AiSize | null; big: boolean; words: boolean } => {
     if (priced && (priced.price || priced.big)) return priced;
     const plan = host.target() && view ? host.plan() : null;
     const price = plan && plan !== "big" && view ? priceOf(plan.part, view.sizes) : null;
-    priced = { price, big: plan === "big" || (!!plan && !price) };
+    priced = { price, big: plan === "big" || (!!plan && !price), words: !!plan && plan !== "big" && plan.part.only === "words" };
     return priced;
   };
 
@@ -270,6 +271,33 @@ export function createAiPanel(host: AiHost) {
     host.toast("Signed out. This browser starts a new free account.");
     await connect();
   }
+  /** The month's credits: what's left, what's been used, how many the plan gives and when they start again. */
+  function meter(v: View): HTMLElement {
+    const used = Math.max(0, v.total - v.left);
+    const box = h("div", "ai-meter" + (v.left <= Math.max(2, v.total * 0.1) ? " low" : ""));
+    const row = (a: HTMLElement, b: string) => {
+      const r = h("div", "ai-meter-row");
+      r.append(a, h("span", "", b));
+      return r;
+    };
+    const plan = PLAN_NAMES[v.plan] || v.plan.charAt(0).toUpperCase() + v.plan.slice(1);
+    const bar = h("div", "ai-meter-bar");
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-label", "Credits left this month");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", String(v.total));
+    bar.setAttribute("aria-valuenow", String(v.left));
+    const fill = h("i");
+    fill.style.width = `${v.total > 0 ? Math.min(100, (v.left / v.total) * 100) : 0}%`;
+    bar.append(fill);
+    box.append(
+      row(h("b", "ai-credits", `${v.left} ${v.left === 1 ? "credit" : "credits"} left`), `${plan} plan · ${v.total} a month`),
+      bar,
+      row(h("span", "ai-used", `${used} used this month`), `More on ${fmtDate(v.resets)}`),
+    );
+    return box;
+  }
+
   /** Who is signed in, or the way to sign in. */
   function accountBox(): HTMLElement | null {
     if (!view) return null;
@@ -434,6 +462,7 @@ export function createAiPanel(host: AiHost) {
   }
 
   // ── drawing ──
+  const PLAN_NAMES: Record<string, string> = { free: "Free", pro: "Pro", team: "Team" };
   const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
   function render(): void {
     if (!host.active()) return;
@@ -442,12 +471,8 @@ export function createAiPanel(host: AiHost) {
     const title = h("span", "ai-title");
     title.innerHTML = `${icon("sparkles", 15)}<b>AI edits</b>`;
     top.append(title);
-    if (view) {
-      const c = h("span", "ai-credits" + (view.left <= Math.max(2, view.total * 0.1) ? " low" : ""), `${view.left} ${view.left === 1 ? "credit" : "credits"} left`);
-      c.dataset.tip = `${view.left} of ${view.total} this month. More on ${fmtDate(view.resets)}.`;
-      top.append(c);
-    }
     root.append(top);
+    if (view) root.append(meter(view));
     const acct = accountBox();
     if (acct) root.append(acct);
     if (billingTestAvailable && view?.plan === "free" && !signin) {
@@ -503,7 +528,7 @@ export function createAiPanel(host: AiHost) {
       return host.el.replaceChildren(root);
     }
 
-    root.append(h("div", "ai-target"));
+    root.append(h("div", "ai-target"), h("p", "ai-hint"));
     const box = h("div", "ai-box");
     const ta = h("textarea");
     ta.rows = 3;
@@ -579,7 +604,7 @@ export function createAiPanel(host: AiHost) {
     priced = null;
     const ideas = host.el.querySelector(".ai-ideas")!;
     ideas.replaceChildren();
-    const list = !t ? [] : t.words ? ["Make it shorter", "Make it friendlier", "Fix the spelling"] : ["Make this section darker", "Rewrite it for dentists", "More space between things"];
+    const list = !t ? [] : t.words ? ["Make it shorter", "Make it friendlier", "Fix the spelling"] : priceNow().words ? ["Rewrite it for dentists", "Make it friendlier", "Fix the spelling"] : ["Make this section darker", "Rewrite it for dentists", "More space between things"];
     for (const idea of list) {
       const b = h("button", "ai-idea", idea);
       b.disabled = !!busy;
@@ -598,8 +623,10 @@ export function createAiPanel(host: AiHost) {
     const go = host.el.querySelector<HTMLButtonElement>(".ai-go");
     if (!go) return;
     const t = host.target();
-    const { price, big } = priceNow();
+    const { price, big, words } = priceNow();
     const left = view?.left ?? 0;
+    const hint = host.el.querySelector(".ai-hint");
+    if (hint) hint.textContent = t && words ? "This part is big, so the AI gets only its words. It can reword it all, but not change how it looks. To restyle it, pick a smaller part." : "";
     go.disabled = !!busy || !t || !price || !draft.trim() || left < (price?.credits ?? 1);
     go.innerHTML = busy ? "Asking…" : left <= 0 ? "No credits left" : big ? "Too big for one edit" : `Ask<em>${price?.credits ?? 1} ${price?.credits === 1 || !price ? "credit" : "credits"}</em>`;
   }

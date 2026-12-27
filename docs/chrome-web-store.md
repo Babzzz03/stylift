@@ -97,4 +97,26 @@ features. Make the dashboard declarations match the live privacy policy and the 
 - [x] Set `DEEPSEEK_API_KEY` in Render; the live AI route is now enabled (an unauthenticated check returns 401, not the prior 503/off response).
 - [ ] Make one successful AI edit in the extension before advertising AI edits; a live edit uses the configured API and may consume credits.
 - [x] Keep review links out of the launch listing; the current extension says they aren't available yet.
-- [x] Build the release with `VITE_STYLELIFT_API=https://stylelift.org npm run build` and package the contents of `dist/`.
+- [x] Build the release with `npm run release` (below), not by hand.
+
+## Making a release
+
+```sh
+npm run release                      # the zip of the pushed commit, as it is (same version)
+npm run release -- --bump patch      # 0.2.0 → 0.2.1: makes a "Release 0.2.1" commit first (push it after uploading)
+npm run release -- --version 0.3.0   # a version of your choosing
+npm run release -- --check <zip>     # only checks a zip (or a folder) you already have
+```
+
+It builds a clean checkout of the commit (so nothing uncommitted gets in), with the settings in `.env.local` that the
+extension needs (`VITE_SUPPORT_EMAIL`, `VITE_POSTHOG_PROJECT_TOKEN`, `VITE_POSTHOG_HOST`) and the server forced to
+`https://stylelift.org`, runs `npm test` there, then checks the build and the zip as written: one `manifest.json`, the
+description within 132 characters, the 128 px icon, every file the manifest names, no file names starting with `_`, the
+settings above really in the code, and no server key from `.env.local` anywhere in it. The zip lands on the Desktop as
+`stylelift-<version>-chrome-web-store.zip`. Nothing is uploaded or pushed; it prints what to do next.
+
+A version the store already has can't be uploaded again: use `--bump patch` for each new upload.
+
+For browser tests use `npm run build:test` and `SL_DIST=dist-test`: that copy has no server address and no analytics key,
+so tests never reach stylelift.org or send analytics. (`npm run build` takes both from `.env.local`.) The AI and review
+browser tests refuse a build that names a real server.

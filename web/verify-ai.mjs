@@ -108,6 +108,14 @@ try {
   const [a1, a2] = await Promise.all([edit(pro.base, t2, "Make it slow"), (async () => { await sleep(150); return edit(pro.base, t2, "Make it bold"); })()]);
   ok(a1.status === 200 && a2.status === 409 && /One AI edit at a time/.test(a2.body.error), "one edit at a time for each account");
 
+  // a part too big to send whole goes as its words alone: the AI is told, and only new words come back
+  const wordsPart = { ...part(3), only: "words", items: part(3).items.map(({ css, in: _in, ...it }) => it) };
+  const w = await edit(pro.base, t2, "Reword it for a fashion designer", { part: wordsPart });
+  ok(asked.at(-1).sent.part.only === "words" && /"only": "words"/.test(asked.at(-1).body.messages[0].content), "a words-only part says so, and the rules say what that means");
+  ok(w.status === 200 && w.body.changes.length === 1 && w.body.changes[0].text === "New words" && !w.body.changes[0].css, "from a words-only part only new words come back, never looks");
+  await edit(pro.base, t2, "Darker", { part: { ...part(3), only: "everything" } });
+  ok(!("only" in asked.at(-1).sent.part), "nothing else is passed on for it");
+
   // the price follows the size, and the credits run out
   const big = await call(s.base, "/api/ai/edit", { token, body: { request: "big-request-0123456789", instruction: "Darker", part: part(41) } });
   ok(big.status === 402 && big.body.code === "credits" && /needs 2 credits and you have 1 left/.test(big.body.error), "a bigger part costs more, and it says what it needs");

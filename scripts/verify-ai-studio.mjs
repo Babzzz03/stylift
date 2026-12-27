@@ -15,10 +15,18 @@ const CHROME = process.env.CHROME || globSync(join(homedir(), ".cache/puppeteer/
 const DIST = join(process.cwd(), process.env.SL_DIST || "dist");
 if (!CHROME || !existsSync(CHROME)) { console.error("No Chrome for Testing found (set CHROME=/path/to/binary)."); process.exit(1); }
 if (!existsSync(join(DIST, "manifest.json"))) { console.error("dist/ missing: run npm run build"); process.exit(1); }
+
+// A build that names a real server (VITE_STYLELIFT_API from .env.local) would send this test's accounts and edits there,
+// not to the local server below: refuse it. Build a test copy instead: npm run build:test, then SL_DIST=dist-test.
+{
+  const baked = globSync(join(DIST, "assets", "*.js")).map((f) => readFileSync(f, "utf8").match(/"(https:\/\/[^"]+)"\.trim\(\)\.replace\(/)?.[1]).find(Boolean);
+  if (baked) { console.error(`This build sends AI and review requests to ${baked}, not to the test's own server. Run npm run build:test, then SL_DIST=dist-test node ${process.argv[1].split("/").slice(-2).join("/")}`); process.exit(1); }
+}
 let passed = 0; const failures = [];
 const ok = (c, l) => { if (c) { passed++; console.log(`  ✓ ${l}`); } else { failures.push(l); console.log(`  ✗ ${l}`); } };
 const children = [];
 const quit = (code) => { for (const c of children) { try { c.kill("SIGKILL"); } catch {} } process.exit(code); };
+process.on("exit", () => { for (const c of children) { try { c.kill("SIGKILL"); } catch {} } }); // a crash in a check closes what it started too
 setTimeout(() => { console.log("  ✗ timed out"); quit(2); }, 240000).unref();
 
 // ── the stand-in AI service: darkens the section and leaves its text dark (for the readability fix to catch) ──
@@ -109,6 +117,7 @@ await st.ev(`(() => { const S = window.__studio.S; window.__studio.select(S.doc.
 ok(await waitFor(`!!${q(".ai-intro")} && /DeepSeek/.test(${q(".ai-intro")}.textContent) && /Nothing is sent until you press Ask/.test(${q(".ai-intro")}.textContent)`), "first it says what's sent where, and that nothing goes until you ask");
 await st.ev(`[...document.querySelectorAll(".ai-intro button")].find((b) => /Turn on/.test(b.textContent)).click()`);
 ok(await waitFor(`/15 credits left/.test(${q(".ai-credits")}?.textContent || "")`), "turned on: a free account with its 15 credits");
+ok(await st.ev(`(() => { const m = ${q(".ai-meter")}; return !!m && /Free plan · 15 a month/.test(m.textContent) && /0 used this month/.test(m.textContent) && /More on \\d+ \\w+|More on \\w+ \\d+/.test(m.textContent) && ${q(".ai-meter-bar i")}.style.width === "100%"; })()`), "the credits card: what's left, what's used, the plan's monthly credits and when more come");
 ok(await st.ev(`/hero|section/i.test(${q(".ai-chip")}.textContent) && /1 credit/.test(${q(".ai-go")}.textContent) && document.querySelectorAll(".ai-idea").length === 3`), "it shows what's picked, the price (1 credit) and ideas");
 
 // ── asking ──
@@ -137,7 +146,7 @@ const read = await st.ev(`(() => {
 ok(read.h1 >= 7 && read.p >= 4.5, `text the dark background made hard to read was made readable: the heading, far off, took the page's own light colour (${read.h1.toFixed(1)}:1), the text a step lighter (${read.p.toFixed(1)}:1)`);
 const cardText = await st.ev(`${q(".ai-entry")}.textContent`);
 ok(/Made the section dark/.test(cardText) && /made easier to read/.test(cardText) && /dental clinic/.test(cardText) && !!(await st.ev(`!!${q(".ai-entry .ai-badge")}`)) && /made by AI/i.test(await st.ev(`${q(".ai-foot")}.textContent`)), "the card shows what was asked, the AI's note and what changed, marked as made by AI");
-ok(/14 credits left/.test(await st.ev(`${q(".ai-credits")}.textContent`)), "it used 1 credit");
+ok(/14 credits left/.test(await st.ev(`${q(".ai-credits")}.textContent`)) && /1 used this month/.test(await st.ev(`${q(".ai-meter")}.textContent`)), "it used 1 credit, and the card counts it");
 if (process.env.AI_SHOT) { // a picture of Studio with the answer in (AI_SHOT=path.png)
   const { writeFileSync } = await import("node:fs");
   writeFileSync(process.env.AI_SHOT, Buffer.from((await st.send("Page.captureScreenshot", { format: "png" })).data, "base64"));

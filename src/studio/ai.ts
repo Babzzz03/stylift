@@ -5,7 +5,8 @@ import { hex, parseColor } from "./brand";
 import { ID_ATTR, layerName } from "./model";
 
 export interface AiItem { id: string; tag: string; in?: string; name?: string; size?: [number, number]; css?: Record<string, string>; text?: string }
-export interface AiPart { behind: string; colors: string[]; fonts: string[]; items: AiItem[] }
+/** only "words": a part too big to send whole, sent as its words alone (its looks can't change in that edit) */
+export interface AiPart { behind: string; colors: string[]; fonts: string[]; items: AiItem[]; only?: "words" }
 export interface AiSize { items: number; chars: number; credits: number }
 export interface AiChange { id: string; css?: Record<string, string>; text?: string }
 export interface AiReply { note: string; changes: AiChange[] }
@@ -30,6 +31,8 @@ export interface Look {
 export const AI_SERVER: string = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_STYLELIFT_API || "").trim().replace(/\/+$/, "");
 export const LOCAL_SERVER = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 export const MAX_ITEMS = 300;
+/** the most a part may weigh as sent (the server's biggest edit) */
+export const MAX_CHARS = 90000;
 export const MAX_ASK = 600;
 
 // ── reading a part of the page ────────────────────────────────────────────────
@@ -49,9 +52,9 @@ export function shortColor(v: string): string {
 }
 const shortColors = (v: string) => v.replace(/rgba?\([^()]*\)/g, (m) => shortColor(m));
 
-/** Words set one per box by an animation (split text): ≥ 3 boxes of the same kind, one word each, nothing between. */
+/** Words set one per box by an animation (split text): ≥ 3 boxes of the same kind, one word each, nothing between but line breaks. */
 function splitWords(el: Element, look: Look): boolean {
-  const kids = Array.from(el.children);
+  const kids = Array.from(el.children).filter((k) => k.localName !== "br");
   if (kids.length < 3 || directText(el) || !/^(h[1-6]|p|div|span|blockquote|li)$/.test(el.localName)) return false;
   const tag = kids[0].localName;
   if (!/^(span|div)$/.test(tag)) return false;
@@ -112,8 +115,12 @@ export function setWords(el: Element, kind: TextKind, words: string, nextId: () 
   const before = plainText(markedText(el));
   const after = plainText(words);
   if (kind === "split") {
-    const kids = Array.from(el.children);
+    const kids = Array.from(el.children).filter((k) => k.localName !== "br");
     const gap = Array.from(el.childNodes).find((n) => n.nodeType === 3)?.nodeValue ?? " ";
+    // a line break stays after the same number of words (a heading set on two lines keeps them)
+    const breaks = new Map<number, Element>();
+    let seen = 0;
+    for (const k of Array.from(el.children)) if (k.localName === "br") breaks.set(seen, k); else seen++;
     const parts = after.split(" ").filter(Boolean);
     const made: Node[] = [];
     parts.forEach((w, i) => {
@@ -121,6 +128,8 @@ export function setWords(el: Element, kind: TextKind, words: string, nextId: () 
       box.textContent = w;
       box.removeAttribute(ID_ATTR);
       box.setAttribute(ID_ATTR, String(nextId()));
+      const br = breaks.get(i);
+      if (br && i) made.push(br);
       if (i) made.push(d.createTextNode(gap || " "));
       made.push(box);
     });
@@ -214,9 +223,10 @@ function ownCss(el: Element, cs: CSSStyleDeclaration, up: CSSStyleDeclaration | 
 /**
  * One part of the page (the element `root` and what's in it, as shown on one artboard) as items to send.
  * Hidden things aren't sent; hidden copies of the same words are kept as twins and change with them.
- * Returns null when there's more than one edit can take.
+ * Returns null when there's more than one edit can take. With `words`, only the words are listed (no looks, no
+ * boxes or icons), so a whole page fits: for rewording it all.
  */
-export function describePart(root: Element, look: Look, page: { colors: string[]; fonts: string[] }): AiPlan | null {
+export function describePart(root: Element, look: Look, page: { colors: string[]; fonts: string[] }, words = false): AiPlan | null {
   const items: AiItem[] = [];
   const texts = new Map<string, TextKind>();
   const twins = new Map<string, { id: string; css: boolean }[]>();
@@ -258,13 +268,20 @@ export function describePart(root: Element, look: Look, page: { colors: string[]
     const id = el.getAttribute(ID_ATTR);
     const cs = look.style(el);
     if (!id) return;
+    // a box that's only there for its children (display: contents, like the root of a Framer page) has no size of
+    // its own: what's in it is what's shown
+    if (cs.display === "contents" && !isSvg(el)) {
+      const echo = quiet || el.getAttribute("aria-hidden") === "true";
+      for (const c of Array.from(el.children)) walk(c, cs, upId, echo);
+      return;
+    }
     if (!shown(el, cs)) {
       if (cs.display === "none" || cs.visibility === "hidden") collectHidden(el);
       return;
     }
     const kind = textKind(el, look);
-    const words = kind ? (kind === "split" ? plainText(markedText(el)) : markedText(el)) : "";
-    const key = kind ? el.localName + ":" + plainText(words) : "";
+    const said = kind ? (kind === "split" ? plainText(markedText(el)) : markedText(el)) : "";
+    const key = kind ? el.localName + ":" + plainText(said) : "";
     const echo = quiet || el.getAttribute("aria-hidden") === "true";
     // a repeat that's only there for show (a ticker's second copy) changes with the first, look and all
     if (echo && key && byWords.has(key)) {
@@ -272,27 +289,27 @@ export function describePart(root: Element, look: Look, page: { colors: string[]
       twins.set(first, [...(twins.get(first) || []), { id, css: true }]);
       return;
     }
-    const css = ownCss(el, cs, up);
+    const css = words ? {} : ownCss(el, cs, up);
     const svg = isSvg(el);
-    const keep = el === root || kind || Object.keys(css).length || svg;
+    const keep = words ? !!kind : el === root || kind || Object.keys(css).length || svg;
     if (keep) {
       if (items.length >= MAX_ITEMS) { full = true; return; }
       const it: AiItem = { id, tag: el.localName };
-      if (upId) it.in = upId;
+      if (upId && !words) it.in = upId;
       const named = layerName(el);
       if (!kind && named && named.toLowerCase() !== el.localName) it.name = named.slice(0, 60);
       const b = look.box(el);
       it.size = [Math.round(b.width), Math.round(b.height)];
       if (Object.keys(css).length) it.css = css;
       if (kind) {
-        it.text = words;
+        it.text = said;
         texts.set(id, kind);
         if (!byWords.has(key)) byWords.set(key, id);
       }
       items.push(it);
       if (svg) iconPaints(el, it);
       // an icon in among the words (a button's arrow) is an item of its own too, so it can take a new colour
-      if (kind && kind !== "split") {
+      if (kind && kind !== "split" && !words) {
         for (const s of Array.from(el.querySelectorAll("svg"))) {
           const sid = s.getAttribute(ID_ATTR);
           const scs = look.style(s);
@@ -310,7 +327,7 @@ export function describePart(root: Element, look: Look, page: { colors: string[]
     for (const c of Array.from(el.children)) walk(c, cs, keep ? id : upId, echo);
   };
   walk(root, null, undefined, false);
-  if (full) return null;
+  if (full || (words && !items.length)) return null;
   for (const h of hiddenWords) {
     const first = byWords.get(h.key);
     if (first && first !== h.id) twins.set(first, [...(twins.get(first) || []), { id: h.id, css: false }]);
@@ -321,7 +338,9 @@ export function describePart(root: Element, look: Look, page: { colors: string[]
     const c = parseColor(look.style(e).backgroundColor);
     if (c && c.a > 0.5) { behind = hex(c.rgb); break; }
   }
-  return { root: root.getAttribute(ID_ATTR) || "", part: { behind, colors: page.colors.slice(0, 12), fonts: page.fonts.slice(0, 6), items }, texts, twins, paints };
+  const part: AiPart = { behind, colors: page.colors.slice(0, 12), fonts: page.fonts.slice(0, 6), items, ...(words ? { only: "words" as const } : {}) };
+  if (JSON.stringify(part).length > MAX_CHARS) return null;
+  return { root: root.getAttribute(ID_ATTR) || "", part, texts, twins, paints };
 }
 
 /** What an edit of this part costs, by the server's price list (null: too big for one edit). */

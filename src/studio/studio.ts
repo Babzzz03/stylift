@@ -513,7 +513,10 @@ function aiPlan(): AiPlan | null | "big" {
   if (!el || !d?.defaultView || isMulti()) return null;
   const win = d.defaultView;
   const fonts = [...new Set(["body", "h1", "h2"].map((s) => d.querySelector(s)).filter((e): e is Element => !!e).map((e) => win.getComputedStyle(e).fontFamily.split(",")[0].replace(/["']/g, "").trim()))];
-  return describePart(el, { style: (e) => win.getComputedStyle(e), box: (e) => e.getBoundingClientRect() }, { colors: collectPageColors(), fonts }) || "big";
+  const look = { style: (e: Element) => win.getComputedStyle(e), box: (e: Element) => e.getBoundingClientRect() };
+  const page = { colors: collectPageColors(), fonts };
+  // too much to send whole (a whole page): its words alone, for rewording it all
+  return describePart(el, look, page) || describePart(el, look, page, true) || "big";
 }
 /**
  * Put the AI's changes on the page, after checking each one (ai.ts): looks on the breakpoint the part was read on,
@@ -539,7 +542,8 @@ async function applyAi(plan: AiPlan, reply: AiReply): Promise<AiDone> {
   let next = S.doc ? maxId(S.doc) : 0;
   for (const ch of reply.changes) {
     if (!S.doc || !inPart.has(ch.id) || !byId(S.doc, ch.id)) { missing++; continue; }
-    const props = safeCss(ch.css, (k, v) => CSS.supports(k, v));
+    // a part sent as its words alone: the AI saw none of its looks, so it doesn't get to change them
+    const props = plan.part.only === "words" ? {} : safeCss(ch.css, (k, v) => CSS.supports(k, v));
     if (Object.keys(props).length) {
       layers.add(ch.id);
       style(ch.id, props);
