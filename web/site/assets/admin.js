@@ -411,6 +411,8 @@
     key = candidate;
     await api("/api/admin/summary");
     sessionStorage.setItem(keyName, key);
+    // (this browser is the admin's: the kit pages don't count its visits and downloads; a mark only, not a key)
+    document.cookie = `sl_staff=1; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     showSignedIn(true); loginError.textContent = "";
     await run(refresh);
   }

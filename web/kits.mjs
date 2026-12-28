@@ -29,7 +29,7 @@
 //   POST /api/admin/kits/many                        { slugs, action: show | hide | delete }
 //   GET|POST /api/admin/kits/bulk[/run|clear|retry|claim|<id>[/result]]   adding many sites (see "adding many sites")
 //   GET|POST /api/admin/kits/publish[/next]          showing a few of them a day (see "publishing a few a day")
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -71,6 +71,8 @@ const mainLabel = (host) => {
 };
 // what an entry shouldn't be shown unseen with: a page name from a block, sign in or error page, a picture this
 // small (an empty 1280 × 800 page is about 7 KB; the sparsest real pages measured 18 KB and up)
+// browsers that are tools: search engines, link previews, SEO and AI crawlers, monitors, scripts
+const BOT_UA = /bot\b|bot\/|crawl|spider|slurp|scrap|preview|fetch|monitor|uptime|pingdom|lighthouse|pagespeed|gtmetrix|headless|phantom|python|curl|wget|httpx|axios|undici|node-|go-http|okhttp|java\/|libwww|facebookexternalhit|whatsapp|telegram|discord|slack|twitter|linkedin|skype|embedly|pinterest|vkshare|ahrefs|semrush|mj12|petal|bytespider|gptbot|chatgpt|claude|anthropic|perplexity|ccbot|cohere|diffbot|amazonbot|applebot|yandex|baidu|duckduck|google(?:bot|other|-)|apis-google|mediapartners|adsbot|feedfetcher/i;
 const BLOCKED = /\b(just a moment|attention required|access denied|forbidden|captcha|are you (a )?(human|robot)|verify(ing)? (that )?you|security check|checking your browser|page not found|not found|404|403|502|503|error|log ?in|sign ?in|cookies? (are )?(required|disabled)|enable javascript|unavailable|under maintenance|coming soon|domain (is )?for sale|parked)\b/i;
 const EMPTY_SHOT = 12000;
 const sizeText = (b) => (!b ? "" : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -169,6 +171,31 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
   const downloads = (k) => (k.files || []).filter((f) => !KINDS[f.kind]?.media);
 
   // what the visitors did (kept beside the kits, saved now and then)
+  // People only, each once a day per kit (and per file): not search engines, link previews, AI or SEO crawlers and other
+  // tools (no browser, or one that says it's a bot), not a page a browser loads ahead in case it's clicked, not the
+  // admin's own browser (the dashboard marks it), and a download fetched in pieces counts once. (Before 2026-12-28 every
+  // request counted, bots and all.)
+  const person = (req) => {
+    const h = req.headers || {};
+    const ua = String(h["user-agent"] || "");
+    if (req.method !== "GET" || !/^Mozilla\/5\.0 \(/.test(ua) || BOT_UA.test(ua)) return false;
+    // (every browser sends its languages; most tools send none, or "*")
+    if (!/[a-z]{2}/i.test(String(h["accept-language"] || ""))) return false;
+    if (/prefetch|prerender/i.test(`${h["sec-purpose"] || ""} ${h.purpose || ""}`)) return false;
+    return !/(?:^|;\s*)sl_staff=1(?:;|$)/.test(String(h.cookie || ""));
+  };
+  let seenDay = "";
+  const seenToday = new Set();
+  const firstToday = (req, ip, what) => {
+    const day = new Date(now()).toISOString().slice(0, 10);
+    if (day !== seenDay) { seenDay = day; seenToday.clear(); }
+    // (kept in memory for the day only, as a hash: no address is stored)
+    const id = createHash("sha256").update(`${ip}\n${req.headers?.["user-agent"] || ""}\n${what}`).digest("base64url").slice(0, 22);
+    if (seenToday.has(id)) return false;
+    if (seenToday.size >= 200000) seenToday.clear(); // (a flood: start again rather than grow)
+    seenToday.add(id);
+    return true;
+  };
   let dirty = false;
   const bump = (slug, field, id) => {
     if (!store) return;
@@ -768,7 +795,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       if (m && (req.method === "GET" || req.method === "HEAD")) {
         const k = visible().find((x) => x.slug === m[1]);
         if (!k) return false; // the site's own 404
-        bump(k.slug, "views");
+        if (person(req) && firstToday(req, ip, k.slug)) bump(k.slug, "views");
         return send(res, 200, await kitPage(k), "text/html; charset=utf-8", render.headers), true;
       }
       m = /^\/kits\/([a-z0-9-]+)\/media\/([\w.-]+)$/.exec(path);
@@ -789,7 +816,8 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
         if (f.access !== "free" && !signedOk(k.slug, f.id || f.name, q.get("exp"), q.get("sig"))) {
           return send(res, 303, "", "text/plain; charset=utf-8", { location: `/kits/${k.slug}?need=${f.access}#downloads`, "cache-control": "no-store" }), true;
         }
-        if (req.method === "GET") bump(k.slug, "downloads", f.id || f.name);
+        const range = String(req.headers?.range || "");
+        if (person(req) && (!range || /^bytes=0-/.test(range)) && firstToday(req, ip, `${k.slug}\n${f.id || f.name}`)) bump(k.slug, "downloads", f.id || f.name);
         return (await stream(req, res, f, { download: true })), true;
       }
       m = /^\/api\/kits\/([a-z0-9-]+)\/files\/([\w.-]+)\/link$/.exec(path);

@@ -100,8 +100,8 @@
     const stat = (label, icon, value, small, tip) => h("div", { className: "kpi", "data-tip": tip }, h("div", { className: "lab" }, h("span", {}, label), h("span", { className: "sq" }, UI.icon(icon))), h("strong", {}, value), h("small", {}, small || ""));
     statsBox.replaceChildren(
       stat("Shown", "layout-grid", kits.filter((k) => k.published !== false && !k.deleted).length.toLocaleString(), `${kits.length.toLocaleString()} in all`, "Entries visitors see at /kits; every entry, hidden ones too, under it."),
-      stat("Page views", "eye", views.toLocaleString(), "all time", "Views of the kit pages since the counter started."),
-      stat("Downloads", "download", downloads.toLocaleString(), "all time", "Every file downloaded from the kit pages."),
+      stat("Page views", "eye", views.toLocaleString(), "all time", "People who opened a kit page, each once a day. Bots, link previews and your own visits aren't counted (before Dec 28, 2026 every request was)."),
+      stat("Downloads", "download", downloads.toLocaleString(), "all time", "Files people downloaded, each once a day per file. Bots and your own downloads aren't counted (before Dec 28, 2026 every request was)."),
       stat("Storage", "hard-drive", data.storage ? (data.storage.bytes ? size(data.storage.bytes) : "0 MB") : "—", data.storage ? `${data.storage.files.toLocaleString()} files · ${data.storage.backend === "mongodb" ? "MongoDB" : "disk"}` : "off", "Uploaded and measured files, and where they're kept."));
     if (root.dataset.built !== "1") {
       root.dataset.built = "1";

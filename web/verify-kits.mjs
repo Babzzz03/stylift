@@ -147,9 +147,37 @@ ok(r.status === 302 && r.headers.get("location") === "https://drive.example.com/
 r = await admin(`/api/admin/kits/acme-saas/files/${acmeFile.id}`, { access: "free" });
 r = await call(`/kits/acme-saas/files/${acmeFile.id}`);
 ok(r.status === 200 && r.buf.equals(zip), "made free from the dashboard: a plain download");
-r = await admin("/api/admin/kits");
-const downloads = r.json.kits.find((k) => k.slug === "acme-saas").stats?.downloads?.[acmeFile.id];
-ok(downloads >= 2, `downloads are counted (${downloads})`);
+console.log("Counting people, not bots");
+const UA = (v) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Safari/537.36`;
+const person = (v) => ({ "user-agent": UA(v), "accept-language": "en-GB,en;q=0.9" });
+const counts = async () => { const k = (await admin("/api/admin/kits")).json.kits.find((x) => x.slug === "acme-saas"); return { views: k.stats?.views || 0, files: k.stats?.downloads?.[acmeFile.id] || 0 }; };
+let was = await counts();
+await call("/kits/acme-saas", { headers: person(131) });
+await call("/kits/acme-saas", { headers: person(131) }); // (the same person again today)
+await call("/kits/acme-saas", { headers: person(132) }); // (someone else)
+for (const headers of [
+  { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "accept-language": "en" },
+  { "user-agent": "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)", "accept-language": "en" },
+  { "user-agent": "facebookexternalhit/1.1", "accept-language": "en" },
+  { "user-agent": "WhatsApp/2.24.1 A" },
+  { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36", "accept-language": "en" },
+  { "user-agent": UA(133) }, // (no language: a tool)
+  { ...person(134), "sec-purpose": "prefetch;prerender" },
+  { ...person(135), cookie: "theme=dark; sl_staff=1" }, // (the admin's browser)
+  {}, // (a script)
+]) await call("/kits/acme-saas", { headers });
+await call("/kits/acme-saas", { method: "HEAD", headers: person(136) });
+let after = await counts();
+ok(after.views - was.views === 2, `page views: 2 people counted once each; bots, link previews, a prefetch, the admin and HEAD requests not (${after.views - was.views})`);
+was = after;
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: person(131) });
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: person(131) });
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: { ...person(137), range: "bytes=0-" } });
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: { ...person(138), range: "bytes=500-" } }); // (the rest of a download in pieces)
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: { "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "accept-language": "en" } });
+await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: { ...person(139), cookie: "sl_staff=1" } });
+after = await counts();
+ok(after.files - was.files === 2, `downloads: 2 people counted once each; a later piece of a download, a bot and the admin not (${after.files - was.files})`);
 
 console.log("Design systems hold no code");
 r = await admin("/api/admin/kits", { slug: "some-site", title: "Some Site", kind: "style", published: true, credit: { name: "Some Site", url: "https://some.example" } });
