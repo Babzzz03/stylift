@@ -1,0 +1,48 @@
+<!-- {"title": "Copy to Figma: paste a web page as Figma layers | StyleLift Docs", "description": "Turn a web page into Figma layers with editable text, pictures, vectors and Auto Layout: copy it from StyleLift and paste into any Figma file, no plugin needed.", "page": "docs", "crumb": "Copy to Figma", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Export and share</span></nav>
+  <header class="docs-head">
+    <h1>Copy to Figma</h1>
+    <p class="lead">Put a web page into Figma as real layers: frames, editable text, pictures, vector icons and Auto Layout. Copy it from StyleLift, paste it into any Figma file. No plugin needed.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="paste">Paste a page into Figma</h2>
+    <ol class="docs-steps">
+      <li><strong>Pick the screen size</strong>In Studio, click the artboard you want (Desktop, Tablet or Phone). From the side panel, the page is copied at your window's size.</li>
+      <li><strong>Choose Copy to Figma</strong>In Studio it's in the <strong>Export</strong> menu; in the side panel it's in <strong>Get source code</strong>. A tab opens briefly while StyleLift builds the layers, then says when they're on your clipboard.</li>
+      <li><strong>Paste into Figma</strong>Open any Figma file and press <kbd>⌘</kbd> <kbd>V</kbd> (<kbd>Ctrl</kbd> <kbd>V</kbd> on Windows). The page arrives as one frame named after the site and its width.</li>
+    </ol>
+
+    <h2 id="what-arrives">What arrives</h2>
+    <ul>
+      <li><strong>Frames</strong> where the page had boxes, with fills, borders, corners and shadows.</li>
+      <li><strong>Text you can edit</strong>, in the page's fonts, sizes, weights and colours.</li>
+      <li><strong>Pictures</strong> sized to how they're shown, and <strong>vector</strong> icons and logos.</li>
+      <li><strong>Auto Layout</strong> where the page's own layout works that way.</li>
+      <li>Parts Figma can't draw as layers (videos, canvases, background pictures, some decorations) arrive as pictures of how they look, so nothing is left as an empty gap.</li>
+    </ul>
+    <p>Animations are shown at rest, the way the page looks once they've played.</p>
+
+    <h2 id="fonts">Fonts</h2>
+    <p>Figma draws text with fonts it can find. StyleLift names each text layer with a font Figma knows: the page's own font when it's a Google font or installed on your computer, and the closest common font otherwise. If Figma reports a missing font, install that font on your computer and the text switches over.</p>
+    <p>To build the layers, StyleLift reads the page's own font files and, for Google fonts, loads them from a public font service (Fontsource on jsDelivr).</p>
+
+    <h2 id="figma-zip">Big pages: Figma (.zip) and the plugin</h2>
+    <p>For very large pages, or when you want the page's colours as Figma variables and its type as text styles, export <strong>Figma (.zip)</strong> instead. Open it in Figma with the StyleLift plugin, which comes inside the zip:</p>
+    <ol class="docs-steps">
+      <li><strong>Add the plugin once</strong>In the Figma desktop app: Plugins, Development, Import plugin from manifest, and pick <code>figma-plugin/manifest.json</code> from the unzipped folder.</li>
+      <li><strong>Run it</strong>In any design file: Plugins, Development, StyleLift, then choose the <code>.figma.zip</code>.</li>
+    </ol>
+    <p>The plugin isn't in the Figma Community yet, which is why it's added from the zip.</p>
+
+    <h2 id="figma-to-code">From Figma back to code</h2>
+    <p>The same plugin works the other way. Select frames in Figma and save them with the StyleLift plugin as a <code>.stylelift.zip</code>. In Studio's Projects, <strong>Open a Figma design</strong> opens it: each frame becomes a page you can edit and export as HTML, React, Next.js or Elementor.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

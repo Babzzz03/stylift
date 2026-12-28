@@ -1,0 +1,58 @@
+<!-- {"title": "Troubleshooting StyleLift: fixes for common problems | StyleLift Docs", "description": "Fixes for blank sections, missing animations, different fonts, slow captures, bot checks and export questions in StyleLift, plus the limits we know about.", "page": "docs", "crumb": "Troubleshooting", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>More</span></nav>
+  <header class="docs-head">
+    <h1>Troubleshooting</h1>
+    <p class="lead">The problems people run into most, and what fixes them. If yours isn't here, click the flag in the side panel's top bar to send us a report.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="getting-started">Getting started</h2>
+    <div class="docs-faq">
+      <details><summary>I can't find the StyleLift icon</summary><p>Click the puzzle piece in Chrome's toolbar and pin StyleLift. Then click its icon to open the side panel beside the page.</p></details>
+      <details><summary>The side panel opens but nothing works on this page</summary><p>Chrome doesn't let extensions run on its own pages (addresses starting with chrome://) or on the Chrome Web Store. Open a normal web page. If it's a normal page, reload it and try again.</p></details>
+      <details><summary>Does StyleLift work in Firefox or Safari?</summary><p>No. StyleLift is a Chrome extension. On any other browser or a phone, you can try public pages with the web version on the home page.</p></details>
+    </div>
+
+    <h2 id="capturing">Capturing</h2>
+    <div class="docs-faq">
+      <details><summary>A section came out blank or missing</summary><p>Keep the tab visible for the whole capture: Chrome pauses background tabs, which can stop a section from loading. Check that Load lazy content and Reveal hidden entrances are on, then capture again. If it's still blank, send us a report with the page address so we can look at that site.</p></details>
+      <details><summary>The capture is slow or seems stuck</summary><p>Heavy pages with big videos or 3D scenes can take a few minutes, and a whole site takes roughly 5 to 10 seconds a page. Keep the tab or the capture window visible and let it finish. For a site, Cancel stops after the page it's on.</p></details>
+      <details><summary>It says the page looks like a bot check</summary><p>The site showed a check instead of its page. Open the page yourself, pass the check, wait for the real page to load, then capture. The web version can't pass these checks; the extension, in your own browser, usually can.</p></details>
+      <details><summary>Something hidden showed up in the result</summary><p>Turn off Reveal hidden entrances and capture again. It shows things an entrance animation left invisible, which once in a while includes something meant to stay hidden.</p></details>
+    </div>
+
+    <h2 id="results">The result</h2>
+    <div class="docs-faq">
+      <details><summary>An animation is missing or plays differently</summary><p>Turn on Replay the intro for opening animations, and keep the tab visible during the capture. Some motion is kept at one moment on purpose: a carousel that rotates on a timer shows one slide. To keep script driven motion working, capture with Keep scripts on, or make a Live mirror.</p></details>
+      <details><summary>Menus, tabs or carousels don't work in the export</summary><p>Exports are static by default, so parts that need the site's own scripts don't respond. Capture with Keep scripts on (the result then needs to be online), or export a Live mirror, which runs the site's own code.</p></details>
+      <details><summary>The fonts look different</summary><p>Some sites only allow their fonts on their own domain, and a few fonts can't be shared at all, so a fallback shows instead. Use your own licensed font files or pick another font in the Brand tab. In Figma, install the page's fonts on your computer.</p></details>
+      <details><summary>A 3D scene shows as a still picture</summary><p>With Keep 3D scenes live on, the scene runs in HTML, React and Next.js exports, but only from a web server: opening index.html straight from your disk won't run it. Use Preview, publish it, or run a local server. Scenes that can't be kept live come across as a picture.</p></details>
+      <details><summary>Links in my export still go to the old site</summary><p>Open Export, then Links, in Studio. It shows where every link goes and can point them all at your own pages in one step.</p></details>
+    </div>
+
+    <h2 id="studio-and-exports">Studio and exports</h2>
+    <div class="docs-faq">
+      <details><summary>My project is gone</summary><p>Projects are saved in the browser where you made them, so they don't appear on another computer, and removing StyleLift deletes them. Check Projects in Studio, and export anything you want to keep.</p></details>
+      <details><summary>Preview of a React or Next.js export shows nothing</summary><p>Those projects need a build before they run. Use Preview in Studio to see the page, or publish to Vercel, which builds them for you.</p></details>
+      <details><summary>The AI says the part is too big</summary><p>An AI edit can take up to 300 items. Pick a smaller part, like one section, and run it again. For big parts, the AI may get only the words, so it can reword but not restyle.</p></details>
+      <details><summary>I can't create a review link</summary><p>Review links are on Pro and Team, and you need to be signed in. If you've just upgraded, use I've upgraded: check again in the Review tab.</p></details>
+    </div>
+
+    <h2 id="known-limits">Known limits</h2>
+    <ul>
+      <li>Embedded players (YouTube, Vimeo) stay as live embeds, and drawings a site blocks from being read can't be captured.</li>
+      <li>A whole site capture follows links on the same site only, one page at a time.</li>
+      <li>Elementor templates keep each section as an HTML widget rather than Elementor's own widgets.</li>
+      <li>A Live mirror runs on another address, so code that checks its own domain can lose that one feature.</li>
+      <li>Very heavy pages can keep the panel busy for minutes while an export is packed.</li>
+    </ul>
+    <p>We measure accuracy on real sites and publish the ones that still beat us in <a href="/blog/how-we-measure">How we measure</a>.</p>
+  </div>
+  <p class="docs-help">Still stuck? <a href="/contact">Tell us</a> the page and what happened, and a person will help.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

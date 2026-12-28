@@ -1,0 +1,67 @@
+<!-- {"title": "StyleLift Studio basics: canvas, layers, screen sizes | StyleLift Docs", "description": "Find your way around StyleLift Studio: the three screen sizes, layers, the Design tab, moving and aligning, drawing, the right click menu, saving and shortcuts.", "page": "docs", "crumb": "Studio basics", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Studio</span></nav>
+  <header class="docs-head">
+    <h1>Studio basics</h1>
+    <p class="lead">Studio is where a captured page becomes yours. It works like a design tool, but what you edit is the real page, so every export carries your changes exactly.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="open">Opening Studio</h2>
+    <p>From the side panel: <strong>Get source code: page or whole site</strong>, then <strong>Edit in Studio</strong> (or <strong>Edit site in Studio</strong> for a whole site). Studio opens in its own tab. <strong>Projects</strong> in the top bar lists everything you've captured, so you can come back to any of them.</p>
+
+    <h2 id="screen-sizes">The canvas and screen sizes</h2>
+    <p>The page sits on three artboards side by side: <strong>Desktop</strong> (1440 wide), <strong>Tablet</strong> (810) and <strong>Phone</strong> (390). Click an artboard, or use the size picker in the top bar, to choose the size you're editing.</p>
+    <ul>
+      <li>Changes made on <strong>Desktop</strong> apply at every size.</li>
+      <li>Changes made on <strong>Tablet</strong> apply below 1200 pixels wide, and on <strong>Phone</strong> below 810, on top of the desktop ones.</li>
+    </ul>
+    <p>Zoom with <kbd>⌘</kbd> and scroll, a pinch, or the zoom buttons. Hold <kbd>Space</kbd> and drag to move around. Drag the dashed fold line on an artboard to change the screen height it previews; widths stay fixed so each artboard is a true screen size.</p>
+
+    <h2 id="layers">Layers</h2>
+    <p>The left panel lists the page's layers, named the way the site named them where it can (Framer layer names, labels, landmarks, headings). Search the list, open and close groups, and point at a layer to see it on every artboard. Each row has an eye to hide that layer at the size you're editing. For a site project, a <strong>Pages</strong> list sits above the layers.</p>
+
+    <h2 id="design-tab">The Design tab</h2>
+    <p>Select a layer and the right panel shows what you can change: position, size, layout (flex and grid), spacing, fill, corners, borders, shadows, opacity, transforms, text, the link, the picture, motion and your own CSS. Drag a number field's label sideways to change it, or use the arrow keys (<kbd>⇧</kbd> for steps of 10). Colour fields offer the page's own colours as swatches.</p>
+    <p>The other tabs: <strong>Inspect</strong> shows the selected layer's code exactly as the exports write it, <strong>Brand</strong> applies your <a href="/docs/brand-kit">Brand Kit</a>, <strong>AI</strong> runs <a href="/docs/ai-edits">AI edits</a> and <strong>Review</strong> shares <a href="/docs/review-links">review links</a>.</p>
+
+    <h2 id="editing">Editing text and pictures</h2>
+    <ul>
+      <li>Double click text to type in place.</li>
+      <li>Select a picture and use <strong>Replace image</strong>, or drop a file from your computer onto the artboard. You can also paste a screenshot with <kbd>⌘</kbd> <kbd>V</kbd>.</li>
+      <li><strong>Insert</strong> adds ready made pieces after the selection: heading, paragraph, button, link, picture, a video from a YouTube or Vimeo link, divider, spacer or your own HTML.</li>
+    </ul>
+
+    <h2 id="moving">Moving and aligning</h2>
+    <p>There are two ways to drag, switched in the top bar or with <kbd>M</kbd>:</p>
+    <ul>
+      <li><strong>Free move</strong> (the default) drags anything anywhere. It snaps to other layers' edges and centres and to the layout grid, with guide lines and its position as it goes. Hold <kbd>⇧</kbd> to lock one direction and <kbd>⌘</kbd> to drag without snapping. The page's layout stays intact: the move is saved for the size you're editing.</li>
+      <li><strong>Reorder</strong> moves a layer to a new place in the page's layout: before, after or inside another one. The layers panel takes drops the same way.</li>
+    </ul>
+    <p><kbd>G</kbd> shows a layout grid (12 columns on Desktop, 8 on Tablet, 4 on Phone). Hold <kbd>⌥</kbd> and point at another layer to see the distance between them. Select several layers with <kbd>⇧</kbd> click or by dragging a box, then align or space them evenly from the panel.</p>
+
+    <h2 id="drawing">Drawing</h2>
+    <p>The toolbar has the tools you'd expect from a design app: Move (<kbd>V</kbd>), Hand (<kbd>H</kbd>), Frame (<kbd>F</kbd>), Rectangle (<kbd>R</kbd>), Ellipse (<kbd>O</kbd>), Line (<kbd>L</kbd>), Pen (<kbd>P</kbd>), Pencil, Text (<kbd>T</kbd>) and Image (<kbd>I</kbd>). What you draw lands inside the container under the pointer and exports like the rest of the page.</p>
+
+    <h2 id="right-click">The right click menu</h2>
+    <p>Right click any layer for copy, cut and paste (a copied layer pastes into other projects too), copy as HTML, CSS or React, group and frame, auto layout, bring forward or send back, copy and paste style, reset changes, show or hide, lock, rename, flip, delete and <strong>Ask AI</strong>. Each item shows its shortcut.</p>
+
+    <h2 id="saving">Saving, undo and preview</h2>
+    <ul>
+      <li>Studio saves as you go, in this browser. <kbd>⌘</kbd> <kbd>Z</kbd> undoes and <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> redoes.</li>
+      <li><strong>Animations</strong> in the top bar plays the page's motion on the canvas.</li>
+      <li><strong>Preview</strong> opens the page in a new tab with your changes, real scrolling and animations.</li>
+      <li><strong>Export</strong> makes the files. See <a href="/docs/exports">Export formats</a>.</li>
+    </ul>
+    <div class="docs-note warn">{{icon:triangle-alert}}<p>Projects are saved in this browser only. They don't follow you to another computer, and removing StyleLift from Chrome deletes them, so export anything you want to keep.</p></div>
+
+    <h2 id="shortcuts">All the shortcuts</h2>
+    <p>Press <kbd>?</kbd> in Studio for the full list. Every icon button also shows its shortcut when you point at it.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

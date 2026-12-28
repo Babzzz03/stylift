@@ -91,7 +91,7 @@ ok(/xml/.test(smr.headers.get("content-type")) && sitemap.startsWith("<?xml"), "
 // (and the kits gallery: /kits and a page per kit, made from web/kits, checked in verify-kits.mjs)
 const kitLocs = locs.filter((u) => /\/kits(\/[a-z0-9-]+)?$/.test(u));
 ok(locs.length - kitLocs.length === indexable.length && indexable.every(({ route }) => locs.includes(SITE + (route ? "/" + route : "/"))), `sitemap lists every indexable page (${locs.length - kitLocs.length}, and ${kitLocs.length} of the kits gallery)`);
-ok(!locs.some((u) => /\/(404|account|partners|case-studies)$/.test(u)), "sitemap leaves out the 404, noindex pages and moved addresses");
+ok(!locs.some((u) => ["404", "account", "partners", "scouts", "partners/apply", "case-studies"].some((r) => u === `${SITE}/${r}`)), "sitemap leaves out the 404, noindex pages and moved addresses");
 ok([...sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].every((m) => /^\d{4}-\d{2}-\d{2}$/.test(m[1])), "lastmod dates are W3C dates");
 const llms = await (await get("/llms.txt")).text();
 const links = [...llms.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);

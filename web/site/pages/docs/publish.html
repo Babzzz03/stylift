@@ -1,0 +1,47 @@
+<!-- {"title": "Preview and publish to Netlify, Vercel or GitHub | StyleLift Docs", "description": "Preview a StyleLift export in a browser tab without unzipping it, then publish it to your own Netlify or Vercel account for an https link, or push it to GitHub.", "page": "docs", "crumb": "Preview and publish", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Export and share</span></nav>
+  <header class="docs-head">
+    <h1>Preview and publish</h1>
+    <p class="lead">See an export working in a tab without unzipping anything, then put it online with an https link in your own Netlify or Vercel account, or push it to GitHub.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="your-export">The Your export card</h2>
+    <p>After you export from the side panel, a <strong>Your export</strong> card keeps it ready with <strong>Preview</strong>, <strong>Download again</strong>, <strong>Publish to Netlify</strong>, <strong>Publish to Vercel</strong> and <strong>Push to GitHub</strong>.</p>
+
+    <h2 id="preview">Preview</h2>
+    <p><strong>Preview</strong> opens the export in a new tab at a private address ending in <code>.stylelift.test</code>. Every file the tab asks for is answered from the export held in the panel, inside your browser: nothing is uploaded and nothing is installed. Keep the side panel open while you look.</p>
+    <ul>
+      <li>HTML exports and Live mirrors preview as they'll run online. A whole site mirror lets you move between its pages.</li>
+      <li>React and Next.js projects need a build first. Use <strong>Preview</strong> in Studio to see the page, or publish to Vercel, which builds them.</li>
+      <li>For a Live mirror, the card has an editor for <code>stylelift-custom.css</code>: change it, click <strong>Apply</strong>, and the preview reloads with your styles.</li>
+    </ul>
+    <p>Studio's own <strong>Preview</strong> button opens the page you're editing in a new tab, with your changes, real scrolling and animations.</p>
+
+    <h2 id="connect">Connect your accounts</h2>
+    <p>Publishing uses a personal access token for each service. In StyleLift's Settings, under <strong>Publishing</strong>, paste the token and click <strong>Save and test</strong>:</p>
+    <table>
+      <thead><tr><th>Service</th><th>Where to make the token</th></tr></thead>
+      <tbody>
+        <tr><td>Netlify</td><td>app.netlify.com, User settings, Applications.</td></tr>
+        <tr><td>Vercel</td><td>vercel.com/account/tokens. Add a Team ID only to publish into a team.</td></tr>
+        <tr><td>GitHub</td><td>github.com, Settings, Developer settings: a fine grained token with Administration and Contents set to read and write, or a classic token with the repo scope.</td></tr>
+      </tbody>
+    </table>
+    <p>Tokens are stored only in this browser and sent only to that service. StyleLift's servers never see them.</p>
+
+    <h2 id="publish">Publish</h2>
+    <ul>
+      <li><strong>Netlify and Vercel:</strong> the export goes to your own account and you get an https link. Publishing the same site again updates it, uploading only what changed. Vercel also builds React and Next.js projects.</li>
+      <li><strong>GitHub:</strong> the files are committed to a repository in your account, made on the first push (private by default, set in Settings). Later pushes add a new commit on top.</li>
+    </ul>
+    <div class="docs-note">{{icon:info}}<p>GitHub Pages isn't offered for Live mirrors: they expect to sit at the root of a site, and Pages puts project sites under a folder.</p></div>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

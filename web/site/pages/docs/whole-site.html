@@ -1,0 +1,50 @@
+<!-- {"title": "Capture a whole site into one project | StyleLift Docs", "description": "Capture every page of a site with StyleLift, edit them together in Studio and export an HTML site or a Next.js app with the links between pages kept.", "page": "docs", "crumb": "Capture a whole site", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Capture</span></nav>
+  <header class="docs-head">
+    <h1>Capture a whole site</h1>
+    <p class="lead">StyleLift can visit every page of a site, capture each one and keep them together: one Studio project with a page list, or one export with the links between pages working.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="start">Start a site capture</h2>
+    <ol class="docs-steps">
+      <li><strong>Open the site's start page</strong>Usually the home page. StyleLift starts from the page in your tab.</li>
+      <li><strong>Choose Whole site</strong>In the side panel, click <strong>Get source code: page or whole site</strong>, then <strong>Whole site</strong>.</li>
+      <li><strong>Set the limits</strong><strong>Max pages</strong> (up to 200) and <strong>Link depth</strong> (how many clicks away from the start page, up to 6). <strong>Use sitemap.xml</strong> also reads the site's own list of pages.</li>
+      <li><strong>Pick what to make</strong><strong>Edit site in Studio</strong>, or an export: <strong>Next.js site</strong>, <strong>HTML site</strong>, <strong>Single-file pages</strong> or <strong>Live mirror</strong>.</li>
+    </ol>
+
+    <h2 id="capture-window">The capture window</h2>
+    <p>A separate capture window opens and visits the pages one after another. <strong>Keep it visible</strong>: Chrome pauses animations and lazy loading in windows you can't see. Budget roughly 5 to 10 seconds a page. A bar in the panel shows how far it has got, and <strong>Cancel</strong> stops after the page it's on.</p>
+    <p>Only pages on the same site are visited. Pages behind a login are included only if you're signed in to that site in this browser.</p>
+
+    <h2 id="studio">Editing the site in Studio</h2>
+    <p><strong>Edit site in Studio</strong> opens every page in one project. A <strong>Pages</strong> list sits above the layers: click a page to put it on the canvas. Each page keeps its own changes and its own undo history.</p>
+    <p>When you're done, <strong>Export</strong>, then <strong>Whole site</strong>, gives you the HTML site or the Next.js site with every page's changes in it. Before you ship, open <a href="/docs/links">Links</a> to check where each link goes: it can point them all at your own pages in one step.</p>
+
+    <h2 id="exports">What each site export contains</h2>
+    <table>
+      <thead><tr><th>Export</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td>Next.js site</td><td>A Next.js app with one route per page, components per page and shared pictures and fonts. Links between pages point at the routes.</td></tr>
+        <tr><td>HTML site</td><td>A folder per page with its own HTML and styles, one shared folder of pictures and fonts, and links rewritten so it works offline.</td></tr>
+        <tr><td>Single-file pages</td><td>One self contained HTML file per page, everything embedded.</td></tr>
+        <tr><td>Live mirror</td><td>Every page with the site's own code and files, so 3D scenes and every interaction run as on the original. Only for sites you own or may use. See <a href="/docs/exports#live-mirror">Live mirror</a>.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="tips">Tips</h2>
+    <ul>
+      <li>Start small. Try 5 pages first to check the result, then raise the limit.</li>
+      <li>Use <strong>Link depth</strong> to stay near the start page: depth 1 is the start page and the pages it links to.</li>
+      <li>A slow site or a very long page can stretch the time a lot. Leave the window alone until the bar finishes.</li>
+    </ul>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

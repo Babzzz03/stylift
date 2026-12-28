@@ -1,0 +1,47 @@
+<!-- {"title": "WordPress and Elementor: send pages to your site | StyleLift Docs", "description": "Bring a page into WordPress as an Elementor template, or send chosen sections straight to your site as a template or a draft page with the StyleLift Importer plugin.", "page": "docs", "crumb": "WordPress and Elementor", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Export and share</span></nav>
+  <header class="docs-head">
+    <h1>WordPress and Elementor</h1>
+    <p class="lead">Two ways to bring a page into WordPress: download an Elementor template and import it, or send chosen sections straight to your site with the StyleLift Importer plugin.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="template">Import an Elementor template</h2>
+    <ol class="docs-steps">
+      <li><strong>Export Elementor (.json)</strong>From Studio's <strong>Export</strong> menu (Elementor template) or the side panel's <strong>Get source code</strong>.</li>
+      <li><strong>Import it in WordPress</strong>In your WordPress admin: Templates, Saved Templates, Import Templates, and choose the file.</li>
+      <li><strong>Use it on a page</strong>Insert the template into a page with Elementor.</li>
+    </ol>
+    <p>Each section of the page becomes an Elementor container holding an HTML widget, with the page's styles in the first container. A template imported this way keeps StyleLift's small script, so entrances still play as they scroll into view.</p>
+
+    <h2 id="send">Send to WordPress</h2>
+    <p>With the StyleLift Importer plugin on your site, you can skip the file. Capture a page, click <strong>Send to WordPress</strong> in the side panel, tick the sections you want, and they arrive as an Elementor template or a draft page.</p>
+    <h3>Set it up once</h3>
+    <ol class="docs-steps">
+      <li><strong>Install the plugin</strong>Get the plugin zip from StyleLift's Settings, under WordPress. In WordPress: Plugins, Add New, Upload Plugin, then activate it.</li>
+      <li><strong>Make an Application Password</strong>In WordPress, open your profile (Users, Profile) and create an Application Password.</li>
+      <li><strong>Connect</strong>In StyleLift's Settings, under WordPress, enter your site's address, your username and that password, then click <strong>Save and test connection</strong>.</li>
+    </ol>
+    <p>The password stays in your browser and is sent only to your site.</p>
+    <h3>Options when sending</h3>
+    <ul>
+      <li><strong>Keep these styles from changing the rest of the site</strong> wraps the page's CSS so your theme's header and other pages stay as they are.</li>
+      <li><strong>Copy images into the Media Library</strong> downloads up to 60 of the page's pictures into WordPress and points the page at the copies.</li>
+    </ul>
+
+    <h2 id="good-to-know">Good to know</h2>
+    <ul>
+      <li>Sections arrive as HTML widgets: faithful, and editable as HTML, but not turned into Elementor's own headings, buttons and images.</li>
+      <li>Sending needs an account allowed to post raw HTML in WordPress (Administrators and Editors on a single site).</li>
+      <li>For safety, the plugin strips scripts on the way in. Entrances then play on load instead of as they scroll into view. A template you download and import by hand keeps the script.</li>
+      <li>Scroll animations need the container with the page's styles imported too.</li>
+    </ul>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

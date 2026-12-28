@@ -1,0 +1,59 @@
+<!-- {"title": "StyleLift for AI assistants: the MCP server | StyleLift Docs", "description": "Connect StyleLift to Claude Code, Claude Desktop or Gemini CLI through MCP so your assistant can export pages and sites and read their design systems.", "page": "docs", "crumb": "AI assistants (MCP)", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>More</span></nav>
+  <header class="docs-head">
+    <h1>AI assistants (MCP)</h1>
+    <p class="lead">StyleLift's MCP server lets an AI assistant on your computer use StyleLift as a tool: export a page or a whole site, or read a page's design system before it builds something new.</p>
+  </header>
+  <div class="prose docs-prose">
+    <div class="docs-note">{{icon:info}}<p>The MCP server is in early access. <a href="/contact">Write to us</a> to get it.</p></div>
+
+    <h2 id="tools">The tools</h2>
+    <table>
+      <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>stylelift_export_page</code></td><td>Captures a page and exports it as HTML, React, Next.js, Elementor, Figma, a single file or a Live mirror.</td></tr>
+        <tr><td><code>stylelift_export_site</code></td><td>Exports every page of a site, linked together, as HTML or a Next.js app.</td></tr>
+        <tr><td><code>stylelift_design_system</code></td><td>Reads a page's design system and returns DESIGN.md, a Tailwind theme, CSS variables or design tokens.</td></tr>
+        <tr><td><code>stylelift_setup_check</code></td><td>Checks that everything is connected and says what's missing.</td></tr>
+      </tbody>
+    </table>
+    <p>Exports are saved on your computer, in a StyleLift folder in your home folder, one folder per site.</p>
+
+    <h2 id="setup">Set it up</h2>
+    <p>The server is a small program that runs on your computer with Node.js. Point your assistant at it once.</p>
+    <h3>Claude Code</h3>
+<pre>claude mcp add stylelift -- node /path/to/stylelift-mcp/server.mjs</pre>
+    <h3>Claude Desktop</h3>
+    <p>Open Settings, then Developer, then Edit Config, and add:</p>
+<pre>{
+  "mcpServers": {
+    "stylelift": {
+      "command": "node",
+      "args": ["/path/to/stylelift-mcp/server.mjs"]
+    }
+  }
+}</pre>
+    <h3>Gemini CLI</h3>
+    <p>Add the same <code>mcpServers</code> block to <code>~/.gemini/settings.json</code>.</p>
+    <p>Then ask your assistant to run <code>stylelift_setup_check</code>. It says whether StyleLift is ready and which browser it's using.</p>
+
+    <h2 id="prompts">What to ask</h2>
+    <ul>
+      <li><em>"Get the DESIGN.md of my portfolio site and build a pricing page in that style."</em></li>
+      <li><em>"Export our marketing site as a Next.js project into ./site."</em></li>
+      <li><em>"Read the design system of our settings screen and turn it into a Tailwind theme."</em></li>
+      <li><em>"Export our landing page to Figma so the design team can start the redesign from it."</em></li>
+    </ul>
+    <p>StyleLift does the measuring and your assistant does the building. The longer walk through is on the blog: <a href="/blog/stylelift-mcp">Give your AI assistant a designer's eye</a>.</p>
+
+    <div class="docs-note warn">{{icon:shield-check}}<p>An assistant will point StyleLift at any address you give it. The usual rule applies: only pages you own or have permission to use.</p></div>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

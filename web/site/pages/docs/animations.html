@@ -1,0 +1,53 @@
+<!-- {"title": "Animations: what StyleLift keeps and how to add your own | StyleLift Docs", "description": "Which animations StyleLift records from a page and replays in exports, what comes across as a picture, and how to add scroll, hover, load and loop motion in Studio.", "page": "docs", "crumb": "Animations", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Studio</span></nav>
+  <header class="docs-head">
+    <h1>Animations</h1>
+    <p class="lead">StyleLift records a page's motion while it captures and replays it in Studio and in every export, mostly as plain CSS. You can also give any layer motion of your own.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="what-comes-across">What comes across from the page</h2>
+    <ul>
+      <li><strong>Entrances:</strong> things that fade, slide or scale in as they scroll into view, including Framer and Webflow entrances and split text that comes in word by word.</li>
+      <li><strong>Scroll effects:</strong> parallax, motion tied to the scroll position, words that light up as you scroll, progress bars and pinned sections.</li>
+      <li><strong>The intro:</strong> a hero's opening animation or a loader, when <strong>Replay the intro</strong> is on.</li>
+      <li><strong>Hovers:</strong> CSS hover effects, and hover effects run by the site's scripts, which StyleLift records by moving the pointer over each element.</li>
+      <li><strong>Loops:</strong> tickers, marquees, spinning and floating elements.</li>
+      <li><strong>Media:</strong> videos, embedded players, Lottie and Rive animations, and 3D scenes (kept running with <strong>Keep 3D scenes live</strong>, or as a picture).</li>
+    </ul>
+    <p>Most of this is written as CSS. What CSS can't do, such as starting an entrance when it scrolls into view, uses a small script of about 1 KB that ships with the HTML, React and Next.js exports. Without it, everything simply plays on load, so nothing is ever left hidden. Motion respects your visitors' reduced motion setting.</p>
+
+    <h2 id="limits">What doesn't come across exactly</h2>
+    <ul>
+      <li><strong>Carousels and rotating content</strong> driven by timers are kept at one moment: the result shows one slide, not the rotation. Turn on <strong>Keep scripts</strong>, or use a <a href="/docs/exports#live-mirror">Live mirror</a>, to keep them working.</li>
+      <li><strong>Fully generated WebGL</strong> that can't be kept live comes across as a picture.</li>
+      <li><strong>Steps of a pinned scroll story</strong> are replayed only if they changed while StyleLift scrolled the page.</li>
+      <li><strong>Interactions</strong> written in script, like menus that open on click, need <strong>Keep scripts</strong> or a Live mirror.</li>
+    </ul>
+    <p>We publish how we check this, and the sites that still beat us, in <a href="/blog/how-we-measure">How we measure</a>.</p>
+
+    <h2 id="play">Seeing them in Studio</h2>
+    <p>Studio's artboards run no scripts, which keeps editing safe. Click <strong>Animations</strong> in the top bar to play the page's motion on the canvas, or <strong>Preview</strong> to open the page in a tab with real scrolling.</p>
+
+    <h2 id="add-your-own">Add motion of your own</h2>
+    <p>Select a layer and open the <strong>Animate</strong> section in the Design tab (or <strong>Animate</strong> in the right click menu). Choose when it moves:</p>
+    <table>
+      <thead><tr><th>When</th><th>Choices</th></tr></thead>
+      <tbody>
+        <tr><td>Scrolls into view</td><td>Fade, slide up, down, left or right, zoom, pop, blur in, flip up, rotate in, wipe, reveal, text word by word</td></tr>
+        <tr><td>Page load</td><td>The same set, played as the page opens</td></tr>
+        <tr><td>While scrolling</td><td>Motion tied to the scroll position</td></tr>
+        <tr><td>Hover</td><td>Lift, grow, press in, tilt, dim, shadow, magnetic, 3D tilt</td></tr>
+        <tr><td>Loop</td><td>Float, pulse, spin, bounce, wiggle, sway, fade in and out</td></tr>
+      </tbody>
+    </table>
+    <p>Set the duration, delay, easing (smooth, spring and others), distance, and a stagger so a row's items come in one after another. <strong>Play</strong> previews it on every artboard. Like every change, motion can differ by screen size, for example off on Phone.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

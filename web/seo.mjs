@@ -21,6 +21,7 @@ const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 
 // where a page belongs: the breadcrumb under Home, and the section of llms.txt it's listed in
 const SECTIONS = [
+  [/^docs(\/|$)/, "Docs"],
   [/^blog(\/|$)/, "Blog"],
   [/^stylelift-vs-/, "Comparisons"],
   [/^(capture-|figma-to-)/, "Guides"],
@@ -128,7 +129,7 @@ export function sitemapXml(site, pages) {
 
 /** llms.txt: the hand-written introduction (site/llms.md), then every public page as a link with its description. */
 export function llmsTxt(site, pages, intro) {
-  const groups = new Map(["Product", "Guides", "Kits", "Comparisons", "Blog", "Optional"].map((s) => [s, []]));
+  const groups = new Map(["Product", "Docs", "Guides", "Kits", "Comparisons", "Blog", "Optional"].map((s) => [s, []]));
   for (const { route, meta } of pages) {
     if (route === "404" || !indexed(meta)) continue;
     groups.get(sectionOf(route)).push({ route, meta });

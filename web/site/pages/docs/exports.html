@@ -1,0 +1,55 @@
+<!-- {"title": "Export formats: HTML, React, Next.js, Elementor, Figma | StyleLift Docs", "description": "What you get in each StyleLift export: an HTML project, React (Vite), Next.js, a single HTML file, an Elementor template, Figma layers or a Live mirror, and which to pick.", "page": "docs", "crumb": "Export formats", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Export and share</span></nav>
+  <header class="docs-head">
+    <h1>Export formats</h1>
+    <p class="lead">Every export starts from the same page: your Studio changes, your Brand Kit, added pictures and shapes, and the recorded animations. What changes is the shape of the files.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="where">Where to export from</h2>
+    <ul>
+      <li><strong>Studio:</strong> the <strong>Export</strong> menu in the top bar, with your changes included.</li>
+      <li><strong>The side panel:</strong> <strong>Get source code: page or whole site</strong> lists the same formats, for a page you don't need to edit first.</li>
+    </ul>
+
+    <h2 id="formats">The formats</h2>
+    <table>
+      <thead><tr><th>Export</th><th>What you get</th><th>Pick it when</th></tr></thead>
+      <tbody>
+        <tr><td>HTML (.zip)</td><td><code>index.html</code>, <code>styles.css</code> and an <code>assets</code> folder of pictures, fonts and media, as real files.</td><td>You want plain files to open in VS Code, host anywhere or hand over.</td></tr>
+        <tr><td>React (.zip)</td><td>A Vite and React project with one component per section, named after the page's own sections (Hero, Pricing, Footer).</td><td>The page is becoming part of a React app.</td></tr>
+        <tr><td>Next.js (.zip)</td><td>A Next.js App Router project: layout with the page's title and icons, the page, one component per section, global CSS and public assets.</td><td>You build with Next.js or deploy to Vercel.</td></tr>
+        <tr><td>HTML file</td><td>One self contained <code>.html</code> file with everything embedded.</td><td>You need a single file to email, archive or attach.</td></tr>
+        <tr><td>Elementor (.json)</td><td>An Elementor template: each section becomes a container holding an HTML widget.</td><td>The page is going into WordPress. See <a href="/docs/wordpress">WordPress and Elementor</a>.</td></tr>
+        <tr><td>Copy to Figma</td><td>The page as Figma layers on your clipboard, ready to paste.</td><td>A designer will take it from here. See <a href="/docs/figma">Copy to Figma</a>.</td></tr>
+        <tr><td>Figma (.zip)</td><td>The page as Figma layers with colour variables and text styles, opened with the StyleLift plugin for Figma.</td><td>The page is very large, or you want variables and styles.</td></tr>
+        <tr><td>Live mirror (.zip)</td><td>The site's own page, code and files, so everything runs as on the original.</td><td>You need 3D scenes and every interaction exactly as they are. Read the note below.</td></tr>
+      </tbody>
+    </table>
+    <p>The side panel also offers <strong>Raw HTML</strong> (the captured document as it is, with pictures still loading from the web) and <strong>.jsx</strong> (the page body as one React component). For whole sites there are <strong>Next.js site</strong>, <strong>HTML site</strong> and <strong>Single-file pages</strong>, covered in <a href="/docs/whole-site">Capture a whole site</a>.</p>
+
+    <h2 id="code">The code you get</h2>
+    <ul>
+      <li><strong>Readable.</strong> Laid out to be read and worked on, with sections split into named components in React and Next.js.</li>
+      <li><strong>Works offline.</strong> Pictures, fonts and media are saved beside the code. Anything that couldn't be downloaded keeps its web address and is listed in the project's README.</li>
+      <li><strong>Static by default.</strong> The site's own scripts are left out unless you turn on <strong>Keep scripts</strong> when capturing. Animations still play, from CSS and StyleLift's small trigger script.</li>
+      <li><strong>Plain React.</strong> Components take no props, and in Next.js they stay server components unless one needs to run in the browser.</li>
+    </ul>
+
+    <h2 id="live-mirror">Live mirror</h2>
+    <p>A Live mirror keeps the site's own code and files untouched, byte for byte, so 3D scenes, physics, smooth scrolling, cursor effects and every interaction run exactly as on the original. Open it by dragging the unzipped folder onto Netlify Drop, uploading it to any static host, or running <code>node server.mjs</code> inside it. Your own changes go in <code>stylelift-custom.css</code> and <code>stylelift-custom.js</code>.</p>
+    <p>What doesn't come along: anything the site's servers work out live, such as logins, carts, checkout, search, forms and live data, and files the page never loaded during the capture.</p>
+    <div class="docs-note warn">{{icon:shield-check}}<p>A Live mirror contains the site's actual code and files. Make one only of sites you own or have permission to use.</p></div>
+
+    <h2 id="after">After you export</h2>
+    <p>After an export from the side panel, a <strong>Your export</strong> card keeps it ready: preview it in a tab, download it again, or publish it to Netlify, Vercel or GitHub. See <a href="/docs/publish">Preview and publish</a>.</p>
+    <p>Which formats your plan includes is on the <a href="/pricing">pricing page</a>.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

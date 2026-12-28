@@ -1,0 +1,52 @@
+<!-- {"title": "Read a page's design system: DESIGN.md, Tailwind, tokens | StyleLift Docs", "description": "Measure a page's colours, type, spacing, radii and shadows and get them as DESIGN.md, a Tailwind v4 theme, CSS variables or design tokens. Or take one section apart.", "page": "docs", "crumb": "Read a design system", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Capture</span></nav>
+  <header class="docs-head">
+    <h1>Read a design system</h1>
+    <p class="lead">Sometimes you don't need the page, you need what it's made of: its colours, fonts, sizes, spacing, corners and shadows. StyleLift measures them from the page as the browser draws it and writes them out in the formats you build with.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="extract">Extract from page</h2>
+    <p>Open the page and the side panel, then click <strong>Extract from page</strong>. You get five tabs, all made from the same measurements:</p>
+    <table>
+      <thead><tr><th>Tab</th><th>What's in it</th></tr></thead>
+      <tbody>
+        <tr><td>DESIGN.md</td><td>A readable design brief: the colour palette with each colour's role, the type scale per font (weights, sizes, line height, letter spacing), and do and don't guidelines.</td></tr>
+        <tr><td>Tailwind v4</td><td>A <code>@theme</code> block with colours, fonts, radii, shadows and spacing, ready to paste into your CSS.</td></tr>
+        <tr><td>CSS Variables</td><td>The page's own custom properties plus the measured palette, as <code>:root</code> variables.</td></tr>
+        <tr><td>Design Tokens</td><td>The same values as design tokens in JSON, in the W3C format that token tools read.</td></tr>
+        <tr><td>Assets</td><td>The fonts, pictures, videos and 3D models the page uses, with links and thumbnails.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Compact</strong> and <strong>Extended</strong> switch between a short version and the full one. <strong>Copy</strong> copies the open tab, and <strong>.md</strong> downloads DESIGN.md as a file.</p>
+    <div class="docs-note">{{icon:info}}<p>Every value comes from the page itself, never from a guess. That's what makes DESIGN.md useful to hand to an AI assistant: it builds in the site's real colours and type instead of near misses.</p></div>
+
+    <h2 id="write-it-up">Write it up with AI</h2>
+    <p>After an extract, <strong>Write it up with AI</strong> adds names, roles, notes and guidance to DESIGN.md, written from the measurements. The values themselves don't change. It costs 1 <a href="/docs/account#credits">AI credit</a> when you're signed in (sign in under Studio's AI tab), or uses your own DeepSeek key if you've added one in Settings.</p>
+
+    <h2 id="inspect">Inspect a component</h2>
+    <p>Click <strong>Inspect a component</strong>, then click any section or card on the page. StyleLift takes that part apart:</p>
+    <ul>
+      <li><strong>Guide:</strong> how it's built (grids, layers, masks, blends, 3D), how it moves, and a step by step guide to building it again.</li>
+      <li><strong>Structure:</strong> an outline of its elements and classes.</li>
+      <li><strong>Animations:</strong> its keyframes, transitions and the hover or focus rules that set them off.</li>
+      <li><strong>Code:</strong> its cleaned HTML and the CSS that matters, element by element.</li>
+      <li><strong>Tokens:</strong> the colours, gradients, radii, shadows and spacing used inside it.</li>
+    </ul>
+    <p>With your own DeepSeek key in Settings, <strong>Explain with DeepSeek</strong> narrates how the component works.</p>
+
+    <h2 id="visual-editor">Visual editor</h2>
+    <p><strong>Visual editor</strong> restyles the live page in your tab. Click an element and change its colour, type, spacing, shape and effects, or write your own CSS. Changes show at once, survive the page redrawing itself, and come back when you reload. <strong>Edits on this site</strong> lists them, so you can reset one or all, and you can download them as a CSS file. They're also included when you capture the page.</p>
+    <p>For real editing, with layers, screen sizes and exports, use <a href="/docs/studio">Studio</a> instead.</p>
+
+    <h2 id="mcp">From your AI assistant</h2>
+    <p>The same design system is available to Claude, Gemini and other assistants through StyleLift's <a href="/docs/mcp">MCP server</a>, so you can ask for "a pricing page in the style of this site" and the assistant reads the real values first.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

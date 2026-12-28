@@ -1,0 +1,49 @@
+<!-- {"title": "AI edits in Studio: change a page by saying how | StyleLift Docs", "description": "Pick a section or some text in StyleLift Studio, say what to change, and keep or undo the result. What the AI can change, what it costs in credits, and what it sees.", "page": "docs", "crumb": "AI edits", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Studio</span></nav>
+  <header class="docs-head">
+    <h1>AI edits</h1>
+    <p class="lead">Pick part of the page, say what you want ("make this section darker", "rewrite this for dentists"), and the AI changes it on the canvas. You keep it, or undo it in one step.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="how">How to make an AI edit</h2>
+    <ol class="docs-steps">
+      <li><strong>Sign in</strong>Open the <strong>AI</strong> tab in Studio and sign in with your email (we send a code) or with Google. Your credits show at the top of the tab.</li>
+      <li><strong>Pick a part</strong>Select a section, a card or some text on the canvas. Press <kbd>⌘</kbd> <kbd>K</kbd>, or right click and choose <strong>Ask AI</strong>.</li>
+      <li><strong>Say what to change</strong>Describe it in plain words. The tab shows what the edit will cost before you send it.</li>
+      <li><strong>Keep it or undo it</strong>The change appears on the canvas. <kbd>⌘</kbd> <kbd>Z</kbd> undoes the whole edit, and each answer's card can undo or redo just what the AI changed.</li>
+    </ol>
+
+    <h2 id="what-it-can-change">What it can change</h2>
+    <ul>
+      <li><strong>Looks:</strong> colours, backgrounds and gradients, borders, corners, shadows, fonts and type sizes, spacing, sizes and layout direction.</li>
+      <li><strong>Words:</strong> headings, paragraphs, buttons and labels. Words that are styled differently, like a highlighted phrase, keep their styling in the rewrite.</li>
+    </ul>
+    <p>It can't change where links point, add scripts or markup, or move things out of the page's layout. Every reply is checked before anything is used, and anything outside those limits is left out.</p>
+    <p>StyleLift tidies up after the AI too: hidden copies of the same words (the phone version of a heading, a ticker's repeat) change with them, icons take on a new colour, and text the change made hard to read is adjusted until it reads well.</p>
+    <div class="docs-note">{{icon:info}}<p>The changes are written by an AI model. Read them before you publish, especially rewritten words.</p></div>
+
+    <h2 id="credits">What it costs</h2>
+    <p>Each edit costs credits by how much of the page you picked:</p>
+    <table>
+      <thead><tr><th>Part you picked</th><th>Credits</th></tr></thead>
+      <tbody>
+        <tr><td>Up to 40 items (a card, a heading and its text)</td><td>1</td></tr>
+        <tr><td>Up to 120 items (a section)</td><td>2</td></tr>
+        <tr><td>Up to 300 items (several sections, a small page)</td><td>4</td></tr>
+      </tbody>
+    </table>
+    <p>When a part is too big for a full edit, the AI gets only its words: it can reword all of it, but not change how it looks. To restyle it, pick a smaller part. Past 300 items, the tab asks you to pick a smaller part. If an edit fails or comes back empty, its credits are returned.</p>
+    <p>Free accounts get 15 credits a month, Pro 300 and Team 1,500 shared across the team. Credits start again on the 1st of each month. <a href="/docs/account">Account, plans and credits</a> has more.</p>
+
+    <h2 id="privacy">What the AI sees</h2>
+    <p>Only the part you picked is sent: its items, their own styles and their words, as data. The rest of the page and your other projects stay in your browser. Our server passes the request to DeepSeek, whose AI works out the changes; DeepSeek processes data in China under its own policy. The details are in our <a href="/privacy">privacy policy</a>. Don't send anything you wouldn't want an AI service to read.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

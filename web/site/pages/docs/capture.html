@@ -1,0 +1,54 @@
+<!-- {"title": "Capture a page: what happens and what each option does | StyleLift Docs", "description": "How StyleLift captures a page in your browser: lazy content, three screen sizes, recorded animations, and the six options that change the result.", "page": "docs", "crumb": "Capture a page", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Capture</span></nav>
+  <header class="docs-head">
+    <h1>Capture a page</h1>
+    <p class="lead">A capture turns the page in your tab into a project you can edit: its layout at three screen sizes, its styles, pictures and fonts, and its animations. Here's what happens and what you can change.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="start">Start a capture</h2>
+    <p>Open the page, open the StyleLift side panel and click <strong>Get source code: page or whole site</strong>. Keep <strong>This page</strong> selected. Then either click <strong>Edit in Studio</strong> to edit it first, or pick an export straight away (Next.js, React, HTML, a single HTML file, Elementor, Copy to Figma and more).</p>
+    <p>The capture runs in your own browser. The page and your project don't go to StyleLift's servers, which is why it works on pages behind your login.</p>
+
+    <h2 id="what-happens">What happens during a capture</h2>
+    <ol class="docs-steps">
+      <li><strong>It loads what's hidden</strong>Pictures that load only when you scroll near them, and sections that appear as you scroll, are loaded by scrolling through the page first.</li>
+      <li><strong>It records the motion</strong>Entrances, scroll effects, hovers, tickers, pinned sections and the page's intro are recorded from the live page, so the result can play them again. <a href="/docs/animations">Animations</a> has the details.</li>
+      <li><strong>It measures three sizes</strong>The page is measured at desktop, tablet and phone widths, including layouts a site only builds for one width.</li>
+      <li><strong>It puts your page back</strong>Anything the site changed while StyleLift scrolled it is restored, so your tab looks as it did before.</li>
+    </ol>
+    <div class="docs-note warn">{{icon:triangle-alert}}<p><strong>Keep the tab visible while it works.</strong> Chrome slows down timers and animations in background tabs, which can leave sections half loaded or animations unrecorded. Most pages take under a minute; very heavy pages can take a few.</p></div>
+
+    <h2 id="options">The options</h2>
+    <p>The defaults suit most sites. Change them when a result isn't what you expected.</p>
+    <table>
+      <thead><tr><th>Option</th><th>What it does</th><th>Turn it off when</th></tr></thead>
+      <tbody>
+        <tr><td>Load lazy content</td><td>Scrolls through the page first so lazy pictures and scroll animations fire.</td><td>Rarely. Only for a quick look at the first screen.</td></tr>
+        <tr><td>Reveal hidden entrances</td><td>Shows elements an entrance animation left invisible, so nothing is missing from the result.</td><td>Something that should stay hidden shows up.</td></tr>
+        <tr><td>Remove cookie banners</td><td>Leaves out consent dialogs and the dark backdrop behind them.</td><td>You want the banner in the result.</td></tr>
+        <tr><td>Replay the intro</td><td>Reloads the page once to record its opening animation (hero text, loaders), so the result plays it too.</td><td>The page has no intro, and you want the capture a little faster.</td></tr>
+        <tr><td>Keep 3D scenes live</td><td>HTML, React and Next.js projects keep the page's 3D scenes running from the site's own files instead of a picture. They need a web server to run.</td><td>You'd rather have a still picture of the scene. Use it only on sites you own or may use.</td></tr>
+        <tr><td>Keep scripts</td><td>Keeps the page's own scripts, so menus, carousels and other script driven parts can work when the result is online.</td><td>Leave it off for a clean, static result. That's the default.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="checking">Checking the result</h2>
+    <p>StyleLift checks each capture as it finishes. If a page looks like a bot check, if few pictures loaded in time, or if a stylesheet or a drawing couldn't be read, the panel says so in plain words, so you know whether to trust the result or try again. When a capture scores low, StyleLift tries once more with the page's scripts kept.</p>
+    <p>If the result still isn't right, see <a href="/docs/troubleshooting">Troubleshooting</a>, or click the flag in the panel's top bar to send us a report. You see everything in the report before it's sent, and the page address and the log are optional.</p>
+
+    <h2 id="other-ways">Other ways in</h2>
+    <ul>
+      <li><a href="/docs/whole-site">Capture a whole site</a> to get every page in one project.</li>
+      <li><a href="/docs/design-system">Read a design system</a> when you need the colours, type and spacing rather than the page.</li>
+      <li><a href="/docs/web-capture">Try it on the web</a> from a phone, for public pages.</li>
+    </ul>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>

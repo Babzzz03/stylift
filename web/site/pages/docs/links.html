@@ -1,0 +1,38 @@
+<!-- {"title": "Links: point buttons and links at your own pages | StyleLift Docs", "description": "A captured page still links to its old site. Use Studio's Links dialog to see where every link goes and point them at your own pages in one step.", "page": "docs", "crumb": "Links", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+
+<div class="docs">
+{{include:docs-nav}}
+<article class="docs-main">
+  <nav class="docs-crumbs" aria-label="Breadcrumb"><a href="/docs">Docs</a>{{icon:chevron-right}}<span>Studio</span></nav>
+  <header class="docs-head">
+    <h1>Links</h1>
+    <p class="lead">A captured page keeps its links, which means buttons and menus still go back to the site it came from. The Links dialog shows where every link goes and fixes them before you ship.</p>
+  </header>
+  <div class="prose docs-prose">
+    <h2 id="open">Open the Links dialog</h2>
+    <p>Two ways in:</p>
+    <ul>
+      <li><strong>Export</strong>, then <strong>Links</strong>. The menu says how many links still go back to the original site.</li>
+      <li>Select a link or button, then <strong>All links on this page</strong> in its Link section.</li>
+    </ul>
+
+    <h2 id="fix">Fix them in one step</h2>
+    <p>Links are grouped by where they point. For the ones going back to the old site, choose one of:</p>
+    <ul>
+      <li><strong>Make them paths on your site:</strong> <code>https://oldsite.com/pricing</code> becomes <code>/pricing</code>, so it works wherever you publish.</li>
+      <li><strong>Set them to #:</strong> they stay as links but go nowhere, handy for a prototype.</li>
+      <li><strong>Use my domain:</strong> they point at the same paths on your own address.</li>
+    </ul>
+    <p>In a whole site project, <strong>On all pages</strong> applies the fix to every page at once. Each fix is one undo step per page.</p>
+
+    <h2 id="one-link">Change one link</h2>
+    <p>Select a link or button and type its new address in the <strong>Link</strong> section of the Design tab.</p>
+
+    <h2 id="exports">In your exports</h2>
+    <p>Links you set in Studio are written exactly as you set them in every export. Links you didn't touch behave as before: whole site exports point links between captured pages at the exported pages, and other links keep their full address.</p>
+  </div>
+  <p class="docs-help">Something here doesn't match what you see? <a href="/contact">Tell us</a> and we'll fix the page.</p>
+  <nav class="docs-pager" aria-label="Previous and next"></nav>
+</article>
+<aside class="docs-toc" aria-label="On this page"></aside>
+</div>
