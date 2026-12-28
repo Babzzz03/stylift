@@ -1,0 +1,98 @@
+<!-- {"title": "Give your AI builder your real design system with DESIGN.md | StyleLift", "description": "AI builders guess at colours, fonts and spacing. DESIGN.md hands them the values a live page really uses, measured by StyleLift, so new pages match the ones you have.", "page": "blog", "published_time": "2026-12-28", "modified_time": "2026-12-28", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">AI</span><span>December 28, 2026</span><span>6 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Give your AI builder your real design system with DESIGN.md</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c3"><div class="term" style="width:52%"><b>DESIGN.md</b> › colours, type, spacing, corners<br><b>you</b> › add a pricing page that<br>follows DESIGN.md<br><b>builder</b> › same colours, same type ✓</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>Ask Lovable, v0, Bolt or Claude for "a new page in the style of my site" and you'll usually get something close. A blue that's nearly yours. A font from the same family, one weight off. Spacing from the tool's own defaults. Close is the problem: a page that's almost right looks wrong next to the real one.</p>
+  <p>A better prompt rarely fixes it, because the tool isn't short of instructions. It's short of facts. It can't measure your site, so it guesses. DESIGN.md gives it the measurements.</p>
+
+  <h2>What DESIGN.md is</h2>
+  <p>DESIGN.md is a plain Markdown file that describes a page's design in numbers and words. StyleLift writes it from the page as Chrome draws it, so the values come from the page itself: the colours it really paints, the sizes its text really renders at, the corners and shadows its buttons really have. Nothing in it is guessed from a screenshot.</p>
+  <p>Markdown matters here. Every AI tool reads it, people can read it too, and it fits in a prompt or sits in a project folder next to the code.</p>
+
+  <h2>What's inside</h2>
+  <table>
+    <thead><tr><th>Section</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td>Quick reference</td><td>The handful of values a tool needs first: background, surface, text colours, accents, the main button, fonts, corners and the spacing scale.</td></tr>
+      <tr><td>Colours</td><td>Every colour the page uses, grouped, each with its role and where it shows.</td></tr>
+      <tr><td>Typography</td><td>The fonts, their weights, and the type scale: sizes, line heights and letter spacing.</td></tr>
+      <tr><td>Spacing, corners, shadows</td><td>The spacing scale, the corner radius of each kind of element, and the shadows, borders and gradients.</td></tr>
+      <tr><td>Components</td><td>Buttons, cards and other parts measured from real elements on the page, with their hover and focus rules.</td></tr>
+      <tr><td>Motion</td><td>How long things animate, the easing, and what moves.</td></tr>
+      <tr><td>Guidelines</td><td>Do and don't rules drawn from what the page does.</td></tr>
+      <tr><td>Prompts and tokens</td><td>Ready prompts for AI tools, and the values again as CSS variables (and a Tailwind v4 theme in the extended version).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Getting one</h2>
+  <ol>
+    <li>Open the page in Chrome with the StyleLift extension. It should be your own site, or one you have permission to use.</li>
+    <li>Open the side panel and click <strong>Extract from page</strong>.</li>
+    <li>Open the <strong>DESIGN.md</strong> tab. <strong>Compact</strong> keeps it short, <strong>Extended</strong> gives the full version. <strong>Copy</strong> copies it, and <strong>.md</strong> saves it as a file.</li>
+  </ol>
+  <p>That's on the Free plan. If you'd like it written up, <strong>Write it up with AI</strong> adds names, roles, notes and guidance, written from the measurements. The values themselves don't change. It costs 1 AI credit when you're signed in, or uses your own DeepSeek key.</p>
+
+  <h2>Using it with your builder</h2>
+  <p>How you hand it over depends on the tool, but the idea is the same everywhere: the file goes in, and the prompt points at it.</p>
+  <ul>
+    <li><strong>Chat builders</strong> like Lovable, v0 and Bolt: paste DESIGN.md into the chat with your first prompt for the new page, and ask the builder to follow it.</li>
+    <li><strong>Tools that work on a code folder</strong> like Cursor, Claude Code and Codex: save DESIGN.md in the project and mention it in your prompt. Its "Prompts for AI tools" section has a few ready to use.</li>
+    <li><strong>Tailwind projects:</strong> the <strong>Tailwind v4</strong> tab next to DESIGN.md gives a theme block to paste into your CSS, so the classes your tool writes use the page's own colours, fonts and radii.</li>
+  </ul>
+  <p>Some prompts that work well:</p>
+  <ul>
+    <li><em>"Build a pricing page with three plans. Follow DESIGN.md for every colour, font, size, corner and shadow."</em></li>
+    <li><em>"Restyle this form to match DESIGN.md. Use the primary button exactly as it's described there."</em></li>
+    <li><em>"Before you write any CSS, list the DESIGN.md values you'll use for this section."</em></li>
+  </ul>
+  <p>The last one is worth keeping in mind. Asking the tool to name the values first makes it read the file instead of skimming it, and you can see at a glance if it picked the wrong ones.</p>
+
+  <h2>Why measured beats described</h2>
+  <p>Describe a colour as "deep navy" and ten tools will pick ten different navies. Give them the hex code and they all pick the same one. The same goes for type: "a clean sans serif at a large size" leaves everything open, while a font name, a size, a weight and a line height leave nothing to guess.</p>
+  <p>That's also why DESIGN.md says where each colour shows. A tool that knows a colour is used for borders won't paint a button with it.</p>
+
+  <h2>From your AI assistant, directly</h2>
+  <p>If your assistant supports MCP, it doesn't need you to paste anything. StyleLift's MCP server lets it read a page's design system itself with <code>stylelift_design_system</code>, then build with it. <a href="/blog/stylelift-mcp">Here's how that works</a>.</p>
+
+  <h2>A note on responsible use</h2>
+  <p>Use DESIGN.md on your own sites, or on sites you have permission to use. Learning how a design is put together is fine. Taking someone else's brand, colours and type wholesale and shipping it as your own isn't. <a href="/responsible-use">More here</a>.</p>
+
+  <hr>
+  <p>Every step of Extract from page is in the <a href="/docs/design-system">docs</a>. If you built your site with an AI builder, the guides for <a href="/capture-lovable">Lovable</a>, <a href="/capture-v0">v0</a>, <a href="/capture-bolt">Bolt</a> and <a href="/capture-replit">Replit</a> show what else a capture gives you.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/ai-builder-sites-render-in-the-browser" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Engineering</span><span>December 28, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Why sites made with AI builders look empty to some tools</h3><p style="margin:8px 0;color:var(--muted)">Three of four builder sites we tested sent almost no words until their scripts ran.</p></div>
+      </a>
+      <a class="post" href="/blog/stylelift-mcp" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">AI</span><span>November 29, 2026</span><span>5 min</span></div><h3 style="margin:8px 0">Give your AI assistant a designer's eye with StyleLift's MCP server</h3><p style="margin:8px 0;color:var(--muted)">Let Claude or Gemini read a page's design system before it builds.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Your next page, in your own style</h2>
+      <p class="lead">DESIGN.md is on the Free plan. Add StyleLift to Chrome and extract your first one.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/design-system">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

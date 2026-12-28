@@ -1216,6 +1216,8 @@ html[data-store^="https"] .store-pending { display: none; }
 .rel-card > p { margin-top: 10px; color: var(--muted); font-size: 16px; }
 .rel ul { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 12px; }
 .rel li { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: baseline; font-size: 15.5px; color: var(--ink-2); }
+/* links inside an entry, as in the blog posts */
+.rel li a { color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(79, 106, 230, .35); }
 .kind { justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .kind.new { background: var(--accent-soft); color: var(--accent-2); }
 .kind.better { background: rgba(22, 162, 107, .1); color: var(--ok); }

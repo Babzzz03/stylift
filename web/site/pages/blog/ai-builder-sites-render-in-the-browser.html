@@ -1,0 +1,87 @@
+<!-- {"title": "Why sites made with AI builders look empty to some tools | StyleLift", "description": "We fetched four sites made with Lovable, v0, Bolt and Replit the way simple tools do. Three sent almost no words until their scripts ran. What that means, and how to check your own site.", "page": "blog", "published_time": "2026-12-28", "modified_time": "2026-12-28", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Engineering</span><span>December 28, 2026</span><span>6 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Why sites made with AI builders look empty to some tools</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c2"><div class="term" style="width:52%"><b>sent</b> › &lt;div id="root"&gt;&lt;/div&gt;<br><b>words</b> › 2<br><b>on screen</b> › 281 words<br><b>StyleLift</b> › captured after it draws ✓</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>Paste the link to a site you made with an AI builder into some tools, a link preview, an HTML importer, a "save this page" button, and you might get a title and a blank page back. The site isn't broken. Open it in a browser and everything is there.</p>
+  <p>What's going on is that many of these sites don't arrive as a page. They arrive as instructions for building one, and the browser does the building. Any tool that reads the page without following the instructions sees what was there before: almost nothing.</p>
+
+  <h2>What we measured</h2>
+  <p>We took four public sites, one made with each of Lovable, v0, Bolt and Replit (the builders' own templates where they publish them, and a Replit Agent app from Replit's showcase). For each, we counted two things: the words in the HTML the server sends, which is what a simple tool reads, and the words on screen once the page has drawn in Chrome.</p>
+  <table>
+    <thead><tr><th>Made with</th><th>Words in the HTML sent</th><th>Words on screen</th><th>How it's built</th></tr></thead>
+    <tbody>
+      <tr><td>Lovable</td><td>2</td><td>281</td><td>A Vite app: an empty root element and a script</td></tr>
+      <tr><td>Bolt</td><td>0</td><td>326</td><td>A Vite app: an empty root element and a script</td></tr>
+      <tr><td>Replit</td><td>156</td><td>792</td><td>A Vite app, with part of the page written into the HTML</td></tr>
+      <tr><td>v0</td><td>40</td><td>39</td><td>Next.js: the page is drawn on the server</td></tr>
+    </tbody>
+  </table>
+  <p>We measured on December 28, 2026, so treat the numbers as a snapshot: sites change. The v0 page is a short chat screen, which is why its word counts are small; what matters is that its words arrive with the HTML.</p>
+
+  <h2>Why it happens</h2>
+  <p>Lovable and Bolt build React apps with a tool called Vite. A Vite app ships one small HTML file with an empty element, usually <code>&lt;div id="root"&gt;&lt;/div&gt;</code>, and a script. When the script runs, it builds the page inside that element. Before it runs, the page is the title in the tab and nothing else.</p>
+  <p>v0 builds with Next.js, which by default draws each page on the server first and sends the finished HTML. The scripts still run in the browser, to make the page interactive, but the words are already there for anyone who reads the HTML.</p>
+  <p>Neither approach is wrong. Drawing in the browser is simple to host and fast to build with, which is part of why builders use it. It only matters when something needs to read your page without running it.</p>
+
+  <h2>Who sees the empty version</h2>
+  <ul>
+    <li><strong>Simple tools that fetch a page and read its HTML:</strong> many scrapers, some importers and converters, and "read this link" features.</li>
+    <li><strong>Some AI crawlers,</strong> which read the HTML they're sent without running scripts. To them, a page that draws itself can look empty.</li>
+    <li><strong>Link previews</strong> read the page's meta tags, the title, description and share image in the HTML head. Those can be filled in even when the body is empty, so check them separately.</li>
+  </ul>
+  <p>Google runs scripts before indexing, so it does see pages that draw themselves, though rendering can come later than reading the plain HTML.</p>
+
+  <h2>How to check your own site</h2>
+  <ol>
+    <li>Open your page in Chrome and press <kbd>⌘</kbd> <kbd>U</kbd> (<kbd>Ctrl</kbd> <kbd>U</kbd> on Windows). That shows the HTML your server sends.</li>
+    <li>Search it for a sentence from your page. If it isn't there, the page is drawn in the browser.</li>
+    <li>Look at the head for a <code>&lt;title&gt;</code>, a <code>description</code> meta tag and an <code>og:image</code>. Those are what link previews use.</li>
+  </ol>
+  <p>If your pages need to be readable without scripts, the usual answer is server rendering or prerendering, which frameworks like Next.js do by default. Ask your builder whether it offers either before you change anything by hand.</p>
+
+  <h2>How StyleLift handles it</h2>
+  <p>StyleLift never reads the HTML on its own. It captures a page in a real Chrome, after the page has drawn: it waits for the page to settle, scrolls it so lazy parts load, and records its animations on the way. That's why a capture of a Lovable or Bolt site comes back with its words, fonts and pictures, not an empty frame. In our test, the Lovable, v0 and Bolt exports held every word their live pages showed. The Replit export missed only the words of a demo box that types out examples on a loop, which the copy caught at a different moment.</p>
+  <p>The HTML export is a static page, with every word written into its HTML. For a landing page that rarely changes, that copy can live somewhere the words need to be readable without scripts. Keep in mind it's a copy: it won't update when you change the app, so capture again after big changes.</p>
+
+  <h2>A note on responsible use</h2>
+  <p>Capture sites you own or have permission to use. The four sites above were captured to test StyleLift, and none of their content appears here. <a href="/responsible-use">More here</a>.</p>
+
+  <hr>
+  <p>Built your site with one of these tools? The guides for <a href="/capture-lovable">Lovable</a>, <a href="/capture-v0">v0</a>, <a href="/capture-bolt">Bolt</a> and <a href="/capture-replit">Replit</a> show what a capture gives you.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/design-md-for-ai-builders" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">AI</span><span>December 28, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Give your AI builder your real design system with DESIGN.md</h3><p style="margin:8px 0;color:var(--muted)">Measured values instead of guesses, so new pages match the old ones.</p></div>
+      </a>
+      <a class="post" href="/blog/why-animations-break" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Engineering</span><span>November 30, 2026</span><span>8 min</span></div><h3 style="margin:8px 0">Why copied pages lose their animations</h3><p style="margin:8px 0;color:var(--muted)">The motion isn't in the HTML. Here's how StyleLift records it.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">See what StyleLift captures</h2>
+      <p class="lead">No account needed to try. Paste a link to a public page you own.</p>
+      <div class="ctas"><a class="btn primary lg" href="/#try">Try it free {{icon:chevron-right}}</a><a class="btn ghost lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a></div>
+    </div>
+  </div>
+</section>

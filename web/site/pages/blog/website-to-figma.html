@@ -1,0 +1,101 @@
+<!-- {"title": "Website to Figma: what comes across, and what doesn't | StyleLift", "description": "Copy to Figma turns a live page into layers you paste into Figma. What arrives as editable layers, what arrives as pictures, and when to use the plugin instead.", "page": "blog", "published_time": "2026-12-28", "modified_time": "2026-12-28", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Figma</span><span>December 28, 2026</span><span>7 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Website to Figma: what comes across, and what doesn't</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover"><div class="frames"><i></i><i></i><b>⌘V</b></div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>Most redesigns start with screenshots. Someone captures the live site, drops the pictures into Figma and traces over them, rebuilding text boxes, guessing font sizes, eyedropping colours. It's slow, and the result is a drawing of the site rather than the site.</p>
+  <p>StyleLift turns the page itself into Figma layers. This post is about what that gets you in practice: what arrives as layers you can edit, what arrives as a picture, and where the edges are.</p>
+
+  <h2>Two ways into Figma</h2>
+  <table>
+    <thead><tr><th></th><th>Copy to Figma</th><th>Figma (.zip) with the plugin</th></tr></thead>
+    <tbody>
+      <tr><td>How</td><td>Copy from StyleLift, paste in any Figma file</td><td>Open the .zip with the StyleLift plugin in Figma</td></tr>
+      <tr><td>Plugin needed</td><td>No</td><td>Yes, added once from the zip</td></tr>
+      <tr><td>Layers, text, pictures, Auto Layout</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td>Colour variables and text styles</td><td>No</td><td>Yes</td></tr>
+      <tr><td>Best for</td><td>Most pages, quickly</td><td>Very large pages, or when you want the page's colours and type set up as styles</td></tr>
+    </tbody>
+  </table>
+  <p>Most of this post is about Copy to Figma, since it's the one most people reach for. Both are on Pro.</p>
+
+  <h2>What arrives as layers</h2>
+  <ul>
+    <li><strong>Frames</strong> where the page has boxes, with their fills, borders, corners and shadows.</li>
+    <li><strong>Text you can edit,</strong> in the page's fonts, sizes, weights and colours. Change a headline in Figma the way you'd change any text.</li>
+    <li><strong>Pictures</strong> at the size they're shown on the page, not the size of the file behind them.</li>
+    <li><strong>Vector icons and logos,</strong> as vectors you can recolour.</li>
+    <li><strong>Auto Layout</strong> where the page's own layout works that way, so rows and stacks keep their spacing when you edit them.</li>
+  </ul>
+  <p>To give a sense of scale: on a long agency homepage we use in testing, 10,848 pixels tall, Copy to Figma made 1,006 layers, with 248 texts, 316 frames using Auto Layout, 34 pictures and 131 vectors.</p>
+
+  <h2>What arrives as pictures</h2>
+  <p>Some things on a web page have no Figma layer that can match them: videos, canvases and live 3D, background pictures, and some decorations built from masks and blends. Rather than leave a hole, StyleLift photographs each one as it looks on the page and puts that picture in its place. The layout stays whole, and you can swap the picture later.</p>
+
+  <h2>Motion, at rest</h2>
+  <p>A design file is one still moment, so the page has to be caught at the right one. Before it builds the layers, StyleLift plays the page's motion to its end, the way the page looks once its entrances have played. That avoids the usual problems with web pages caught mid animation:</p>
+  <ul>
+    <li>No half faded text or cards caught on their way in.</li>
+    <li>No empty gaps where a section steps through its content as you scroll.</li>
+    <li>Closed answers in a FAQ stay closed, as they are on screen.</li>
+  </ul>
+
+  <h2>Fonts</h2>
+  <p>Figma can only draw text with fonts it can find. StyleLift names each text layer with a font Figma knows: the page's own font when it's a Google font or one installed on your computer, and the closest common font otherwise. It also uses Figma's own spelling of style names, like Semi Bold, so text doesn't show up as missing just because the page and Figma spell a weight differently.</p>
+  <p>If Figma still reports a missing font, install that font on your computer, and the text switches to it.</p>
+
+  <h2>Every screen size</h2>
+  <p>StyleLift captures a page's tablet and phone layouts too. In Studio, click the artboard you want, Desktop, Tablet or Phone, and copy it. Paste each one into the same Figma file and you have the responsive set side by side.</p>
+
+  <h2>What doesn't come across</h2>
+  <ul>
+    <li><strong>Components and variants.</strong> You get layers, not a component library. Repeated cards arrive as separate frames.</li>
+    <li><strong>Hover and other states.</strong> Each layer shows how its element looks at rest.</li>
+    <li><strong>Motion.</strong> Figma gets the still. The motion itself stays in StyleLift, where it's replayed in the code exports.</li>
+    <li><strong>Styles from Copy to Figma.</strong> Colours and text come across as values on each layer. For colour variables and text styles, use the .zip and the plugin.</li>
+  </ul>
+
+  <h2>And back again</h2>
+  <p>The plugin works in the other direction as well. Select frames in Figma, save them with the plugin as a .stylelift.zip, and open it in Studio with <strong>Open a Figma design</strong>. Each frame becomes a page you can edit and export as HTML, React, Next.js or an Elementor template.</p>
+
+  <h2>A note on responsible use</h2>
+  <p>Use Copy to Figma on your own sites, or on sites you have permission to use. A redesign of your own site, or a client's with their go ahead, is exactly what it's for. <a href="/responsible-use">More here</a>.</p>
+
+  <hr>
+  <p>Every step, including adding the plugin, is in the <a href="/docs/figma">Copy to Figma docs</a>.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/how-we-measure" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Quality</span><span>November 30, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Live page vs. Figma layers: how we measure a 97% match</h3><p style="margin:8px 0;color:var(--muted)">Pixel comparisons, motion recordings and the sites that still trip us up.</p></div>
+      </a>
+      <a class="post" href="/blog/design-md-for-ai-builders" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">AI</span><span>December 28, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Give your AI builder your real design system with DESIGN.md</h3><p style="margin:8px 0;color:var(--muted)">Measured values instead of guesses, so new pages match the old ones.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Start your redesign from the real site</h2>
+      <p class="lead">Capture a page you own and paste it into Figma.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/figma">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>
