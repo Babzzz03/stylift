@@ -2161,9 +2161,16 @@ ${out.join("\n")}
         if (arr && arr.length >= 3 && el instanceof HTMLElement && linked.length < (inGroup ? 600 : 250) && !timerTouched.has(el) && isScrollLinked(el, arr, inGroup, inChrome(el)) && (revealAnchor(el) !== false || inChrome(el))) {
           const pts = Array.from(new Map(arr.map((p) => [p.y, p])).values()).sort((a, b) => a.y - b.y);
           {
-            // static fallback (no scroll timelines): the state when the element is centred
+            // static fallback (no scroll timelines, reduced motion, Copy to Figma): how it looks while it's on screen —
+            // the most visible of the looks it had then, the nearest the centre of those. Centred alone, a reveal the
+            // site plays on a timer as it comes in is often still on its way (stylelift.org's cards and FAQ rested at
+            // 0.63 to 0.94 opacity, a few px low: the timer outlasts a stop of the scroll pass); a parallax layer, its
+            // opacity the same throughout, rests centred as before.
             const centreY = docTop(el) - innerHeight / 2;
-            const rest = pts.reduce((a, b) => (Math.abs(b.y - centreY) < Math.abs(a.y - centreY) ? b : a));
+            const near = pts.filter((p) => Math.abs(p.y - centreY) <= (innerHeight + el.getBoundingClientRect().height) / 2);
+            const pool = near.length ? near : pts;
+            const top = Math.max(...pool.map((p) => p.op));
+            const rest = pool.filter((p) => p.op >= top - 0.01).reduce((a, b) => (Math.abs(b.y - centreY) < Math.abs(a.y - centreY) ? b : a));
             if (cls === null) el.removeAttribute("class"); else el.setAttribute("class", cls);
             el.setAttribute("style", style || "");
             el.style.transform = rest.tf;

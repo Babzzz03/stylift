@@ -20,6 +20,10 @@ const PICTURES = `<!doctype html><meta charset="utf-8"><style>
   @font-face { font-family: Ppgeistmono; src: url(/assets/fonts/geist-mono.woff2) format("woff2"); }
   @font-face { font-family: Weirdchalk; src: url(/sys-font.ttf); }
   @font-face { font-family: Ppchalktest; src: url(/fonts/63cdbd56993f007a925cb11c_PPChalkTest-Book.ttf); }
+  /* one font in a file per alphabet, Cyrillic listed first (as Framer and Google Fonts serve Inter) */
+  @font-face { font-family: Splitchalk; src: url(/split/cyrillic.ttf); unicode-range: U+0400-045F, U+0490-0491; }
+  @font-face { font-family: Splitchalk; src: url(/split/latin.ttf); unicode-range: U+0000-00FF, U+0131, U+2000-206F; }
+  .split { font: 24px Splitchalk, serif; }
   .wiped { font: 24px Ppchalktest, serif; }
   body { margin: 0; font: 16px/1.4 Ppgeistmono, monospace; }
   .row { display: flex; gap: 24px; padding: 24px; align-items: flex-start; }
@@ -34,7 +38,33 @@ const PICTURES = `<!doctype html><meta charset="utf-8"><style>
 </style>
 <div class="row"><canvas id="cv" width="200" height="120"></canvas><iframe id="fr" srcdoc="<body style='margin:0;background:rgb(0,170,80)'></body>"></iframe><div id="bg">Over the picture</div></div>
 <div class="row"><div id="ps"><span>Pseudo box</span></div><svg id="ic" width="48" height="48"><defs><symbol id="sq" viewBox="0 0 10 10"><rect width="10" height="10" fill="rgb(140,60,220)"/></symbol></defs><use href="#sq" width="48" height="48"/></svg><p class="chalk">Chalk words</p><p class="wiped">Wiped words</p><p>Mono words</p></div>
+<div class="row"><p style="font-weight: 600">Mono bold words</p><p class="split">Split words</p><p style="font: 600 20px Inter, sans-serif">Inter semibold words</p><p style="font: 800 20px Inter, sans-serif">Inter extrabold words</p></div>
 <div class="row"><div id="tall"></div><img id="big" width="200" height="150" alt=""></div>
+<!-- masks: a picture fading out at its foot, a decoration fading out to the right, and words under a mask (stay text) -->
+<div class="row"><img id="mimg" width="220" height="110" alt="" src="data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='220' height='110'><rect width='220' height='110' fill='rgb(230,30,30)'/></svg>")}" style="-webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 100%); mask-image: linear-gradient(180deg, #000 30%, transparent 100%)">
+<div id="mdiv" style="width: 260px; height: 90px; background: rgb(20,160,200); -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent); mask-image: linear-gradient(90deg, #000 40%, transparent)"></div>
+<p style="-webkit-mask-image: linear-gradient(90deg, #000 50%, transparent); mask-image: linear-gradient(90deg, #000 50%, transparent)">Masked words</p></div>
+<!-- scroll tracks: a section pinned while the page scrolls 2,200 px past it, and GSAP's spacer the same; a sticky
+     sidebar beside long content is not one -->
+<section id="track" style="height: 2600px"><div style="position: sticky; top: 0; height: 400px; background: rgb(40,40,60); color: white">Pinned words</div><div style="height: 300px"></div></section>
+<p>After the track</p>
+<div class="pin-spacer" id="spacer" style="padding: 0 0 1500px; height: 1800px; box-sizing: border-box"><div style="height: 300px; background: rgb(60,40,40); color: white">Spacer words</div></div>
+<p>After the spacer</p>
+<div style="display: flex; gap: 20px"><aside style="position: sticky; top: 0; height: 100px; align-self: flex-start">Side words</aside><div style="height: 1200px">Long words</div></div>
+<p>After the sidebar</p>
+<!-- an entrance held at its first frame (invisible, blurred) the way the copy's runtime holds one until it scrolls into
+     view, and held again whenever it is below the screen; and an FAQ in <details> -->
+<style>@keyframes sl-in-test { from { opacity: 0; filter: blur(12px); transform: translateY(40px); } } #held { animation: sl-in-test 1.5s ease both; }</style>
+<p id="held">Held words</p>
+<details><summary>Closed question</summary><p>Closed answer</p></details>
+<details open><summary>Open question</summary><p>Open answer</p></details>
+<script>{
+  const held = document.getElementById("held");
+  const anim = () => held.getAnimations().find((a) => a.animationName === "sl-in-test");
+  const hold = () => { const a = anim(); if (a) { a.pause(); a.currentTime = 0; } };
+  hold();
+  addEventListener("scroll", () => { const a = anim(); if (!a) return; if (held.getBoundingClientRect().top > innerHeight) hold(); else if (a.playState !== "running" && a.playState !== "finished") a.play(); });
+}</script>
 <script>const c = document.getElementById("cv").getContext("2d"); c.fillStyle = "rgb(230,30,30)"; c.fillRect(0, 0, 200, 120);
   // a big WebP photo shown small (as most sites serve them)
   const p = document.createElement("canvas"); p.width = 2000; p.height = 1500; const q = p.getContext("2d");
@@ -52,8 +82,11 @@ const wiped = () => {
   }
   return b;
 };
+const asked = [];
 const server = createServer((req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+  asked.push(p);
+  if (p.startsWith("/split/") && existsSync(SYS_FONT)) return void res.writeHead(200, { "content-type": "font/ttf" }).end(readFileSync(SYS_FONT));
   if (p === "/fixture-pictures.html") return void res.writeHead(200, { "content-type": TYPES[".html"] }).end(PICTURES);
   if (p === "/sys-font.ttf" && existsSync(SYS_FONT)) return void res.writeHead(200, { "content-type": "font/ttf" }).end(readFileSync(SYS_FONT));
   if (p === "/fonts/63cdbd56993f007a925cb11c_PPChalkTest-Book.ttf" && existsSync(SYS_FONT)) return void res.writeHead(200, { "content-type": "font/ttf" }).end(wiped());
@@ -162,10 +195,22 @@ await send("Emulation.setDefaultBackgroundColorOverride", {});
 const pst = await ev(`window.__slFigmaPaste.convert({ name: "Pictures" })`);
 const pmsg = decodeFigmaData(parseClipboardHtml(await ev("window.__slFigmaPaste.html()")).fig).message;
 const pnodes = pmsg.nodeChanges || [];
-ok(boxes.length === 6 && pst.shots === 6, `6 parts photographed and given to their layers (found ${boxes.length}, given ${pst.shots})`);
+ok(boxes.length === 8 && pst.shots === 8, `8 parts photographed and given to their layers (found ${boxes.length}, given ${pst.shots})`);
 // a picture's colour at a point, read back from the paste's own bytes
 const pixel = async (bytes, x, y) => ev(`(async () => { const b = await createImageBitmap(new Blob([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString("base64"))}), (c) => c.charCodeAt(0))], { type: "image/png" })); const c = new OffscreenCanvas(b.width, b.height).getContext("2d"); c.drawImage(b, 0, 0); return [...c.getImageData(${x} * b.width, ${y} * b.height, 1, 1).data].slice(0, 3); })()`);
 const near = (a, b) => a && a.every((v, k) => Math.abs(v - b[k]) < 40);
+const alpha = async (bytes, x, y) => ev(`(async () => { const b = await createImageBitmap(new Blob([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString("base64"))}), (c) => c.charCodeAt(0))])); const c = new OffscreenCanvas(b.width, b.height).getContext("2d"); c.drawImage(b, 0, 0); return c.getImageData(Math.min(b.width - 1, ${x} * b.width), Math.min(b.height - 1, ${y} * b.height), 1, 1).data[3]; })()`);
+for (const [what, w, h, solid, faded] of [
+  ["a picture with a mask fading it out", 220, 110, [0.5, 0.1], [0.5, 0.97]],
+  ["a decoration seen through a mask", 260, 90, [0.1, 0.5], [0.97, 0.5]],
+]) {
+  const node = pnodes.find((n) => Math.round(n.size?.x) === w && Math.round(n.size?.y) === h && (n.fillPaints || []).some((f) => f.type === "IMAGE"));
+  const fill = node?.fillPaints.find((f) => f.type === "IMAGE");
+  const bytes = fill && pmsg.blobs[fill.image.dataBlob]?.bytes;
+  const a = bytes ? [await alpha(bytes, ...solid), await alpha(bytes, ...faded)] : null;
+  ok(a && a[0] > 200 && a[1] < 70, `${what}: its picture fades as on the page (${a ? `opacity ${a[0]} → ${a[1]} of 255` : "no picture"})`);
+}
+ok(pnodes.some((n) => n.type === "TEXT" && (n.textData?.characters || "").includes("Masked words")), "words under a mask stay text");
 for (const [what, w, h, points] of [
   ["canvas", 200, 120, [[0.5, 0.5, [230, 30, 30]]]],
   ["embedded page (iframe)", 304, 154, [[0.5, 0.5, [0, 170, 80]]]],
@@ -189,12 +234,54 @@ for (const [what, w, h, points] of [
   const dims = bytes ? await ev(`createImageBitmap(new Blob([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString("base64"))}), (c) => c.charCodeAt(0))])).then((b) => [b.width, b.height])`) : null;
   ok(bytes && bytes[0] === 0xff && bytes[1] === 0xd8 && dims[0] <= 400 && dims[1] <= 300, `a 2000 × 1500 WebP photo shown at 200 × 150 goes as a ${dims ? dims.join(" × ") : "missing"} ${bytes ? (bytes[0] === 0xff ? "JPEG" : "PNG") : ""} (${bytes ? Math.round(bytes.length / 1024) : 0} KB)`);
 }
+{
+  // scroll tracks collapsed in the paste (the page itself as it was afterwards)
+  const key = (g) => `${g.sessionID}:${g.localID}`;
+  const byId = new Map(pnodes.map((n) => [key(n.guid), n]));
+  const top = (n) => { let y = 0; for (let p = n; p; p = p.parentIndex ? byId.get(key(p.parentIndex.guid)) : null) y += p.transform?.m12 || 0; return Math.round(y); };
+  const at = (s) => { const n = pnodes.find((x) => x.type === "TEXT" && (x.textData?.characters || "").includes(s)); return n ? top(n) : NaN; };
+  const gap = (a, b) => at(b) - at(a);
+  ok(gap("Pinned words", "After the track") > 380 && gap("Pinned words", "After the track") < 800, `a pinned section's scroll track is only as tall as the section (${gap("Pinned words", "After the track")} px to what follows, was 2,600)`);
+  ok(gap("Spacer words", "After the spacer") > 280 && gap("Spacer words", "After the spacer") < 500, `GSAP's pin-spacer too (${gap("Spacer words", "After the spacer")} px, was 1,800)`);
+  ok(gap("Side words", "After the sidebar") > 1180, `a sticky sidebar beside long content is left as it is (${gap("Side words", "After the sidebar")} px)`);
+  const back = await ev(`[document.getElementById("track").getBoundingClientRect().height, document.getElementById("spacer").getBoundingClientRect().height]`);
+  ok(back[0] === 2600 && back[1] === 1800, `the page itself is as it was afterwards (${back.join(", ")})`);
+}
+{
+  // every entrance at its end (the layers), closed answers left out
+  const key = (g) => `${g.sessionID}:${g.localID}`;
+  const byId = new Map(pnodes.map((n) => [key(n.guid), n]));
+  const held = pnodes.find((n) => n.type === "TEXT" && (n.textData?.characters || "").includes("Held words"));
+  let op = 1, blur = false;
+  for (let p = held; p; p = p.parentIndex ? byId.get(key(p.parentIndex.guid)) : null) { op *= p.opacity ?? 1; if ((p.effects || []).some((e) => /BLUR/.test(e.type) && e.visible !== false && e.radius > 0.5)) blur = true; }
+  ok(held && op > 0.99 && !blur, `an entrance held at its first frame arrives finished (opacity ${op.toFixed(2)}${blur ? ", blurred" : ""})`);
+  const has = (s) => pnodes.some((n) => n.type === "TEXT" && (n.textData?.characters || "").includes(s));
+  ok(has("Closed question") && !has("Closed answer") && has("Open question") && has("Open answer"), "a closed <details> shows only its summary; an open one all of it");
+}
 const ptexts = pnodes.filter((n) => n.type === "TEXT").map((n) => n.textData?.characters || "");
-ok(ptexts.some((t) => t.includes("Over the picture")) && ptexts.some((t) => t.includes("Pseudo box")), "words over a picture stay editable text");
+{
+  const lost = ["Over the picture", "Pseudo box"].filter((w) => !ptexts.some((t) => t.includes(w)));
+  ok(!lost.length, `words over a picture stay editable text${lost.length ? ` (missing: ${lost.join(", ")}; texts: ${ptexts.slice(0, 12).map((t) => JSON.stringify(t.slice(0, 20))).join(" ")})` : ""}`);
+}
 ok(!pnodes.some((n) => n.type === "TEXT" && /^\s*$/.test(n.textData?.characters || "x")), "no empty text layers");
 const pfont = (s) => pnodes.find((n) => n.type === "TEXT" && (n.textData?.characters || "").includes(s))?.fontName?.family || "none";
 ok(pfont("Mono words") === "Geist Mono", `a page font named by its file: Ppgeistmono → ${pfont("Mono words")}`);
+{
+  // Figma spells Inter's weights with a space ("Semi Bold"): any other name is a missing font, and nothing shows
+  const t = (s) => pnodes.find((n) => n.type === "TEXT" && (n.textData?.characters || "").includes(s));
+  const styles = (n) => [n?.fontName?.style, ...(n?.derivedTextData?.fontMetaData || []).map((m) => m.key?.style), ...(n?.textData?.styleOverrideTable || []).map((o) => o.fontName?.style)].filter(Boolean);
+  const semi = t("Inter semibold"), extra = t("Inter extrabold"), mono = t("Mono bold");
+  ok(semi?.fontName?.family === "Inter" && styles(semi).every((x) => x === "Semi Bold"), `Inter 600 as Figma names it: ${JSON.stringify(styles(semi))}`);
+  ok(styles(extra).length && styles(extra).every((x) => x === "Extra Bold"), `Inter 800 as Figma names it: ${JSON.stringify(styles(extra))}`);
+  ok(styles(mono).length && styles(mono).every((x) => x === "SemiBold"), `other families keep "SemiBold" (Geist Mono 600: ${JSON.stringify(styles(mono))})`);
+  // text carries the shapes of its letters, so it shows even where Figma lacks the font
+  const shaped = (n) => (n?.derivedTextData?.glyphs || []).filter((g) => (pmsg.blobs[g.commandsBlob]?.bytes?.length || 0) > 8).length;
+  ok(shaped(semi) >= 15, `Inter text has the shapes of its letters (${shaped(semi)} of ${semi?.derivedTextData?.glyphs?.length || 0})`);
+}
 if (existsSync(SYS_FONT)) {
+  const split = pnodes.find((n) => n.type === "TEXT" && (n.textData?.characters || "").includes("Split words"));
+  const shapes = (split?.derivedTextData?.glyphs || []).filter((g) => (pmsg.blobs[g.commandsBlob]?.bytes?.length || 0) > 8).length;
+  ok(asked.includes("/split/latin.ttf") && !asked.includes("/split/cyrillic.ttf") && shapes >= 9, `a font in a file per alphabet: the file with the page's letters is the one used (fetched: ${asked.filter((x) => x.startsWith("/split/")).join(", ") || "none"}; ${shapes} letters with shapes)`);
   ok(pfont("Chalk words") === "Chalkduster" && pst.fontsFromPage.includes("Chalkduster"), `a font Figma may not have, by its real name and laid out with the page's file: Weirdchalk → ${pfont("Chalk words")} (from the page: ${pst.fontsFromPage.join(", ")})`);
   ok(pfont("Wiped words") === "PP Chalk Test" && pst.fontsFromPage.includes("PP Chalk Test"), `a font whose names were wiped, by its file's name: Ppchalktest → ${pfont("Wiped words")}`);
 }

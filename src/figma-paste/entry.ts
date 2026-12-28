@@ -21,6 +21,8 @@ interface Face {
   max: number;
   italic: boolean;
   urls: string[];
+  /** the characters its file has (its unicode-range), none when it says nothing: all of them */
+  ranges: [number, number][] | null;
 }
 export interface PasteStats {
   layers: number;
@@ -61,7 +63,7 @@ function pageFaces(): Face[] {
             /* a broken address: skip it */
           }
         }
-        if (family && urls.length) out.push({ family, min: a || 400, max: b || a || 400, italic, urls });
+        if (family && urls.length) out.push({ family, min: a || 400, max: b || a || 400, italic, urls, ranges: rangesOf(st.getPropertyValue("unicode-range")) });
       } else if (r instanceof CSSImportRule) {
         try {
           visit(r.styleSheet?.cssRules, r.styleSheet?.href || base, depth + 1);
@@ -81,6 +83,36 @@ function pageFaces(): Face[] {
     }
   }
   return out;
+}
+
+/** "U+0000-00FF, U+0131, U+02??" → [[0, 255], [305, 305], [512, 767]]; nothing → null (every character) */
+function rangesOf(value: string): [number, number][] | null {
+  const out: [number, number][] = [];
+  for (const part of value.split(",")) {
+    const m = /^\s*u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?\s*$/i.exec(part);
+    if (!m) continue;
+    const lo = parseInt(m[1].replace(/\?/g, "0"), 16), hi = m[2] ? parseInt(m[2], 16) : parseInt(m[1].replace(/\?/g, "f"), 16);
+    if (lo <= hi) out.push([lo, hi]);
+  }
+  return out.length ? out : null;
+}
+/** How many of the page's letters a face's file has. A site often splits one font into a file per alphabet (Latin,
+ *  Cyrillic, Greek…) and lists them in any order: the converter takes one file, so it must be the one with the page's
+ *  letters, or it has no shapes to draw them with and Figma shows nothing where the font is missing. */
+let pageChars: Map<number, number> | null = null;
+function covers(f: Face): number {
+  if (!pageChars) {
+    pageChars = new Map();
+    const text = (document.body?.innerText || "").slice(0, 200000);
+    for (const ch of text) {
+      const c = ch.codePointAt(0)!;
+      if (c > 32) pageChars.set(c, (pageChars.get(c) || 0) + 1);
+    }
+  }
+  if (!f.ranges) return Infinity;
+  let n = 0;
+  for (const [c, count] of pageChars) if (f.ranges.some(([lo, hi]) => c >= lo && c <= hi)) n += count;
+  return n;
 }
 
 const fontFiles = new Map<string, Promise<ArrayBuffer | null>>();
@@ -106,7 +138,8 @@ function makeFontLoader(fromPage: Set<string>, fromLibrary: Set<string>): FontLo
     const mine = faces.filter((f) => f.family.toLowerCase() === name);
     if (mine.length) {
       const miss = (f: Face) => (f.italic === req.italic ? 0 : 1000) + (req.weight < f.min ? f.min - req.weight : req.weight > f.max ? req.weight - f.max : 0);
-      mine.sort((x, y) => miss(x) - miss(y));
+      // (the nearest weight and style; of those, the file with the page's letters)
+      mine.sort((x, y) => miss(x) - miss(y) || Math.sign(covers(y) - covers(x) || 0));
       for (const f of mine)
         for (const url of f.urls) {
           const bytes = await get(url);
@@ -179,7 +212,8 @@ function realFamily(family: string, faces: Face[]): Promise<string | null> {
     realNames.set(
       key,
       (async () => {
-        for (const f of faces.filter((x) => x.family.toLowerCase() === key))
+        // (the file with the page's letters first: the one the converter will take too, so it's fetched once)
+        for (const f of faces.filter((x) => x.family.toLowerCase() === key).sort((x, y) => Math.sign(covers(y) - covers(x) || 0)))
           for (const url of f.urls) {
             const bytes = await getFontFile(url);
             if (!bytes || bytes.byteLength < 100) continue;
@@ -364,13 +398,117 @@ const MEDIA = new Set(["iframe", "video", "canvas", "embed", "object"]);
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
 const frames = (n: number) => new Promise<void>((done) => { const step = () => (n-- <= 0 ? done() : requestAnimationFrame(step)); step(); });
 
+/** Every animation at the end it comes to (entrances played, transitions done) and loops stopped where they are: a
+ *  design is one still moment, and the pictures and the layers must show the same one. The copy's runtime holds each
+ *  entrance at its first frame until its place scrolls into view (and plays it from the start then), so the first time
+ *  the page is scrolled to its end, a screen at a time, and back: every entrance has played and the runtime stops
+ *  watching. Animations that follow the scroll are left at the top of the page, where the design is. */
+let settled = false;
+function finishAll(): void {
+  for (const a of document.getAnimations()) {
+    try {
+      if (a.timeline !== document.timeline) continue;
+      const end = Number(a.effect?.getComputedTiming().endTime);
+      if (Number.isFinite(end) && a.playbackRate > 0) a.finish();
+      else a.pause();
+    } catch {
+      /* one that can't be finished: as it is */
+    }
+  }
+}
+async function settleMotion(): Promise<void> {
+  if (!settled) {
+    settled = true;
+    const end = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+    for (let y = innerHeight; y < end + innerHeight; y += innerHeight) {
+      scrollTo(0, y);
+      await frames(1);
+    }
+    await frames(2);
+    scrollTo(0, 0);
+    await frames(2);
+  }
+  finishAll();
+}
+
+/** Scroll tracks: a box a screen or more taller than the one thing in it, a sticky part that stays on screen while the
+ *  page scrolls past (a section stepping through its content as you scroll, GSAP's pin-spacer). In a design that's
+ *  empty space: for the paste each is only as tall as what it holds, until convert is done. A sticky menu or sidebar
+ *  beside the page's content isn't one (its box holds that content too). */
+let pinsUndo: (() => void) | null = null;
+const blank = (el: Element) => {
+  if ((el.textContent || "").trim() || el.querySelector("img, svg, video, canvas, iframe, picture, object, embed")) return false;
+  const cs = getComputedStyle(el);
+  return cs.backgroundImage === "none" && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) && !parseFloat(cs.borderTopWidth) && !parseFloat(cs.borderBottomWidth) && cs.boxShadow === "none";
+};
+function collapsePins(): number {
+  if (pinsUndo) return 0;
+  const undo: (() => void)[] = [];
+  const set = (el: HTMLElement, prop: string, value: string) => {
+    const was = el.style.getPropertyValue(prop), pri = el.style.getPropertyPriority(prop);
+    el.style.setProperty(prop, value, "important");
+    undo.push(() => (was ? el.style.setProperty(prop, was, pri) : el.style.removeProperty(prop)));
+  };
+  const vh = innerHeight;
+  let n = 0;
+  const tryBox = (box: HTMLElement, own: number, changes: () => void) => {
+    const mark = undo.length;
+    changes();
+    // (only if it worked: a layout that keeps the box tall anyway is left as it was)
+    if (box.getBoundingClientRect().height > own + vh * 0.25) for (const u of undo.splice(mark).reverse()) u();
+    else n++;
+  };
+  // GSAP: the spacer around a pinned part, as tall as the part and the scroll it stays pinned for
+  for (const sp of Array.from(document.querySelectorAll<HTMLElement>(".pin-spacer"))) {
+    const kid = sp.firstElementChild as HTMLElement | null;
+    if (!kid || sp.children.length !== 1 || getComputedStyle(kid).position === "fixed") continue;
+    const own = kid.getBoundingClientRect().height;
+    if (sp.getBoundingClientRect().height - own < vh * 0.5) continue;
+    tryBox(sp, own, () => { set(sp, "height", `${Math.ceil(own)}px`); set(sp, "padding", "0px"); set(sp, "min-height", "0px"); set(sp, "max-height", "none"); });
+  }
+  // CSS: a sticky part that is all its box holds (beside empty spacers that give the box its height)
+  for (const el of Array.from(document.body.querySelectorAll<HTMLElement>("*"))) {
+    if (getComputedStyle(el).position !== "sticky") continue;
+    const box = el.parentElement;
+    if (!box || box === document.body || box === document.documentElement || box.classList.contains("pin-spacer")) continue;
+    const own = el.getBoundingClientRect().height, room = box.getBoundingClientRect().height;
+    if (room - own < vh * 0.5) continue;
+    const spacers: HTMLElement[] = [];
+    let rest = 0;
+    for (const sib of Array.from(box.children) as HTMLElement[]) {
+      if (sib === el) continue;
+      const cs = getComputedStyle(sib);
+      if (cs.display === "none" || cs.position === "absolute" || cs.position === "fixed") continue;
+      if (blank(sib)) spacers.push(sib);
+      else rest += sib.getBoundingClientRect().height;
+    }
+    if (rest > 40) continue;
+    tryBox(box, own + rest, () => {
+      for (const sp of spacers) set(sp, "display", "none");
+      set(box, "height", "auto");
+      set(box, "min-height", "0px");
+    });
+  }
+  pinsUndo = () => { for (const u of undo.reverse()) u(); pinsUndo = null; };
+  return n;
+}
+
+const masked = (el: Element) => {
+  const s = getComputedStyle(el) as CSSStyleDeclaration & { webkitMaskImage?: string };
+  const m = s.maskImage || s.webkitMaskImage || "none";
+  return m !== "none" && m !== "";
+};
 /** what the converter would miss on this element: all of it (media), or what it paints itself (paint) */
 function missed(el: Element): ShotKind | null {
   const tag = el.localName;
   if (MEDIA.has(tag)) return "media";
   if (tag === "svg") return el.querySelector("use, image, text, foreignObject") ? "media" : null;
-  if (el instanceof SVGElement || tag === "img" || el === document.body || el === document.documentElement) return null;
+  // a mask (a picture fading out at its edge, a decoration seen through a gradient): the converter draws it all, with a
+  // hard edge, so it goes as a picture, mask and all. Not a part with words in it: those stay text (without the fade).
+  if (tag === "img") return masked(el) ? "paint" : null;
+  if (el instanceof SVGElement || el === document.body || el === document.documentElement) return null;
   const s = getComputedStyle(el);
+  if (masked(el) && !(el.textContent || "").trim()) return "media";
   if (/url\(/.test(s.backgroundImage)) return "paint";
   for (const p of ["::before", "::after"]) {
     const ps = getComputedStyle(el, p);
@@ -424,15 +562,7 @@ async function addPictures(result: ConvertResult, root: Element): Promise<{ resu
     node.fillPaints = [{ type: "IMAGE", opacity: 1, visible: true, blendMode: "NORMAL", transform: { m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: 0 }, image: { hash: await sha1(s.pic), dataBlob }, imageScaleMode: "STRETCH" }];
     count++;
   }
-  // (a font's names with control characters in them, as a font with wiped names can have: the paste format ends its
-  // words at a zero byte, so one would cut off everything after it)
-  let cleaned = false;
-  for (const n of doc.nodeChanges)
-    for (const k of ["family", "style", "postscript"])
-      if (typeof n.fontName?.[k] === "string" && /[\u0000-\u001f]/.test(n.fontName[k])) {
-        n.fontName[k] = n.fontName[k].replace(/[\u0000-\u001f]/g, "");
-        cleaned = true;
-      }
+  const cleaned = figmaFontNames(doc.nodeChanges);
   if (!count && !cleaned) return { result, count };
   const encoded = encodeFigmaData(result.document);
   return {
@@ -441,13 +571,45 @@ async function addPictures(result: ConvertResult, root: Element): Promise<{ resu
   };
 }
 
+/** Families whose weights Figma spells with a space ("Semi Bold"): of the 1,938 it has, only these (asked of Figma
+ *  itself, December 2026). Every other family, and the converter, spell them "SemiBold"; a name Figma doesn't have is
+ *  a missing font to it. */
+const SPACED_STYLES = new Set(["Inter", "Open Sans Hebrew", "Open Sans Hebrew Condensed"]);
+/** The font names on every text (its own, its letters' own styles, and what Figma reads to lay it out) as Figma has
+ *  them. Also takes out control characters, as a font with wiped names can have: the paste format ends its words at a
+ *  zero byte, so one would cut off everything after it. Whether anything changed. */
+export function figmaFontNames(nodes: Array<Record<string, any>>): boolean {
+  let changed = false;
+  const fix = (f: Record<string, any> | undefined) => {
+    if (!f || typeof f !== "object") return;
+    for (const k of ["family", "style", "postscript"])
+      if (typeof f[k] === "string" && /[\u0000-\u001f]/.test(f[k])) {
+        f[k] = f[k].replace(/[\u0000-\u001f]/g, "");
+        changed = true;
+      }
+    if (SPACED_STYLES.has(f.family) && typeof f.style === "string") {
+      const style = f.style.replace(/\b(Semi|Extra)(Bold|Light)\b/g, "$1 $2");
+      if (style !== f.style) {
+        f.style = style;
+        changed = true;
+      }
+    }
+  };
+  for (const n of nodes) {
+    fix(n.fontName);
+    for (const o of n.textData?.styleOverrideTable || []) fix(o?.fontName);
+    for (const m of n.derivedTextData?.fontMetaData || []) fix(m?.key);
+  }
+  return changed;
+}
+
 let last: ConvertResult | null = null;
 
 declare global {
   interface Window {
     __slFigmaPaste?: {
       convert(opts: { name: string; width?: number }): Promise<PasteStats>;
-      findShots(): ShotBox[];
+      findShots(): Promise<ShotBox[]>;
       shoot(i: number): Promise<boolean>;
       slice(i: number, from: number): Promise<ShotSlice | null>;
       give(i: number, parts: { ex: number; ey: number; data: string }[], scale: number): Promise<boolean>;
@@ -457,30 +619,51 @@ declare global {
   }
 }
 
+/** The whole page at the width it is shown, as one Figma frame named `name` (scroll tracks already collapsed). */
+async function convertNow(name: string, width?: number): Promise<PasteStats> {
+  const fromPage = new Set<string>(), fromLibrary = new Set<string>();
+  const w = Math.round(width || innerWidth);
+  const h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, innerHeight);
+  const swapped = await figmaFonts(document.body);
+  // (what's inside a photographed part is in its picture: the converter leaves it out)
+  const inside = new Set<Element>(), boxes = new Set<Element>();
+  for (const s of shots) {
+    if (!s.pic) continue;
+    if (s.kind === "media") for (const d of Array.from(s.el.querySelectorAll("*"))) inside.add(d);
+    else boxes.add(s.el);
+  }
+  // (a box holding only words would become a text layer, with nowhere for its picture: it stays a frame, its words inside)
+  // (and a closed <details> shows only its summary: the converter would draw the rest over what follows)
+  const classify = (el: Element, kind: ReturnType<typeof defaultClassify>) =>
+    inside.has(el) || el.matches("details:not([open]) > :not(summary)") ? "skip" : kind === "text" && boxes.has(el) ? "frame" : kind;
+  const figma = createFigmaConverter({ fontLoader: makeFontLoader(fromPage, fromLibrary), imageLoader, trace: shots.some((s) => s.pic), classify });
+  last = await figma.convert({ element: document.body, width: w, height: h, name });
+  const pictured = await addPictures(last, document.body);
+  last = pictured.result;
+  return { ...stats(last, w, h, fromPage, fromLibrary), fontsSwapped: swapped, shots: pictured.count };
+}
+
 window.__slFigmaPaste = {
   /** The whole page at the width it is shown, as one Figma frame named `name`. */
   async convert({ name, width }) {
-    const fromPage = new Set<string>(), fromLibrary = new Set<string>();
-    const w = Math.round(width || innerWidth);
-    const h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, innerHeight);
-    const swapped = await figmaFonts(document.body);
-    // (what's inside a photographed part is in its picture: the converter leaves it out)
-    const inside = new Set<Element>(), boxes = new Set<Element>();
-    for (const s of shots) {
-      if (!s.pic) continue;
-      if (s.kind === "media") for (const d of Array.from(s.el.querySelectorAll("*"))) inside.add(d);
-      else boxes.add(s.el);
+    await settleMotion();
+    if (!pinsUndo) {
+      scrollTo(0, 0);
+      await frames(2);
+      collapsePins();
     }
-    // (a box holding only words would become a text layer, with nowhere for its picture: it stays a frame, its words inside)
-    const classify = (el: Element, kind: ReturnType<typeof defaultClassify>) => (inside.has(el) ? "skip" : kind === "text" && boxes.has(el) ? "frame" : kind);
-    const figma = createFigmaConverter({ fontLoader: makeFontLoader(fromPage, fromLibrary), imageLoader, trace: shots.some((s) => s.pic), classify });
-    last = await figma.convert({ element: document.body, width: w, height: h, name });
-    const pictured = await addPictures(last, document.body);
-    last = pictured.result;
-    return { ...stats(last, w, h, fromPage, fromLibrary), fontsSwapped: swapped, shots: pictured.count };
+    finishAll();
+    try {
+      return await convertNow(name, width);
+    } finally {
+      pinsUndo?.();
+    }
   },
-  /** The parts to photograph (media first, then the biggest): call before convert, at the top of the page. */
-  findShots() {
+  /** The parts to photograph (media first, then the biggest): call before convert, at the top of the page. Scroll
+   *  tracks are collapsed from here until convert is done, so the pictures and the layers see the same page. */
+  async findShots() {
+    await settleMotion();
+    collapsePins();
     const found: { el: Element; kind: ShotKind; area: number }[] = [];
     for (const el of Array.from(document.body.querySelectorAll("*"))) {
       const kind = missed(el);
