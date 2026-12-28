@@ -1,0 +1,80 @@
+<!-- {"title":"Lovable to Figma, HTML or Next.js | StyleLift","description":"Capture a site you built with Lovable and take it further: Figma layers for your designer, its design system for your next prompt, and HTML or Next.js that hosts anywhere.","page":"capture-lovable","crumb":"Lovable to Figma and code","image":"/assets/img/hero-glow.webp","modified_time":"2026-12-28"} -->
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="chip" data-reveal>{{icon:lovable}}Lovable to Figma and code</span>
+    <h1 class="h1" data-reveal style="--d:.06s">Take your Lovable site <span class="grad">past the builder</span></h1>
+    <p class="lead" data-reveal style="--d:.12s">Lovable writes the code for your app. StyleLift captures the published page as people see it and gives you what the builder doesn't: layers a designer can open in Figma, the design system measured from the page, and copies that host anywhere.</p>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:zap}}What you get</span>
+      <h2 class="h2">The page, in the forms people work in</h2>
+    </div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:figma}}</span></span><h3>Figma layers for a designer</h3><p>Copy to Figma puts the page on your clipboard as real layers, with Auto Layout, text styles and colour variables. Paste, and redesign from there.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:palette}}</span></span><h3>The design system, measured</h3><p>DESIGN.md, a Tailwind theme, CSS variables and design tokens, read from the live page. Give DESIGN.md to your next prompt and the new pages match.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code-xml}}</span></span><h3>A copy that hosts anywhere</h3><p>HTML and CSS that works offline, a React or Next.js project, or an Elementor template for WordPress, with the animations and the phone layout.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:pen-tool}}</span></span><h3>Edits without a prompt</h3><p>Change words, pictures, spacing and animation timing in Studio, by hand, then export. Or ask the AI tab for the bigger changes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:list-checks}}How it works</span>
+      <h2 class="h2">Three steps, about a minute</h2>
+    </div>
+    <div class="steps" data-stagger=".08">
+      <div class="step" data-reveal><span class="num"><i>1</i>Open</span><h3>Open the published site</h3><p>Open your <code>lovable.app</code> address or your own domain in Chrome with the StyleLift extension. To try it first, paste the address on our <a href="/#try">home page</a>.</p></div>
+      <div class="step" data-reveal><span class="num"><i>2</i>Capture</span><h3>Click Get source code</h3><p>StyleLift scrolls the page, waits for it to settle, and records its animations and its tablet and phone layouts as it goes.</p></div>
+      <div class="step" data-reveal><span class="num"><i>3</i>Take it further</span><h3>Pick where it goes</h3><p>Copy to Figma, choose an export, or open it in Studio first. The <a href="/docs/capture">docs</a> walk through every option.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:info}}Good to know</span>
+      <h2 class="h2">What a capture is, and isn't</h2>
+    </div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:monitor-smartphone}}</span></span><h3>It copies what's on screen</h3><p>Lovable builds React apps with Vite and Tailwind, and they draw themselves in the browser: the HTML a server sends is nearly empty until the scripts run. StyleLift captures the page after it has drawn, so the copy holds the words, pictures, fonts and styles you see, not an empty frame.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code}}</span></span><h3>Your project stays the source</h3><p>Keep building the app where you made it. A capture is a copy of how the pages look, for the work that happens outside the builder.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:shield-check}}</span></span><h3>Yours, or with permission</h3><p>Capture sites you own or have permission to use. Learning from a design is fine; republishing someone else's isn't. <a href="/responsible-use">More here</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:circle-help}}FAQ</span>
+      <h2 class="h2">Lovable sites and StyleLift</h2>
+      <p class="lead">What to expect before you start.</p>
+    </div>
+    <div class="faq-list" data-stagger=".05">
+      <details name="faq" data-reveal open><summary>Can I turn a Lovable site into Figma layers?<i></i></summary><p>Yes, for a site you own or have permission to use. Open it in Chrome with the StyleLift extension, click Get source code, then Copy to Figma, and paste in Figma. You get real layers with Auto Layout, text styles and colour variables. Figma layers are on Pro.</p></details>
+      <details name="faq" data-reveal><summary>Lovable already gives me the code. Why capture the site?<i></i></summary><p>Keep building your app on Lovable's own code and its GitHub sync. StyleLift is for everything around it: a designer who works in Figma, a client who wants the page on WordPress, a static copy for a landing page, or a new project that should look the same.</p></details>
+      <details name="faq" data-reveal><summary>Will sign in, my database and my forms keep working?<i></i></summary><p>They come across as they look, but they run on your project's backend, such as Supabase or Lovable Cloud. In a copy, connect forms to your own form service, and keep anything that needs your data in the original app.</p></details>
+      <details name="faq" data-reveal><summary>Can I reuse the look in a new project?<i></i></summary><p>Click Extract from page and copy DESIGN.md: the palette with each colour's role, the type scale, spacing, corners and shadows, measured from the live page. Paste it into your next prompt in Lovable, v0, Cursor or Claude, and the new pages use the same values. This is on the Free plan.</p></details>
+      <details name="faq" data-reveal><summary>What can I do on the Free plan?<i></i></summary><p>Capture single pages, read their design system, edit them in Studio and export HTML and CSS that works offline. React, Next.js, Elementor, Figma layers and whole site export are on Pro.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Capture your first Lovable page</h2>
+      <p class="lead">No account needed to try. Paste your link and see what StyleLift captures.</p>
+      <div class="ctas"><a class="btn primary lg" href="/#try">Try it free {{icon:chevron-right}}</a><a class="btn ghost lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a></div>
+    </div>
+  </div>
+</section>

@@ -3,6 +3,7 @@
 //   node scripts/capture-page.mjs <page.html | https://…> id1,id2 [--css] [--out copy.html] [--sel "css selector"] [--n 6]
 //     [--why "css selector"]  (what the capture decided about those elements, and why)
 //     [--src dir]  (the engine from another source tree — an older commit's src/, for side-by-side runs)
+//     [--cpu 6]  (the page's processor slowed this many times, as on a busy or slow machine)
 // (a URL is opened as it is — the site itself, without the extension's page-start recorder or live 3D)
 import { build } from "esbuild";
 import { spawn } from "node:child_process";
@@ -13,7 +14,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const [PAGE, IDS = ""] = args.filter((a, i) => !a.startsWith("--") && !["--out", "--sel", "--n", "--why", "--src"].includes(args[i - 1]));
+const [PAGE, IDS = ""] = args.filter((a, i) => !a.startsWith("--") && !["--out", "--sel", "--n", "--why", "--src", "--cpu"].includes(args[i - 1]));
 const REMOTE = /^https?:\/\//.test(PAGE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = mkdtempSync(join(tmpdir(), "sl-cp-"));
@@ -40,6 +41,7 @@ try {
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  if (Number(flag("--cpu")) > 1) await send("Emulation.setCPUThrottlingRate", { rate: Number(flag("--cpu")) });
   await send("Page.navigate", { url: REMOTE ? PAGE : `http://127.0.0.1:${srv.address().port}/` });
   await sleep(REMOTE ? 9000 : 1500);
   if (flag("--why")) await send("Runtime.evaluate", { expression: `window.__slDebugSel = ${JSON.stringify(flag("--why"))}` });

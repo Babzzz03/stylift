@@ -1,0 +1,80 @@
+<!-- {"title":"Bolt to Figma, HTML or Next.js | StyleLift","description":"Capture a site you built with Bolt and take it further: Figma layers for your designer, its design system for your next prompt, and HTML, Next.js or an Elementor template.","page":"capture-bolt","crumb":"Bolt to Figma and code","image":"/assets/img/hero-glow.webp","modified_time":"2026-12-28"} -->
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="chip" data-reveal>{{icon:bolt}}Bolt to Figma and code</span>
+    <h1 class="h1" data-reveal style="--d:.06s">Take your Bolt site <span class="grad">anywhere</span></h1>
+    <p class="lead" data-reveal style="--d:.12s">Bolt lets you download the project it built. StyleLift works from the page you published instead, and turns it into what a project folder can't be: layers in Figma, a measured design system, and versions for WordPress, Next.js or a plain server.</p>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:zap}}What you get</span>
+      <h2 class="h2">The page, in the forms people work in</h2>
+    </div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:figma}}</span></span><h3>Figma layers for a designer</h3><p>Copy to Figma puts the page on your clipboard as real layers, with Auto Layout, text styles and colour variables. Paste, and redesign from there.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:palette}}</span></span><h3>The design system, measured</h3><p>DESIGN.md, a Tailwind theme, CSS variables and design tokens, read from the live page. Give DESIGN.md to your next prompt and the new pages match.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code-xml}}</span></span><h3>A copy that hosts anywhere</h3><p>HTML and CSS that works offline, a React or Next.js project, or an Elementor template for WordPress, with the animations and the phone layout.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:pen-tool}}</span></span><h3>Edits without a prompt</h3><p>Change words, pictures, spacing and animation timing in Studio, by hand, then export. Or ask the AI tab for the bigger changes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:list-checks}}How it works</span>
+      <h2 class="h2">Three steps, about a minute</h2>
+    </div>
+    <div class="steps" data-stagger=".08">
+      <div class="step" data-reveal><span class="num"><i>1</i>Open</span><h3>Open the published site</h3><p>Open your <code>bolt.host</code> address, a Netlify address or your own domain in Chrome with the StyleLift extension. To try it first, paste the address on our <a href="/#try">home page</a>.</p></div>
+      <div class="step" data-reveal><span class="num"><i>2</i>Capture</span><h3>Click Get source code</h3><p>StyleLift scrolls the page, waits for it to settle, and records its animations and its tablet and phone layouts as it goes.</p></div>
+      <div class="step" data-reveal><span class="num"><i>3</i>Take it further</span><h3>Pick where it goes</h3><p>Copy to Figma, choose an export, or open it in Studio first. The <a href="/docs/capture">docs</a> walk through every option.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:info}}Good to know</span>
+      <h2 class="h2">What a capture is, and isn't</h2>
+    </div>
+    <div class="tray tiles" data-stagger=".08">
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:monitor-smartphone}}</span></span><h3>It copies what's on screen</h3><p>Bolt usually builds React apps with Vite, which draw themselves in the browser. StyleLift captures the page once it has drawn and settled, so the copy holds what visitors see: the content, the fonts, the colours and the motion.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:code}}</span></span><h3>Your project stays the source</h3><p>Keep building the app where you made it. A capture is a copy of how the pages look, for the work that happens outside the builder.</p></div>
+      <div class="card" data-reveal><span class="slot"><span class="ic">{{icon:shield-check}}</span></span><h3>Yours, or with permission</h3><p>Capture sites you own or have permission to use. Learning from a design is fine; republishing someone else's isn't. <a href="/responsible-use">More here</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div class="sec-head" data-reveal>
+      <span class="chip">{{icon:circle-help}}FAQ</span>
+      <h2 class="h2">Bolt sites and StyleLift</h2>
+      <p class="lead">What to expect before you start.</p>
+    </div>
+    <div class="faq-list" data-stagger=".05">
+      <details name="faq" data-reveal open><summary>Can I turn a Bolt site into Figma layers?<i></i></summary><p>Yes, for a site you own or have permission to use. Open the published page in Chrome with the StyleLift extension, click Get source code, then Copy to Figma, and paste in Figma. You get layers with Auto Layout, text styles and colour variables. Figma layers are on Pro.</p></details>
+      <details name="faq" data-reveal><summary>Bolt lets me download the code. Why capture the site?<i></i></summary><p>The download is the project as Bolt wrote it, and it's the right place to keep building the app. A capture is the page as it looks: what a designer opens in Figma, what a WordPress site imports, and what a new project copies its design system from.</p></details>
+      <details name="faq" data-reveal><summary>Does it work on bolt.host and Netlify?<i></i></summary><p>Yes. StyleLift captures whatever Chrome can open, so it doesn't matter where the site is hosted. Pages behind a password or sign in can be captured with the extension while you're signed in.</p></details>
+      <details name="faq" data-reveal><summary>Can I reuse the look in my next build?<i></i></summary><p>Click Extract from page and copy DESIGN.md, the measured palette, type scale, spacing, corners and shadows. Paste it into your next prompt in Bolt or any other tool, and the new pages use the same values. This is on the Free plan.</p></details>
+      <details name="faq" data-reveal><summary>What can I do on the Free plan?<i></i></summary><p>Capture single pages, read their design system, edit them in Studio and export HTML and CSS that works offline. React, Next.js, Elementor, Figma layers and whole site export are on Pro.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Capture your first Bolt page</h2>
+      <p class="lead">No account needed to try. Paste your link and see what StyleLift captures.</p>
+      <div class="ctas"><a class="btn primary lg" href="/#try">Try it free {{icon:chevron-right}}</a><a class="btn ghost lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a></div>
+    </div>
+  </div>
+</section>
