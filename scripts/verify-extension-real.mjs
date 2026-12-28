@@ -242,6 +242,8 @@ for (const url of urls) {
       const r = await c.send("Runtime.evaluate", { expression: `navigator.clipboard.read().then(async (items) => { const it = items.find((i) => i.types.includes("text/html")); return it ? await (await it.getType("text/html")).text() : ""; }, (e) => "read failed: " + e.message)`, awaitPromise: true, returnByValue: true, userGesture: true }).catch((e) => ({ result: { value: "read failed: " + e.message } }));
       c.close();
       const clip = r.result?.value || "";
+      // (kept, to decode later or to paste into Figma by hand: <out>/<host>/figma-paste.html)
+      if (/\(figmeta\)/.test(clip)) writeFileSync(join(OUT, host, "figma-paste.html"), clip);
       let layers = 0, texts = 0, frame = null;
       try {
         const { parseClipboardHtml, decodeFigmaData } = await import("@figit/fig-kiwi");

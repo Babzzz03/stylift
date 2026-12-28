@@ -7,7 +7,7 @@
 import { figmaCanvasFrames, figmaSnapshot, type FNode, type FigmaSnapshot } from "../extractor/figma-snapshot";
 import { makePreviewResolver, startPreview, typeOfPath, type PreviewFiles } from "./preview";
 import { strToU8, type ZipEntry } from "./zip";
-import type { PasteStats } from "../figma-paste/entry";
+import type { PasteStats, ShotBox, ShotSlice } from "../figma-paste/entry";
 
 export interface FigmaBundle {
   entries: ZipEntry[];
@@ -76,6 +76,7 @@ export async function copyToFigma(files: PreviewFiles, sourceUrl: string, viewpo
   try {
     say("Turning the copy into Figma layers…");
     await evaluate(code + "\n;true");
+    await photographParts(target, evaluate, say);
     const stats = await evaluate<PasteStats>(`window.__slFigmaPaste.convert(${JSON.stringify({ name, width: viewport.width })})`, 180000);
     if (!stats) throw new Error("The copy couldn't be turned into Figma layers.");
     // the clipboard: written by the copy's own tab, in front and focused, as if clicked there
@@ -86,6 +87,42 @@ export async function copyToFigma(files: PreviewFiles, sourceUrl: string, viewpo
     return { copied, html, stats };
   } finally {
     await close();
+  }
+}
+
+/** The parts Figma's paste format can't carry as layers (embedded pages, videos, canvases, CSS background pictures,
+ *  ::before/::after decorations, SVG icons drawn with <use>): each photographed in the copy's tab with everything else
+ *  hidden, slice by slice when taller than the window, for its layer's picture fill (figma-paste/entry.ts). A part
+ *  that can't be photographed keeps the layer the converter made. */
+async function photographParts(target: chrome.debugger.Debuggee, evaluate: <T>(expression: string, timeout?: number) => Promise<T>, say: Say) {
+  const list = await evaluate<ShotBox[]>("window.__slFigmaPaste.findShots()").catch(() => [] as ShotBox[]);
+  if (!list.length) return;
+  // (no page colour behind a part: its picture keeps its own see-through corners and edges)
+  await chrome.debugger.sendCommand(target, "Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } }).catch(() => {});
+  try {
+    let n = 0;
+    for (const box of list) {
+      say(`Taking pictures of the parts Figma can't draw by itself ${++n}/${list.length}…`);
+      try {
+        await evaluate(`window.__slFigmaPaste.shoot(${box.i})`);
+        const parts: { ex: number; ey: number; data: string }[] = [];
+        for (let from = 0; from < box.h && parts.length < 12; ) {
+          const s = await evaluate<ShotSlice | null>(`window.__slFigmaPaste.slice(${box.i}, ${from})`);
+          if (!s) break;
+          const shot = (await chrome.debugger.sendCommand(target, "Page.captureScreenshot", { format: "png", clip: { x: s.x, y: s.y, width: s.w, height: s.h, scale: box.scale }, captureBeyondViewport: false })) as { data?: string };
+          if (!shot?.data) break;
+          parts.push({ ex: s.ex, ey: s.ey, data: shot.data });
+          if (s.ey + s.h <= from) break; // (no further down: a part fixed to the window)
+          from = s.ey + s.h;
+        }
+        if (parts.length) await evaluate(`window.__slFigmaPaste.give(${box.i}, ${JSON.stringify(parts)}, ${box.scale})`);
+      } catch {
+        /* this part keeps the converter's own layer */
+      }
+    }
+  } finally {
+    await evaluate("window.__slFigmaPaste.shoot(-1)").catch(() => {});
+    await chrome.debugger.sendCommand(target, "Emulation.setDefaultBackgroundColorOverride", {}).catch(() => {});
   }
 }
 
