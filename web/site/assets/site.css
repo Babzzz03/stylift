@@ -1325,7 +1325,11 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
     linear-gradient(90deg, #c7d2fe, #a5b4fc 16%, #c4b5fd 30%, #f5d0fe 44%, #fecdd3 56%, #fed7aa 68%, #fde68a 78%, #bbf7d0 88%, #bfdbfe); }
 [data-theme="dark"] .hero-bg .grid { background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px); }
 [data-theme="dark"] .hero-bg .beam { background: radial-gradient(closest-side, rgba(110, 139, 255, .26), rgba(110, 139, 255, .08) 55%, transparent 76%); }
-[data-theme="dark"] .hero-art { filter: invert(1) hue-rotate(180deg) saturate(1.5) brightness(1.15); mix-blend-mode: screen; opacity: .85; }
+/* (a picture of its own for dark mode, made from the light one by scripts/make-dark-hero.py: black where nothing is
+   drawn, so screen only adds its light to the page; an inverted copy turned the glowing edges into dark lines) */
+.hero-art-dark { display: none; }
+[data-theme="dark"] .hero-art { display: none; }
+[data-theme="dark"] .hero-art.hero-art-dark { display: block; mix-blend-mode: screen; opacity: .85; }
 [data-theme="dark"] .page-head::before { background: radial-gradient(closest-side, rgba(110, 139, 255, .2), transparent 75%); }
 
 /* the framed product shot and the small Studio in the hero */
