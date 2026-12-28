@@ -10,6 +10,8 @@
 // review links: see review.mjs. STYLELIFT_ADMIN_KEY (24+ characters) turns on the admin dashboard (/admin).
 // Sign-in: see auth.mjs (RESEND_API_KEY, STYLELIFT_AUTH_FROM, GOOGLE_CLIENT_ID). Billing: see paystack.mjs.
 // Partners (referral links, each partner's dashboard at /partners, the admin's Partners tab): see partners.mjs.
+// Scouts (people who bring creators: their link to the application page /partners/apply, their dashboard at /scouts,
+// the admin's Scouts tab): see scouts.mjs.
 // Safe to put online only behind HTTPS; it limits each visitor and runs one capture at a time.
 import { createServer } from "node:http";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -26,6 +28,7 @@ import { createPaystack } from "./paystack.mjs";
 import { createStripe } from "./stripe.mjs";
 import { createAuth } from "./auth.mjs";
 import { createPartners } from "./partners.mjs";
+import { createScouts } from "./scouts.mjs";
 import { headFor, llmsTxt, robotsTxt, siteUrl, sitemapXml } from "./seo.mjs";
 import { builtinKits, createKits, openKitStore } from "./kits.mjs";
 import { designWriter, renderDesign } from "./engine.mjs";
@@ -103,13 +106,13 @@ function fingerprint(rel) {
 const versioned = (html) => html.replace(/\b(src|href|poster)="\/assets\/([\w\/.-]+\.(?:css|js|png|jpg|webp|svg|mp4|woff2))"/g, (all, a, rel) => { const v = fingerprint(rel); return v ? `${a}="/assets/${rel}?v=${v}"` : all; });
 const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
 const ADMIN_HTML = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f5f6f8"><title>StyleLift Admin</title><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin-ui.js" defer></script><script src="/assets/admin-kits.js" defer></script><script src="/assets/admin.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f5f6f8"><title>StyleLift Admin</title><script src="/assets/theme.js"></script><link rel="stylesheet" href="/assets/admin.css"><script src="/assets/admin-ui.js" defer></script><script src="/assets/admin-kits.js" defer></script><script src="/assets/admin-scouts.js" defer></script><script src="/assets/admin.js" defer></script></head>
 <body>
 <div class="app" id="dashboard" hidden>
 <aside class="side">
 <div class="brand"><img src="/assets/mark.png" alt="" width="28" height="28"><b>StyleLift</b><small>Admin</small></div>
 <button type="button" class="icon-btn menu-btn" id="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu">{{icon:menu}}</button>
-<nav class="nav" id="nav" aria-label="Sections"><button type="button" class="tab" data-tab="accounts" aria-pressed="true">{{icon:users}}<span>Accounts</span></button><button type="button" class="tab" data-tab="partners" aria-pressed="false">{{icon:handshake}}<span>Partners</span></button><button type="button" class="tab" data-tab="kits" aria-pressed="false">{{icon:layout-grid}}<span>Kits</span></button></nav>
+<nav class="nav" id="nav" aria-label="Sections"><button type="button" class="tab" data-tab="accounts" aria-pressed="true">{{icon:users}}<span>Accounts</span></button><button type="button" class="tab" data-tab="partners" aria-pressed="false">{{icon:handshake}}<span>Partners</span></button><button type="button" class="tab" data-tab="scouts" aria-pressed="false">{{icon:scan-eye}}<span>Scouts</span><em class="count" id="nav-scouts"></em></button><button type="button" class="tab" data-tab="kits" aria-pressed="false">{{icon:layout-grid}}<span>Kits</span></button></nav>
 <div class="side-foot"><button type="button" class="tab" id="theme" aria-label="Light or dark">{{icon:moon}}{{icon:sun}}<span>Theme</span></button><button type="button" class="tab" id="logout" aria-label="Sign out">{{icon:log-out}}<span>Sign out</span></button></div>
 </aside>
 <main class="main"><div class="page">
@@ -122,16 +125,18 @@ const ADMIN_HTML = `<!doctype html>
 <div id="tab-partners" class="view" hidden><section class="kpis" aria-label="Partner totals"><div class="kpi" data-tip="Everyone with a referral link; active ones under it."><div class="lab"><span>Partners</span><span class="sq">{{icon:handshake}}</span></div><strong id="pt-partners"><span class="sk"></span></strong><small id="pt-partners-note"></small></div><div class="kpi" data-tip="Visits through partner links in the last 30 days; different visitors under it."><div class="lab"><span>Clicks, 30 days</span><span class="sq">{{icon:mouse-pointer-click}}</span></div><strong id="pt-clicks"><span class="sk"></span></strong><small id="pt-clicks-note"></small></div><div class="kpi" data-tip="Accounts that came through a partner's link or code."><div class="lab"><span>Sign-ups</span><span class="sq">{{icon:user-plus}}</span></div><strong id="pt-signups"><span class="sk"></span></strong><small id="pt-signups-note"></small></div><div class="kpi" data-tip="Of those, the ones who paid."><div class="lab"><span>Subscribers</span><span class="sq">{{icon:credit-card}}</span></div><strong id="pt-subs"><span class="sk"></span></strong><small id="pt-subs-note"></small></div><div class="kpi" data-tip="Referrals past their hold without a refund: what partners are paid for."><div class="lab"><span>Verified</span><span class="sq">{{icon:badge-check}}</span></div><strong id="pt-verified"><span class="sk"></span></strong><small id="pt-verified-note"></small></div><div class="kpi money" data-tip="Earned by partners and not yet recorded as paid; paid so far under it."><div class="lab"><span>Owed</span><span class="sq">{{icon:wallet}}</span></div><strong id="pt-owed"><span class="sk"></span></strong><small id="pt-owed-note"></small></div></section>
 <section class="panel"><div class="panel-head"><h2>Partners <button type="button" class="info" id="pt-foot" aria-label="What this is" data-tip="">{{icon:info}}</button></h2><span class="grow"></span><span class="notice" id="pt-status" role="status"></span><button type="button" class="refresh" id="pt-new">{{icon:plus}}New partner</button></div>
 <div class="table-scroll"><table class="list"><thead><tr><th>Partner</th><th class="hide-sm">Code</th><th class="hide-md">Deal</th><th class="r">Clicks</th><th class="r hide-sm">Sign-ups</th><th class="r hide-sm">Subscribers</th><th class="r">Verified</th><th class="r hide-md">Earned</th><th class="r">Owed</th><th>Status</th><th aria-label="Open"></th></tr></thead><tbody id="partners"></tbody></table></div></section></div>
+<div id="tab-scouts" class="view" hidden></div>
 <div id="tab-kits" class="view" hidden></div>
 </div></main>
 </div>
 <dialog class="detail wide" id="kit" aria-labelledby="kit-title"><header><div><small id="kit-kind">Kit</small><h2 id="kit-title">—</h2></div><div class="acts"><a class="ghost" id="kit-view" href="/kits" target="_blank" rel="noopener">{{icon:external-link}}View page</a><button type="button" class="icon-btn" id="kit-close" aria-label="Close" data-tip="Close">{{icon:x}}</button></div></header><div id="kit-body"></div><footer class="notice" id="kit-status" role="status"></footer></dialog>
+<dialog class="detail" id="scout" aria-labelledby="scout-title"><header><div><small>Scout</small><h2 id="scout-title">—</h2></div><button type="button" class="icon-btn" id="scout-close" aria-label="Close" data-tip="Close">{{icon:x}}</button></header><div id="scout-body"></div><footer class="notice" id="scout-status" role="status"></footer></dialog>
 <dialog class="detail" id="partner" aria-labelledby="partner-title"><header><div><small>Partner</small><h2 id="partner-title">—</h2></div><button type="button" class="icon-btn" id="partner-close" aria-label="Close" data-tip="Close">{{icon:x}}</button></header><div id="partner-body"></div><footer class="notice" id="partner-status" role="status"></footer></dialog>
 <dialog class="detail" id="detail" aria-labelledby="detail-title"><header><div><small>Account</small><h2 id="detail-title">—</h2></div><button type="button" class="icon-btn" id="detail-close" aria-label="Close" data-tip="Close">{{icon:x}}</button></header><div id="detail-body"></div><footer class="notice" id="detail-status" role="status"></footer></dialog>
 <section class="login" id="login"><form class="login-box" id="login-form"><div class="brand"><img src="/assets/mark.png" alt="" width="32" height="32"><b>StyleLift</b><small>Admin</small></div><label class="field"><span>Admin key</span><input id="admin-key" type="password" autocomplete="current-password" required></label><button type="submit" class="refresh">Continue</button><div id="login-error" class="error" role="status"></div></form></section>
 </body></html>`;
 /** The icons the dashboard scripts draw (admin and /partners), as one hidden sprite they point at (<use href="#i-name">). */
-const ADMIN_ICONS = ["users", "user-check", "crown", "briefcase", "credit-card", "banknote", "handshake", "mouse-pointer-click", "user-plus", "badge-check", "wallet", "layout-grid", "eye", "eye-off", "download", "hard-drive", "search", "info", "chevron-right", "chevron-left", "chevron-down", "plus", "x", "copy", "check", "play", "pause", "laptop", "server", "trash-2", "external-link", "refresh-cw", "circle-alert", "circle-check", "sparkles", "clock", "layers", "package", "globe", "link", "upload", "pencil", "rotate-ccw", "triangle-alert", "list-checks", "file-text", "tag", "calendar", "target", "chart-column", "table-2", "hourglass", "mail", "arrow-right"];
+const ADMIN_ICONS = ["users", "user-check", "crown", "briefcase", "credit-card", "banknote", "handshake", "mouse-pointer-click", "user-plus", "badge-check", "wallet", "layout-grid", "eye", "eye-off", "download", "hard-drive", "search", "info", "chevron-right", "chevron-left", "chevron-down", "plus", "x", "copy", "check", "play", "pause", "laptop", "server", "trash-2", "external-link", "refresh-cw", "circle-alert", "circle-check", "sparkles", "clock", "layers", "package", "globe", "link", "upload", "pencil", "rotate-ccw", "triangle-alert", "list-checks", "file-text", "tag", "calendar", "target", "chart-column", "table-2", "hourglass", "mail", "arrow-right", "scan-eye", "log-out", "moon", "sun"];
 function adminSprite() {
   const symbols = ADMIN_ICONS.map((name) => {
     const f = join(SITE, "assets", "icons", name + ".svg");
@@ -285,6 +290,7 @@ accounts.billing = {
 }; // admin actions follow the account's payment provider
 const auth = createAuth({ send, readBody, ledger, accounts }); // sign-in: email code or Google (auth.mjs)
 const partners = createPartners({ send, readBody, ledger, accounts }); // referral links and partner dashboards (partners.mjs)
+const scouts = createScouts({ send, readBody, ledger, accounts }); // the people who bring creators, and their dashboards (scouts.mjs)
 accounts.signedIn = partners.signedIn;
 // the kits gallery (kits.mjs): built-in kits from web/kits, the admin's in MongoDB (GridFS) or the data folder
 const kitStore = await openKitStore({ dir: aiSet.dir, client: ledger?.client || null, database: aiSet.mongoDatabase }).catch((e) => { console.error("Kits storage is off: " + e.message); return null; });
@@ -368,6 +374,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && path === "/healthz") return send(res, 200, { status: "ok" });
     if ((path === "/kits" || path.startsWith("/kits/") || path.startsWith("/api/kits/") || path.startsWith("/api/admin/kits")) && (await kits.handle(req, res, path, ip))) return; // (before accounts, for its /api/admin/kits)
     if (await partners.handle(req, res, path, ip)) return; // (before accounts: it answers its own /api/admin/partners)
+    if (await scouts.handle(req, res, path, ip)) return; // (and /api/admin/scouts)
     if (await accounts.handle(req, res, path, ip)) return;
     if (await auth.handle(req, res, path, ip)) return;
     if (await ai.handle(req, res, path, ip)) return;
@@ -473,4 +480,4 @@ server.listen(PORT, () => {
   console.error(`StyleLift site on http://localhost:${PORT} (live demo ${settings().token ? "on" : "off — no Browserless token"}; AI edits ${ai.on() ? "on" : "off — no DeepSeek key"})`);
   log.info("web server started", { port: PORT, live_demo: Boolean(settings().token), ai_edits: Boolean(ai.on()) });
 });
-for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs(), partners.flush()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s
+for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { void Promise.allSettled([flushAnalytics(), flushLogs(), partners.flush(), scouts.flush()]).finally(() => process.exit(0)); }); // sends the AI traces still waiting, at most 3 s

@@ -206,12 +206,14 @@
   const PAYS = { paid: "Paying subscribers", signup: "Verified sign-ups" };
   const STATUS = { verified: "Verified", subscribed: "Subscribed", refunded: "Refunded", "signed-up": "Signed up", linked: "Linked, no purchase", "not-counted": "Not counted" };
   let partnerId = "", partnerSettings = { countTest: false };
+  let scoutChoices = []; // (the scouts a partner can be brought by: scouts.mjs, from the partner list)
   const pbadge = (s) => h("span", { className: "pill " + ({ active: "active", paused: "pending", ended: "expired", verified: "active", subscribed: "pending", refunded: "attention", "not-counted": "expired" }[s] || "") }, STATUS[s] || s);
   let partnersShown = false;
   async function loadPartners() {
     if (!partnersShown) UI.skeleton(ptRows, 11, 5);
     const r = await api("/api/admin/partners");
     partnerSettings = r.settings || partnerSettings;
+    scoutChoices = r.scouts || scoutChoices;
     const t = r.totals;
     number("#pt-partners", t.partners); note("#pt-partners-note", t.partners ? `${count(t.active)} active` : "");
     number("#pt-clicks", t.clicks30); note("#pt-clicks-note", `${count(t.visitors30)} visitors`);
@@ -220,7 +222,7 @@
     $("#pt-owed").textContent = usd(t.owed); note("#pt-owed-note", `${usd(t.paid)} paid`);
     // what's owed is the one thing here to act on: it's warm where it shows
     ptRows.replaceChildren(...r.partners.map((p) => opens(h("tr", {},
-      h("td", { className: "strong" }, h("span", {}, p.name), h("small", { className: "bits" }, p.email)),
+      h("td", { className: "strong" }, h("span", {}, p.name), h("small", { className: "bits" }, p.email, p.scout ? ` · via ${p.scout.name}` : "")),
       h("td", { className: "hide-sm" }, h("span", { className: "mono" }, p.code)),
       h("td", { className: "hide-md" }, p.dealText, h("small", { className: "bits" }, `${PAYS[p.pays]}${p.pays === "paid" ? ` · ${p.holdDays} day hold` : ""}${p.access ? ` · ${p.access}` : ""}`)),
       h("td", { className: "r" }, count(p.stats.clicks), h("small", { className: "bits" }, `${count(p.stats.clicks30)} in 30 days`)),
@@ -238,16 +240,22 @@
     $("#pt-foot").setAttribute("data-tip", `Each partner signs in at ${r.settings?.site || ""}/partners with their email to see their own numbers. Pay partners outside StyleLift (bank transfer, Payoneer, PayPal), then record each payout in their details so it shows there too.${partnerSettings.countTest ? "" : " Test payments aren't counted as subscribers on this server."}`);
     $("#pt-status").textContent = "";
   }
-  /** The partner form: new (p null) or a change to p. */
-  function partnerForm(p, onSave) {
+  /** The partner form: new (p null, or the fields of a creator's application in from) or a change to p. */
+  function partnerForm(p, onSave, from = null) {
     const field = (label, input, hint) => h("label", { className: "field" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
     const input = (name, value, props = {}) => h("input", { name, value: value ?? "", ...props });
     const select = (name, value, options) => { const s = h("select", { name }, ...Object.entries(options).map(([v, t]) => h("option", { value: v }, t))); s.value = value; return s; };
-    const d = p?.deal || { type: "per", amount: 1000, target: 15, cap: 0 };
+    const d = p?.deal || { type: "per", amount: from?.scout ? 800 : 1000, target: 15, cap: 0 };
+    const scoutNow = p ? p.scout?.id || "" : from?.scout || "";
+    const scoutOptions = { "": "Nobody (came on their own)" };
+    for (const x of scoutChoices) if (x.status !== "ended" || x.id === scoutNow) scoutOptions[x.id] = `${x.name} (${x.code})`;
+    // (the scout it has stays a choice even before the list of scouts has loaded: saving never drops it by mistake)
+    const known = p?.scout || from?.scoutCard;
+    if (scoutNow && !scoutOptions[scoutNow]) scoutOptions[scoutNow] = known ? `${known.name} (${known.code})` : "Their scout";
     const f = {
-      name: input("name", p?.name, { required: true, maxLength: 80, placeholder: "Ada Designs" }),
-      email: input("email", p?.email, { type: "email", required: true, placeholder: "ada@example.com" }),
-      code: input("code", p?.code, { required: true, maxLength: 32, placeholder: "ada", pattern: "[a-z0-9][a-z0-9\\-]{1,30}[a-z0-9]" }),
+      name: input("name", p?.name ?? from?.name, { required: true, maxLength: 80, placeholder: "Ada Designs" }),
+      email: input("email", p?.email ?? from?.email, { type: "email", required: true, placeholder: "ada@example.com" }),
+      code: input("code", p?.code ?? from?.code, { required: true, maxLength: 32, placeholder: "ada", pattern: "[a-z0-9][a-z0-9\\-]{1,30}[a-z0-9]" }),
       pays: select("pays", p?.pays || "paid", { paid: "Paying subscribers", signup: "Verified sign-ups (free accounts)" }),
       type: select("type", d.type, { per: "An amount for each one", fixed: "A fixed amount at a target" }),
       amount: input("amount", (d.amount / 100).toString(), { type: "number", min: "0", step: "0.01", required: true }),
@@ -256,7 +264,8 @@
       holdDays: input("holdDays", String(p?.holdDays ?? 14), { type: "number", min: "0", max: "120", step: "1" }),
       access: select("access", p ? p.access : "pro", { "": "None", pro: "Pro", team: "Team" }),
       status: select("status", p?.status || "active", { active: "Active", paused: "Paused (stops new referrals)", ended: "Ended (also removes access)" }),
-      note: h("textarea", { name: "note", value: p?.note || "", maxLength: 500, rows: 2, placeholder: "Private note, for example what was agreed and where" }),
+      scout: select("scout", scoutNow, scoutOptions),
+      note: h("textarea", { name: "note", value: p?.note || from?.note || "", maxLength: 500, rows: 2, placeholder: "Private note, for example what was agreed and where" }),
     };
     if (!p) f.name.addEventListener("input", () => { if (!f.code.dataset.typed) f.code.value = f.name.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32); });
     f.code.addEventListener("input", () => { f.code.dataset.typed = "1"; });
@@ -269,6 +278,7 @@
     const form = h("form", { className: "pform", on: { submit: async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(Object.entries(f).filter(([k]) => p || k !== "status").map(([k, el]) => [k, el.value.trim()]));
+      if (from?.application) body.application = from.application;
       for (const k of ["target", "holdDays"]) if (body[k] !== "") body[k] = Number(body[k]);
       body.cap = body.cap === "" ? "" : Number(body.cap);
       body.amount = Number(body.amount);
@@ -276,22 +286,30 @@
       try { await onSave(body); } finally { save.disabled = false; }
     } } },
       h("div", { className: "grid2" }, field("Name", f.name), field("Email", f.email, "They sign in with this to see their dashboard"), field("Code", f.code, "Their link ends in ?ref= and this code"), field("Premium access", f.access, "Given to their account while the partnership runs")),
-      h("div", { className: "acts" }, h("span", { className: "muted" }, "Quick fill:"), preset("fixed", 150, 15), preset("per", 10, 0)),
+      h("div", { className: "acts" }, h("span", { className: "muted" }, "Quick fill:"), preset("fixed", 150, 15), preset("per", 10, 0), preset("per", 8, 0)),
+      h("div", { className: "grid2" }, field("Brought by", f.scout, "Their scout earns on this partner's verified subscribers too (Scouts tab)")),
       h("div", { className: "grid2" }, field("What counts", f.pays), field("Deal", f.type), field("Amount (USD)", f.amount), targetField, capField, holdField, p ? field("Status", f.status) : null),
       field("Note", f.note),
       h("div", { className: "acts" }, save));
     sync();
     return form;
   }
-  async function newPartner() {
+  /** A new partner; from: a creator's application (the Scouts tab: admin-scouts.js), with what to do once added. */
+  async function newPartner(from = null) {
     partnerId = "";
-    ptTitle.textContent = "New partner";
+    ptTitle.textContent = from ? `New partner: ${from.name}` : "New partner";
     ptStatus.textContent = "";
+    if (from?.scouts) scoutChoices = from.scouts;
     ptBody.replaceChildren(h("section", {}, partnerForm(null, async (body) => {
       ptStatus.textContent = "Adding…";
-      try { const d = await api("/api/admin/partners", { method: "POST", body: JSON.stringify(body) }); partnerId = d.id; renderPartner(d); ptStatus.textContent = "Partner added. Send them their link and the dashboard address."; void run(loadPartners); }
-      catch (e) { ptStatus.textContent = e.message; }
-    })));
+      try {
+        const d = await api("/api/admin/partners", { method: "POST", body: JSON.stringify(body) });
+        partnerId = d.id; renderPartner(d);
+        ptStatus.textContent = "Partner added. Send them their link and the dashboard address.";
+        if (tab === "partners") void run(loadPartners);
+        from?.done?.(d);
+      } catch (e) { ptStatus.textContent = e.message; }
+    }, from)));
     if (!ptDialog.open) ptDialog.showModal();
   }
   async function partnerAct(path, body, confirmText) {
@@ -325,7 +343,8 @@
         h("div", { className: "kv" }, h("span", {}, "Link"), h("b", {}, d.link, " ", copy(d.link))),
         h("div", { className: "kv" }, h("span", {}, "Dashboard"), h("b", {}, `${location.origin}/partners`, " ", copy(`${location.origin}/partners`))),
         row("Code", d.code), row("Email", d.email), row("Deal", d.dealText), row("What counts", PAYS[d.pays] + (d.pays === "paid" ? `, verified after ${d.holdDays} days without a refund` : "")),
-        row("Premium access", d.access || "None"), row("Status", pbadge(d.status)), row("Added", date(d.createdAt)), d.note ? row("Note", d.note) : null),
+        row("Premium access", d.access || "None"), row("Status", pbadge(d.status)), row("Added", date(d.createdAt)),
+        row("Brought by", d.scout ? `${d.scout.name} (scout ${d.scout.code}), since ${date(d.scout.at)}` : "Nobody"), d.note ? row("Note", d.note) : null),
       h("section", {}, h("h3", {}, "Numbers"),
         row("Clicks", `${Number(s.clicks).toLocaleString()} (${Number(s.visitors).toLocaleString()} visitors)`),
         row("Sign-ups", s.signups), row("Subscribers", `${s.subscribers}${s.pending ? ` (${s.pending} still on hold)` : ""}${s.refunded ? ` · ${s.refunded} refunded` : ""}`),
@@ -353,7 +372,7 @@
       h("section", {}, h("h3", {}, "Change"), partnerForm(d, async (body) => {
         ptStatus.textContent = "Saving…";
         if (body.code !== d.code && !confirm(`Change the code from ${d.code} to ${body.code}? Links with the old code will stop working.`)) { ptStatus.textContent = ""; return; }
-        try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { method: "POST", body: JSON.stringify(body) })); ptStatus.textContent = "Saved."; void run(loadPartners); }
+        try { renderPartner(await api(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { method: "POST", body: JSON.stringify(body) })); ptStatus.textContent = "Saved."; void run(refresh); }
         catch (e) { ptStatus.textContent = e.message; }
       })),
     );
@@ -371,15 +390,16 @@
   $("#partner-close").addEventListener("click", () => ptDialog.close());
   ptDialog.addEventListener("click", (e) => { if (e.target === ptDialog) ptDialog.close(); });
 
-  // the sections: accounts, partners, kits (the sidebar, or the menu grid on a phone)
+  // the sections: accounts, partners, scouts, kits (the sidebar, or the menu grid on a phone)
   let tab = "accounts";
-  const TABS = { accounts: "Accounts", partners: "Partners", kits: "Kits" };
+  const TABS = { accounts: "Accounts", partners: "Partners", scouts: "Scouts", kits: "Kits" };
   const sections = document.querySelectorAll(".tab[data-tab]");
   for (const b of sections) b.addEventListener("click", () => {
     tab = b.dataset.tab;
     for (const x of sections) x.setAttribute("aria-pressed", String(x === b));
     $("#tab-accounts").hidden = tab !== "accounts";
     $("#tab-partners").hidden = tab !== "partners";
+    $("#tab-scouts").hidden = tab !== "scouts";
     $("#tab-kits").hidden = tab !== "kits";
     $("#intro-title").textContent = TABS[tab];
     document.title = `${TABS[tab]} · StyleLift Admin`;
@@ -388,6 +408,7 @@
 
   async function refresh() {
     if (tab === "partners") return loadPartners();
+    if (tab === "scouts") return window.StyleLiftAdminScouts?.load();
     if (tab === "kits") return window.StyleLiftAdminKits?.load();
     await Promise.all([loadSummary(), loadUsers()]);
   }
@@ -399,7 +420,7 @@
     try { await fn(); if (mine === runs) UI.busy(false); }
     catch (e) { if (mine === runs) UI.failed(`Couldn't load that: ${e instanceof Error ? e.message : e} The last numbers stay on screen.`); }
   }
-  window.StyleLiftAdmin = { run: (fn) => run(fn) };
+  window.StyleLiftAdmin = { run: (fn) => run(fn), newPartner: (from) => newPartner(from), openPartner: (id) => openPartner(id) };
   const setPlan = (v) => {
     filter.value = v;
     for (const x of document.querySelectorAll("#plan-filter button")) x.setAttribute("aria-pressed", String(x.dataset.v === v));
@@ -415,6 +436,7 @@
     document.cookie = `sl_staff=1; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     showSignedIn(true); loginError.textContent = "";
     await run(refresh);
+    void window.StyleLiftAdminScouts?.peek(); // (the Scouts tab's badge: payouts asked for, applications waiting)
   }
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); loginError.textContent = "Checking access…";

@@ -10,9 +10,12 @@
 //   GET  /api/partners/me      (Bearer)                the signed-in partner's own dashboard
 //   Admin (Authorization: Bearer STYLELIFT_ADMIN_KEY):
 //   GET  /api/admin/partners                          every partner, with its numbers
-//   POST /api/admin/partners   { name, email, code, pays, type, amount, target, cap, holdDays, access, note }
+//   POST /api/admin/partners   { name, email, code, pays, type, amount, target, cap, holdDays, access, note, scout,
+//                                application }: scout, the id of the scout who brought them (scouts.mjs); application,
+//                                the creator's application this partner is made from
 //   GET  /api/admin/partners/<id>                     one partner: numbers, referrals (with emails), payouts
-//   POST /api/admin/partners/<id>                     change it (the same fields, and status: active, paused or ended)
+//   POST /api/admin/partners/<id>                     change it (the same fields but application, and status: active,
+//                                                     paused or ended)
 //   POST /api/admin/partners/<id>/payouts             { amount, method, note }: a payout made outside StyleLift; { remove }
 //   POST /api/admin/partners/<id>/referrals           { email }: count an existing account for this partner by hand
 //   POST /api/admin/partners/<id>/referrals/<account> { action: "reject" | "restore" }
@@ -41,7 +44,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const FRESH_MS = 2 * 3600000; // a sign-up: the account's email came this recently before the claim
 const SLACK_MS = 10 * 60000; // a payment this long before the claim still counts (the claim and the checkout race)
 export const WINDOW_DAYS = 60; // how long a browser remembers a partner's link (site.js and billing.js)
-const BOT = /bot\b|bot\/|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|skype|headless|lighthouse|curl\/|wget|python|node-fetch|axios|go-http/i;
+export const BOT = /bot\b|bot\/|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|skype|headless|lighthouse|curl\/|wget|python|node-fetch|axios|go-http/i;
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const problem = (status, message, extra = {}) => Object.assign(new Error(message), { status, extra });
 const iso = (t) => new Date(t).toISOString();
@@ -219,6 +222,22 @@ export function createPartners({ send, readBody, ledger, accounts, settings = pa
     id: p.id, name: p.name, code: p.code, status: p.status, pays: p.pays, deal: p.deal, holdDays: p.holdDays, access: p.access,
     dealText: dealText(p), link: link(p), createdAt: p.createdAt,
   });
+  // the scout who brought a partner (scouts.mjs), for the admin
+  const scouts = () => ledger.data.scouts?.list || {};
+  const scoutCard = (p) => {
+    const s = p.scout && Object.hasOwn(scouts(), p.scout.id) ? scouts()[p.scout.id] : null;
+    return s ? { id: s.id, name: s.name, code: s.code, at: p.scout.at } : null;
+  };
+  /** The admin's choice of scout for a partner: { id, at } (kept when it's the same scout), null for none. */
+  function readScout(b, old, email) {
+    if (!("scout" in b)) return old?.scout || null;
+    const id = String(b.scout || "");
+    if (!id) return null;
+    const s = Object.hasOwn(scouts(), id) ? scouts()[id] : null;
+    if (!s) throw problem(400, "That scout isn't one we have.");
+    if (samePerson(s.email) === samePerson(email)) throw problem(400, "A scout isn't paid for their own partnership: choose no scout.");
+    return old?.scout?.id === id ? old.scout : { id, at: iso(now()) };
+  }
 
   /** The plan a partner's deal gives them (premium access to make content with), on their own account. Only a free
    *  account, or one this gave access to before, is changed: a paying customer's plan is never touched. */
@@ -294,7 +313,7 @@ export function createPartners({ send, readBody, ledger, accounts, settings = pa
   function adminDetail(p) {
     const s = sum(p);
     return {
-      ...card(p), email: p.email, note: p.note,
+      ...card(p), email: p.email, note: p.note, scout: scoutCard(p),
       stats: s.stats, series: s.series,
       payouts: [...(p.payouts || [])].reverse(),
       referrals: s.rows.slice().reverse().slice(0, 500).map((r) => ({
@@ -313,14 +332,22 @@ export function createPartners({ send, readBody, ledger, accounts, settings = pa
     const list = data().list;
     if (path === "/api/admin/partners") {
       if (req.method === "GET") {
-        const partners = all().sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).map((p) => ({ ...card(p), email: p.email, note: p.note, stats: sum(p).stats }));
+        const partners = all().sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).map((p) => ({ ...card(p), email: p.email, note: p.note, scout: scoutCard(p), stats: sum(p).stats }));
         const total = (k) => partners.reduce((n, p) => n + (p.stats[k] || 0), 0);
-        return [200, { partners, totals: { partners: partners.length, active: partners.filter((p) => p.status === "active").length, clicks30: total("clicks30"), visitors30: total("visitors30"), signups: total("signups"), subscribers: total("subscribers"), verified: total("verified"), earned: total("earned"), owed: total("owed"), paid: total("paid") }, settings: { countTest: settings.countTest, site: settings.site } }];
+        const choices = Object.values(scouts()).map((s) => ({ id: s.id, name: s.name, code: s.code, status: s.status }));
+        return [200, { partners, scouts: choices, totals: { partners: partners.length, active: partners.filter((p) => p.status === "active").length, clicks30: total("clicks30"), visitors30: total("visitors30"), signups: total("signups"), subscribers: total("subscribers"), verified: total("verified"), earned: total("earned"), owed: total("owed"), paid: total("paid") }, settings: { countTest: settings.countTest, site: settings.site } }];
       }
       if (req.method === "POST") {
-        const fields = readPartner(await body());
+        const b = await body();
+        const fields = readPartner(b);
+        const scout = readScout(b, null, fields.email);
+        const apps = ledger.data.scouts?.applications || {};
+        const from = b.application && Object.hasOwn(apps, String(b.application)) ? apps[String(b.application)] : null;
+        if (b.application && !from) throw problem(404, "That application isn't there any more.");
+        if (from?.partner && list[from.partner]) throw problem(409, `That application is already the partner ${list[from.partner].name}.`);
         const id = randomBytes(6).toString("base64url");
-        list[id] = { id, ...fields, createdAt: iso(now()), payouts: [] };
+        list[id] = { id, ...fields, ...(scout ? { scout } : {}), createdAt: iso(now()), payouts: [] };
+        if (from) Object.assign(from, { status: "partner", partner: id, decidedAt: iso(now()) });
         await ledger.save();
         await ledger.logAdmin("partner", "partner:" + id, `added ${fields.code}: ${dealText(list[id])}`);
         await grant(list[id]);
@@ -335,7 +362,12 @@ export function createPartners({ send, readBody, ledger, accounts, settings = pa
       if (req.method === "GET") return [200, adminDetail(p)];
       if (req.method !== "POST") throw problem(405, "Not allowed.");
       const before = dealText(p), code = p.code, status = p.status;
-      Object.assign(p, readPartner(await body(), p));
+      const b = await body();
+      const fields = readPartner(b, p);
+      const scout = readScout(b, p, fields.email);
+      Object.assign(p, fields);
+      if (scout) p.scout = scout;
+      else delete p.scout;
       await ledger.save();
       const changes = [code !== p.code ? `code ${code} → ${p.code}` : "", before !== dealText(p) ? dealText(p) : "", status !== p.status ? p.status : ""].filter(Boolean).join(", ");
       await ledger.logAdmin("partner", "partner:" + p.id, `changed ${p.code}${changes ? `: ${changes}` : ""}`);
@@ -397,6 +429,7 @@ export function createPartners({ send, readBody, ledger, accounts, settings = pa
         status: r.status, label: LABEL[r.status], subscribed: r.subscribed, verifiesOn: r.status === "subscribed" ? r.verifiesOn : "",
       })),
       payouts: [...(p.payouts || [])].reverse().map(({ amount, at, method }) => ({ amount, at, method })),
+      alsoScout: Object.values(scouts()).some((s) => s.email === p.email),
     };
   }
 

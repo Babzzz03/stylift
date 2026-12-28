@@ -1,8 +1,7 @@
-/* The partner dashboard (/partners): set in site/app.html with the admin's styles (admin.css: tokens, shell, tiles,
-   panels, tables, tooltip). Only what this page has of its own is here. */
+/* The partner and scout dashboards (/partners, /scouts): set in site/app.html with the admin's styles (admin.css:
+   tokens, shell, tiles, panels, tables, tooltip). Only what these pages have of their own is here. */
 a.brand { color: var(--ink); text-decoration: none; }
-.tab .count { margin-left: auto; color: var(--muted); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
-.tab .count:empty { display: none; }
+a.tab { text-decoration: none; }
 .who { display: grid; gap: 1px; min-width: 0; margin: 0 0 6px; padding: 10px 10px 12px; border-bottom: 1px solid var(--line); }
 .who b { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .who small { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }

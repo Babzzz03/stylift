@@ -73,7 +73,8 @@ for (const { route, meta } of pages) {
   }
   if (/article:published_time/.test(html) !== (route.startsWith("blog/") && !!meta.published_time)) problems.push("article:* meta");
   const robots = attr(html, /<meta name="robots" content="([^"]*)"/) || "";
-  if ((route === "404" || route === "account" || route === "partners") !== /noindex/.test(robots)) problems.push(`robots ${robots}`);
+  // Kept out of search: the 404, sign-in dashboards, and the partner application (a link people are sent, not a page to find).
+  if (["404", "account", "partners", "scouts", "partners/apply"].includes(route) !== /noindex/.test(robots)) problems.push(`robots ${robots}`);
   if (seen.has(canonical)) problems.push(`same canonical as ${seen.get(canonical)}`);
   seen.set(canonical, path);
   ok(!problems.length, `${path}${problems.length ? ": " + problems.join("; ") : ""}`);

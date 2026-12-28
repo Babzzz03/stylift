@@ -1154,6 +1154,16 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 .field input:focus, .field select:focus, .field textarea:focus { background: var(--surface); border-color: var(--accent-line); box-shadow: 0 0 0 4px rgba(110, 139, 255, .14); }
 .form small { color: var(--muted); font-size: 13px; }
 
+/* the partner application (/partners/apply, apply.js): who introduced them, the field people never see, the answer */
+.apply-via { display: flex; align-items: center; gap: 10px; margin: -4px 0 0; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--ink); font-size: 14.5px; font-weight: 500; }
+.apply-via .i { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.apply-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.apply-error { margin: 0; color: var(--warn); font-size: 14px; font-weight: 500; }
+.apply-form small a { color: inherit; }
+.apply-form[hidden], .apply-done[hidden], .apply-via[hidden], .apply-error[hidden] { display: none; }
+.apply-done { justify-items: start; outline: none; }
+.apply-done p { color: var(--muted); }
+
 /* ---------- get started ---------- */
 .gs { display: grid; gap: 14px; }
 .gs-step { display: grid; grid-template-columns: 56px 1fr auto; gap: 22px; align-items: center; padding: 22px 24px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }

@@ -1,0 +1,45 @@
+<!-- {"title": "Become a StyleLift partner | StyleLift", "description": "For designers, developers and creators who show their work: apply to make content about StyleLift and earn on the subscribers you bring.", "page": "partners-apply", "robots": "noindex, follow"} -->
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="chip" data-reveal>{{icon:handshake}}Partners</span>
+    <h1 class="h1" data-reveal style="--d:.06s">Show StyleLift, <span class="grad">earn from it</span></h1>
+    <p class="lead" data-reveal style="--d:.12s">For designers, developers and creators who show their work. Tell us where people follow you. If it's a fit, we agree a deal with you and you get a link and a dashboard of your own.</p>
+  </div>
+</section>
+
+<section class="section tight" style="padding-top:0">
+  <div class="wrap contact">
+    <div class="ways" data-stagger=".08">
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-designers.webp" alt=""><span class="ic">{{icon:user-plus}}</span></span><h3>Tell us about you</h3><p>Where you post, who follows you, and what you'd like to make. It takes a minute.</p></div>
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-support.webp" alt=""><span class="ic">{{icon:mail}}</span></span><h3>Agree a deal</h3><p>We reply by email and agree what you're paid for each subscriber you bring. Partners usually get Pro while we work together, to make their content with.</p></div>
+      <div class="way" data-reveal><span class="slot"><img data-optional src="/assets/img/icon-devices.webp" alt=""><span class="ic">{{icon:chart-column}}</span></span><h3>Share your link</h3><p>Your own link and dashboard show every visit, sign-up and subscriber it brings, and what you've earned.</p></div>
+    </div>
+
+    <form class="form apply-form" id="apply" novalidate data-reveal="scale">
+      <h2>Apply to be a partner</h2>
+      <p class="apply-via" id="apply-via" hidden>{{icon:handshake}}<span></span></p>
+      <div class="two">
+        <div class="field"><label for="a-name">Your name</label><input id="a-name" name="name" autocomplete="name" maxlength="80" required></div>
+        <div class="field"><label for="a-email">Email</label><input id="a-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="a-where">Where people follow you</label><input id="a-where" name="where" maxlength="200" required placeholder="A link, or your @handle"></div>
+        <div class="field"><label for="a-audience">How many follow you</label>
+          <select id="a-audience" name="audience"><option value="">Choose one</option><option value="s">Under 5,000</option><option value="m">5,000 to 50,000</option><option value="l">50,000 to 250,000</option><option value="xl">Over 250,000</option></select>
+        </div>
+      </div>
+      <div class="field"><label for="a-note">What would you make? (optional)</label><textarea id="a-note" name="note" maxlength="1000" placeholder="A tutorial, a before and after, a short for your followers…"></textarea></div>
+      <div class="apply-trap" aria-hidden="true"><label for="a-company">Company</label><input id="a-company" name="company" tabindex="-1" autocomplete="off"></div>
+      <button class="btn primary" type="submit">Send application {{icon:chevron-right}}</button>
+      <small>We use your email only to reply about the partnership. <a href="/privacy">Privacy</a></small>
+      <p class="apply-error" id="apply-error" role="alert" hidden></p>
+    </form>
+    <div class="form apply-done" id="apply-done" hidden role="status" tabindex="-1">
+      <span class="slot"><span class="ic">{{icon:circle-check}}</span></span>
+      <h2></h2>
+      <p>We read every application and reply by email, usually within a few days. Look out for a message from StyleLift.</p>
+    </div>
+  </div>
+</section>
+<script src="/assets/apply.js" defer></script>

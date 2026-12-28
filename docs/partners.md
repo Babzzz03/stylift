@@ -13,8 +13,10 @@ numbers in the admin dashboard, and record what you've paid them. The code is `w
   (filtered by status) and **Payouts**. What each total counts is in its tooltip. The page is
   `web/site/pages/partners.html` with `"layout": "app"`, set in `web/site/app.html`; the script is
   `web/site/assets/partners.js`.
+- **Each scout** (someone who brings creators, see [Scouts](#scouts)) has their own dashboard at
+  `https://stylelift.org/scouts`, in the same shell: **Overview**, **Creators** and **Payouts**.
 - **You** see every partner in `/admin` → **Partners**: totals, each partner's numbers, the referred accounts with full
-  emails, payouts, and checks.
+  emails, payouts, and checks. Scouts and creators' applications are in `/admin` → **Scouts**.
 
 ## Add a partner
 
@@ -80,17 +82,65 @@ The note field stays private to you.
   partners can't open their dashboard.
 - **The extension's referral code field** ships with the next extension build sent to the Chrome Web Store.
 
+## Scouts
+
+A scout introduces creators to the partner program and earns on the subscribers those creators bring. The code is
+`web/scouts.mjs`; the tests are `web/verify-scouts.mjs` (part of `npm run test:web`).
+
+**The deal** (the defaults match the scout agreement, each can be changed per scout):
+
+- **$2 for every verified subscriber** of every creator they brought, with no limit. It isn't held to the creator's own
+  target or cap. Their creators are usually on **$8** per verified subscriber, so StyleLift pays $10 for each in all.
+- **A $5 bonus**, once, as soon as the first subscriber from their creators is verified. It's paid with the first payout.
+- **Paid out from $5**: the scout can ask for a payout whenever they're owed $5 or more.
+
+A *verified subscriber* means the same as for partners: someone the creator referred who paid for Pro or Team, wasn't
+refunded in full, and whose first payment is older than the creator's hold (14 days unless set). For a scout it's
+always a paying subscriber, even when the creator's own deal pays for sign-ups. Only payments made after the creator
+was linked to the scout count, and none made after the scout was set to **Ended**.
+
+**How creators are credited to a scout:**
+
+1. The scout's link is `https://stylelift.org/partners/apply?via=<code>`. It opens the partner application page with
+   "<scout> introduced you to StyleLift" on it. Visits are counted on the scout's dashboard.
+2. A creator who applies through it is marked as that scout's. (Applying again changes the open application; the
+   first scout keeps it.) You get an email for each new application at `STYLELIFT_NOTIFY_EMAIL`.
+3. In `/admin` → **Scouts** → **Applications**, **Make partner** opens the partner form filled in from the
+   application, with **Brought by** set to the scout and the deal at $8. Agree the deal with the creator, then save.
+4. A partner who came another way can be linked by hand: the scout's details → **Link partner**, or **Brought by** in
+   the partner's own form. **Unlink** stops their subscribers counting for the scout.
+
+**Add a scout:** `/admin` → **Scouts** → **New scout**: name, the email they sign in with, a code, and the deal. Send
+them their link and `https://stylelift.org/scouts`.
+
+**The scout's dashboard** shows their link and code, link visits, the applications through their link (names only,
+with where each one stands), their creators with each one's sign-ups, subscribers, verified subscribers and what the
+scout earned from them, the last 30 days, and their payouts. They never see creators' emails, notes or earnings. A
+person can be a partner and a scout at once; each dashboard links to the other.
+
+**Payouts:** **Ask for a payout** on their dashboard (from the minimum, once until it's paid) emails you and shows in
+the Scouts tab ("asked for $9"). Pay them the way you agreed, then **Record payout** in their details: that answers
+the request and shows on their dashboard.
+
+**Paused** stops their link marking new applications as theirs; their creators keep counting. **Ended** also stops
+counting subscribers from that day. What they're owed stays either way.
+
 ## Settings
 
 | Variable | |
 |---|---|
-| `STYLELIFT_SITE_URL` | The site address used in partner links. Default `https://stylelift.org`. |
+| `STYLELIFT_SITE_URL` | The site address used in partner and scout links. Default `https://stylelift.org`. |
 | `STYLELIFT_PARTNERS_COUNT_TEST` | `1` counts test-mode payments as subscribers. On by default only off Render (local testing). |
+| `STYLELIFT_NOTIFY_EMAIL` | Who gets an email when a creator applies or a scout asks for a payout. Default `STYLELIFT_CONTACT_EMAIL`, else `stylelift01@gmail.com`. Sent with `RESEND_API_KEY` and `STYLELIFT_AUTH_FROM`. |
 
 ## What's stored
 
 - **For each partner:** their deal, payouts, and a count of clicks per day.
 - **On a referred account:** which partner, when, how (link, code, or added by hand), whether it was a new sign-up, and a
   short salted hash of the network it came from (for the shared-network check). No IP addresses are stored.
+- **For each scout:** their deal, payouts, an open payout request, and link visits per day. On a partner: which scout
+  brought them and since when.
+- **For each application:** what the creator typed (name, email, where they post, audience, note), its scout and status,
+  and the salted network hash. At most 500 are kept; declined ones make room first.
 
 The privacy page's *Partner links* paragraph describes this for visitors.
