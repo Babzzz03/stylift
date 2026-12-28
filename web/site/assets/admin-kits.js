@@ -92,16 +92,24 @@
   new MutationObserver(() => renderPicked()).observe(root, { attributes: true, attributeFilter: ["hidden"] });
   const tbody = h("tbody"), pager = h("div", { className: "pager" }), allBox = h("input", { type: "checkbox", "aria-label": "Tick every row on this page" });
   const statsBox = h("section", { className: "kpis k4", "aria-label": "Kit totals" });
+  // every kit's views and downloads back to zero, counted again from now
+  const resetBtn = h("button", { type: "button", className: "linkish", on: { click: async () => {
+    if (!confirm("Set every kit's page views and downloads back to zero? They're counted again from now. This can't be undone.")) return;
+    status.textContent = "Saving…";
+    try { data = await post("/api/admin/kits/stats", { action: "reset" }); render(); status.textContent = "Counts reset."; }
+    catch (e) { status.textContent = e.message; }
+  } } }, "Reset counts");
   const AUTO = { ready: ["Ready to publish", "queued"], unchecked: ["Ready to publish", "queued"], look: ["Needs a look", "failed"], held: ["Kept hidden", "skipped"] };
 
   function render() {
     const kits = data.kits;
     const views = kits.reduce((n, k) => n + (k.stats?.views || 0), 0), downloads = kits.reduce((n, k) => n + total(k.stats?.downloads), 0);
+    const since = data.statsSince ? `since ${new Date(data.statsSince).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "all time";
     const stat = (label, icon, value, small, tip) => h("div", { className: "kpi", "data-tip": tip }, h("div", { className: "lab" }, h("span", {}, label), h("span", { className: "sq" }, UI.icon(icon))), h("strong", {}, value), h("small", {}, small || ""));
     statsBox.replaceChildren(
       stat("Shown", "layout-grid", kits.filter((k) => k.published !== false && !k.deleted).length.toLocaleString(), `${kits.length.toLocaleString()} in all`, "Entries visitors see at /kits; every entry, hidden ones too, under it."),
-      stat("Page views", "eye", views.toLocaleString(), "all time", "People who opened a kit page, each once a day. Bots, link previews and your own visits aren't counted (before Dec 28, 2026 every request was)."),
-      stat("Downloads", "download", downloads.toLocaleString(), "all time", "Files people downloaded, each once a day per file. Bots and your own downloads aren't counted (before Dec 28, 2026 every request was)."),
+      stat("Page views", "eye", views.toLocaleString(), [since, " · ", resetBtn], `People who opened a kit page, each once a day. Bots, link previews and your own visits aren't counted${data.statsSince ? "" : " (before Dec 28, 2026 every request was)"}.`),
+      stat("Downloads", "download", downloads.toLocaleString(), since, `Files people downloaded, each once a day per file. Bots and your own downloads aren't counted${data.statsSince ? "" : " (before Dec 28, 2026 every request was)"}.`),
       stat("Storage", "hard-drive", data.storage ? (data.storage.bytes ? size(data.storage.bytes) : "0 MB") : "—", data.storage ? `${data.storage.files.toLocaleString()} files · ${data.storage.backend === "mongodb" ? "MongoDB" : "disk"}` : "off", "Uploaded and measured files, and where they're kept."));
     if (root.dataset.built !== "1") {
       root.dataset.built = "1";

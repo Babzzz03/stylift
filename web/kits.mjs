@@ -27,6 +27,7 @@
 //   POST /api/admin/kits/<slug>/files/<file>         { label, access, kind } | { remove: true }
 //   POST /api/admin/kits/<slug>/extract              { url }: read a site's design system and picture (hosted browser)
 //   POST /api/admin/kits/many                        { slugs, action: show | hide | delete }
+//   POST /api/admin/kits/stats                       { action: "reset" }: every view and download count back to zero
 //   GET|POST /api/admin/kits/bulk[/run|clear|retry|claim|<id>[/result]]   adding many sites (see "adding many sites")
 //   GET|POST /api/admin/kits/publish[/next]          showing a few of them a day (see "publishing a few a day")
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -53,7 +54,7 @@ export const KINDS = {
 };
 const ACCESS = ["free", "signin", "pro"];
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
-const RESERVED = ["media", "files", "bulk", "many", "publish"]; // (addresses the admin API uses itself)
+const RESERVED = ["media", "files", "bulk", "many", "publish", "stats"]; // (addresses the admin API uses itself)
 const FILE_ID = /^[\w-]{6,40}$/;
 const TYPES = { ".zip": "application/zip", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8", ".css": "text/css; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".gif": "image/gif", ".fig": "application/octet-stream" };
 const typeOf = (name) => TYPES[extname(String(name)).toLowerCase()] || "application/octet-stream";
@@ -86,8 +87,9 @@ export async function openKitStore({ dir, client = null, database = "stylelift" 
     const db = client.db(database);
     const col = db.collection("stylelift_kits");
     const bucket = new GridFSBucket(db, { bucketName: "stylelift_kit_files" });
-    const stored = await col.findOne({ _id: "main" });
-    const data = { kits: stored?.kits || [], stats: stored?.stats || {} };
+    const { _id, ...stored } = (await col.findOne({ _id: "main" })) || {};
+    // (everything saved comes back: the publishing schedule and the adding queue too, not only the kits and counts)
+    const data = { ...stored, kits: stored.kits || [], stats: stored.stats || {} };
     let queue = Promise.resolve();
     const one = async (id) => (await bucket.find({ filename: id }).limit(1).toArray())[0] || null;
     return {
@@ -647,6 +649,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     }));
   };
   const adminView = async () => ({
+    statsSince: store?.data.statsSince || null,
     kits: all().map(({ check, ...k }) => ({ ...k, files: (k.files || []).map(({ path, ...f }) => f), stats: store?.data.stats[k.slug] || { views: 0, downloads: {} }, ...(k.bulk ? { auto: autoOf(k, check), why: fresh(k, check) || [] } : {}), ...(k.published === false || k.deleted ? { preview: previews(k) } : {}) })),
     storage: store ? { backend: store.backend, ...(await store.used().catch(() => ({ files: 0, bytes: 0 }))) } : null,
     extract: !!extract,
@@ -660,6 +663,17 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     const readJson = async (most = 200000) => { const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > most) throw problem(413, "Too large."); parts.push(c); } try { return JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"); } catch { throw problem(400, "Bad request."); } };
     if (path === "/api/admin/kits/many" || path.startsWith("/api/admin/kits/bulk") || path === "/api/admin/kits/publish" || path === "/api/admin/kits/publish/next") return handleBulk(req, res, path, readJson);
     if (path === "/api/admin/kits" && req.method === "GET") return send(res, 200, await adminView(), undefined, { "cache-control": "no-store" });
+    // every kit's views and downloads back to zero, counted again from now (today's visitors count afresh too)
+    if (path === "/api/admin/kits/stats" && req.method === "POST") {
+      const body = await readJson();
+      if (body.action !== "reset") throw problem(400, "Bad request.");
+      store.data.stats = {};
+      store.data.statsSince = new Date(now()).toISOString();
+      seenToday.clear();
+      dirty = false;
+      await store.save();
+      return send(res, 200, await adminView());
+    }
     if (path === "/api/admin/kits" && req.method === "POST") {
       const body = await readJson();
       const slug = clean(body.slug, 60).toLowerCase();

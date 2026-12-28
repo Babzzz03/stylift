@@ -179,6 +179,32 @@ await call(`/kits/acme-saas/files/${acmeFile.id}`, { headers: { ...person(139), 
 after = await counts();
 ok(after.files - was.files === 2, `downloads: 2 people counted once each; a later piece of a download, a bot and the admin not (${after.files - was.files})`);
 
+console.log("Starting the counts again");
+r = await call("/api/admin/kits/stats", { method: "POST", body: { action: "reset" } });
+ok(r.status === 401, "only the admin can set the counts back to zero");
+r = await admin("/api/admin/kits/stats", { action: "reset" });
+ok(r.status === 200 && r.json.kits.every((k) => !k.stats?.views && !Object.values(k.stats?.downloads || {}).some(Boolean)), "every kit's views and downloads are back to zero");
+ok(Math.abs(Date.parse(r.json.statsSince) - Date.now()) < 60000 && (await admin("/api/admin/kits")).json.statsSince === r.json.statsSince, "the dashboard is told when counting started again");
+await call("/kits/acme-saas", { headers: person(131) }); // (already counted today, before the reset)
+await call("/kits/acme-saas", { headers: person(131) });
+after = await counts();
+ok(after.views === 1, `after the reset someone seen earlier today counts again, once (${after.views})`);
+r = await admin("/api/admin/kits", { slug: "stats", title: "Stats" });
+ok(r.status === 409, "a kit can't take the address the counts use");
+{
+  // (on Render the record is in MongoDB: what was saved must all come back when the server starts again)
+  const { openKitStore } = await import("./kits.mjs");
+  let saved = null;
+  const record = { _id: "main", kits: [{ slug: "a" }], stats: { a: { views: 3, downloads: {} } }, statsSince: "2026-12-28T00:00:00.000Z", publish: { on: true, perDay: 7 }, queue: [{ id: "q1" }], bulk: { run: false, made: 2 } };
+  const col = { findOne: async () => structuredClone(record), replaceOne: async (q, doc) => { saved = doc; } };
+  const kept = await openKitStore({ client: { db: () => ({ collection: () => col }) } });
+  ok(kept.data.publish?.on === true && kept.data.publish.perDay === 7 && kept.data.queue?.length === 1 && kept.data.bulk?.made === 2 && kept.data.statsSince === record.statsSince, "MongoDB: the publishing schedule, the queue and the counting date survive a restart");
+  await kept.save();
+  ok(JSON.stringify(saved) === JSON.stringify(record), "MongoDB: saving writes the same record back");
+  const fresh = await openKitStore({ client: { db: () => ({ collection: () => ({ ...col, findOne: async () => null }) }) } });
+  ok(Array.isArray(fresh.data.kits) && fresh.data.kits.length === 0 && typeof fresh.data.stats === "object", "MongoDB: an empty database starts with no kits");
+}
+
 console.log("Design systems hold no code");
 r = await admin("/api/admin/kits", { slug: "some-site", title: "Some Site", kind: "style", published: true, credit: { name: "Some Site", url: "https://some.example" } });
 ok(r.status === 201, "a design system entry");

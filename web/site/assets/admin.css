@@ -123,6 +123,8 @@ table, .kpi strong, .qchip b, .num { font-variant-numeric: tabular-nums; }
 .kpi strong { display: block; margin-top: 8px; font-size: 26px; line-height: 1.15; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi small { display: block; min-height: 19px; margin-top: 4px; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi small.warn { color: var(--warn); }
+.linkish { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.linkish:hover { color: var(--ink); }
 .sk { display: inline-block; width: 64%; max-width: 120px; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--soft), color-mix(in srgb, var(--soft) 40%, var(--card)), var(--soft)); background-size: 200% 100%; animation: sk 1.3s ease-in-out infinite; vertical-align: middle; }
 @keyframes sk { to { background-position: -200% 0; } }
 
