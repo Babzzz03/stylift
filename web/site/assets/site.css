@@ -119,8 +119,8 @@ p { margin: 0; }
 .nav-links > a:hover, .nav-more > button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
 .nav-links > a[aria-current] { color: #fff; background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .nav-more { position: relative; }
-.nav-more .i { width: 14px; height: 14px; transition: transform .2s; }
-.nav-more.open .i { transform: rotate(180deg); }
+.nav-more > button .i { width: 14px; height: 14px; transition: transform .2s; }
+.nav-more.open > button .i { transform: rotate(180deg); }
 .nav-menu { position: absolute; top: calc(100% + 14px); right: -60px; width: 300px; padding: 8px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .2s, transform .2s var(--ease); }
 .nav-more.open .nav-menu { opacity: 1; transform: none; pointer-events: auto; }
 .nav-menu a { display: grid; grid-template-columns: 36px 1fr; gap: 0 12px; align-items: center; padding: 10px; border-radius: 14px; }
