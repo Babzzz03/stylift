@@ -2,7 +2,8 @@
 // each page's address (canonical) and share card, its structured data (schema.org JSON-LD in one @graph), robots.txt,
 // sitemap.xml and llms.txt (llmstxt.org: a short guide to the site for AI assistants, with links to every page).
 //
-// A page's first-line comment says what it is: {"title", "description", "page", and optionally "image", "robots"
+// A page's first-line comment says what it is: {"title", "description", "page", and optionally "image" (else its share
+// card from scripts/make-share-cards.mjs, else the demo poster), "robots"
 // ("noindex, follow" keeps it out of search and out of the sitemap), "published_time", "modified_time" (the sitemap's
 // lastmod), "author", "crumb" (its name in the breadcrumb)}. Pages under blog/ are articles.
 // Settings: STYLELIFT_SITE_URL (https://stylelift.org), INDEXNOW_KEY (see web/indexnow.mjs and docs/seo.md).
@@ -43,10 +44,17 @@ export function faqOf(body) {
 }
 
 /** The head of one page: its address, share image, type, article dates and structured data. */
-export function headFor({ site, route, meta, email, body = "" }) {
+export function headFor({ site, route, meta, email, body = "", card = "" }) {
   const url = site + pathOf(route);
   const abs = (u) => (/^https?:\/\//.test(u) ? u : site + (String(u).startsWith("/") ? u : "/" + u));
-  const image = abs(meta.image || "/assets/demo-poster.jpg");
+  const image = abs(meta.image || card || "/assets/demo-poster.jpg");
+  // its size when we know it (a card is 1200x630, the poster 1280x720), and words for people who can't see it
+  const size = meta.image ? null : card ? [1200, 630] : [1280, 720];
+  const alt = esc(meta.title || "StyleLift").replace(/\{/g, "&#123;"); // ({{icon:…}} marks are the page's own, never a title's)
+  const imageMeta = [
+    ...(size ? [`<meta property="og:image:width" content="${size[0]}">`, `<meta property="og:image:height" content="${size[1]}">`] : []),
+    `<meta property="og:image:alt" content="${alt}">`, `<meta name="twitter:image:alt" content="${alt}">`,
+  ].join("\n");
   const post = isPost(route);
   const org = {
     "@type": "Organization", "@id": `${site}/#organization`, name: "StyleLift", url: `${site}/`,
@@ -100,7 +108,7 @@ export function headFor({ site, route, meta, email, body = "" }) {
   const article = post
     ? [day(meta.published_time) && `<meta property="article:published_time" content="${esc(day(meta.published_time))}">`, day(meta.modified_time) && `<meta property="article:modified_time" content="${esc(day(meta.modified_time))}">`, `<meta property="article:author" content="${esc(meta.author || "StyleLift")}">`].filter(Boolean).join("\n")
     : "";
-  return { url, image, ogType: post ? "article" : "website", robots: meta.robots || DEFAULT_ROBOTS, schema, article };
+  return { url, image, imageMeta, ogType: post ? "article" : "website", robots: meta.robots || DEFAULT_ROBOTS, schema, article };
 }
 
 /** robots.txt: every crawler, search engines and AI assistants alike, may read the public pages. */

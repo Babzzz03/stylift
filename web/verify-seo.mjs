@@ -42,6 +42,17 @@ const graphOf = (html) => {
   try { return blocks.length === 1 ? JSON.parse(blocks[0])["@graph"] : null; } catch { return null; }
 };
 
+// a JPEG's width and height, from its frame header
+const jpegSize = (b) => {
+  for (let i = 2; i + 9 < b.length; ) {
+    if (b[i] !== 0xff) return [0, 0];
+    const m = b[i + 1], len = b.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + len;
+  }
+  return [0, 0];
+};
+
 console.log("Every page");
 const seen = new Map();
 for (const { route, meta } of pages) {
@@ -55,6 +66,18 @@ for (const { route, meta } of pages) {
   if (canonical !== want) problems.push(`canonical ${canonical}`);
   if (attr(html, /<meta property="og:url" content="([^"]*)"/) !== want) problems.push("og:url");
   for (const k of ["og:image", "twitter:image"]) if (!/^https:\/\//.test(attr(html, new RegExp(`(?:property|name)="${k}" content="([^"]*)"`)) || "")) problems.push(k + " not absolute");
+  // a public page shares its own card (npm run cards), 1200x630, unless its first line names an image
+  if (route !== "404" && !/noindex/.test(meta.robots || "") && !meta.image) {
+    const og = attr(html, /<meta property="og:image" content="([^"]*)"/) || "";
+    const card = SITE + "/assets/share/" + (route || "home").replace(/\//g, "-") + ".jpg?v=";
+    if (!og.startsWith(card)) problems.push(`no share card (run npm run cards): ${og}`);
+    else {
+      const img = await get(og.slice(SITE.length));
+      const [w, ht] = img.status === 200 ? jpegSize(Buffer.from(await img.arrayBuffer())) : [0, 0];
+      if (w !== 1200 || ht !== 630) problems.push(`share card ${img.status} ${w}x${ht}`);
+    }
+    if (!html.includes('<meta property="og:image:width" content="1200">') || !/<meta property="og:image:alt" content="[^"]+">/.test(html)) problems.push("share card size or alt");
+  }
   if ((html.match(/<h1\b/g) || []).length !== 1) problems.push("h1 count");
   if (/\{\{[\w:-]+\}\}/.test(html)) problems.push("unfilled " + html.match(/\{\{[\w:-]+\}\}/)[0]);
   const graph = graphOf(html);
@@ -114,6 +137,9 @@ console.log("Head and files from seo.mjs");
 const h = headFor({ site: SITE, route: "blog/x", meta: { title: "A </script><b> | StyleLift", description: "d", image: "/assets/a.png", published_time: "2026-01-02" }, body: "" });
 ok(!h.schema.slice(0, -9).includes("</script>") && JSON.parse(h.schema.replace(/^<script[^>]*>|<\/script>$/g, ""))["@graph"].find((n) => n["@type"] === "BlogPosting").headline === "A </script><b>", "a title can't end the structured data early");
 ok(h.image === SITE + "/assets/a.png" && h.ogType === "article", "image made absolute; blog posts are articles");
+const hc = headFor({ site: SITE, route: "docs/x", meta: { title: "T & U {{icon:x}}" }, card: "/assets/share/docs-x.jpg?v=1" });
+ok(hc.image === SITE + "/assets/share/docs-x.jpg?v=1" && hc.imageMeta.includes('content="1200"') && hc.imageMeta.includes('content="T &amp; U &#123;&#123;icon:x}}"'), "a page's card is its share image, with its size and alt text");
+ok(!h.imageMeta.includes("og:image:width") && headFor({ site: SITE, route: "x", meta: {} }).imageMeta.includes('content="1280"'), "a page's own image has no guessed size; the poster says 1280x720");
 ok(!sitemapXml(SITE, [{ route: "x", meta: { robots: "noindex, follow" } }]).includes("/x<"), "sitemapXml skips noindex pages");
 ok(llmsTxt(SITE, [{ route: "privacy", meta: { title: "Privacy | StyleLift", description: "p" } }], "# StyleLift\n\n> s").includes("## Optional\n\n- [Privacy](https://stylelift.org/privacy): p"), "llmsTxt files policy pages under Optional");
 ok(JSON.stringify(faqOf(`<details name="f"><summary>Q &amp; A?<i></i></summary><p>Yes, <a href="/x">really</a>.</p><p>Two.</p></details>`)) === JSON.stringify([{ q: "Q & A?", a: "Yes, really. Two." }]), "faqOf reads the page's questions as plain text");

@@ -75,8 +75,8 @@ function renderWith(route, meta, src) {
   // (a { as a character reference too: {{icon:…}} marks are the page's own, never from what a title says)
   const attr = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/\{/g, "&#123;");
   // its address, share card and structured data (seo.mjs): what search engines and AI assistants read
-  const head = headFor({ site: SITE_URL, route, meta, email: EMAIL, body: src });
-  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), url: attr(head.url), image: attr(head.image), og_type: head.ogType, robots: attr(head.robots), schema: head.schema, article: head.article, store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
+  const head = headFor({ site: SITE_URL, route, meta, email: EMAIL, body: src, card: shareCard(route) });
+  const fill = { title: attr(meta.title || "StyleLift"), description: attr(meta.description || ""), page: attr(meta.page || route.split("/")[0] || "home"), url: attr(head.url), image: attr(head.image), image_meta: head.imageMeta, og_type: head.ogType, robots: attr(head.robots), schema: head.schema, article: head.article, store: attr(STORE), email: attr(EMAIL), analytics: ANALYTICS };
   // {{include:name}}: a block several pages share (partials/name.html), like the plans and their prices
   const body = src
     .replace(/\{\{include:([a-z0-9-]+)\}\}/g, (all, name) => { const p = join(SITE, "partials", name + ".html"); return existsSync(p) ? readFileSync(p, "utf8").trim() : all; })
@@ -103,6 +103,9 @@ function fingerprint(rel) {
     return "";
   }
 }
+// a page's share card (npm run cards draws one per page: assets/share/home.jpg, blog-<slug>.jpg…), fingerprinted so a
+// redrawn card is fetched again by the apps that keep link previews; "" when the page has none
+const shareCard = (route) => { const rel = "share/" + (route || "home").replace(/\//g, "-") + ".jpg"; const v = fingerprint(rel); return v ? `/assets/${rel}?v=${v}` : ""; };
 const versioned = (html) => html.replace(/\b(src|href|poster)="\/assets\/([\w\/.-]+\.(?:css|js|png|jpg|webp|svg|mp4|woff2))"/g, (all, a, rel) => { const v = fingerprint(rel); return v ? `${a}="/assets/${rel}?v=${v}"` : all; });
 const withIcons = (html) => html.replace(/\{\{(icon|brand):([a-z0-9-]+)\}\}/g, (all, kind, name) => svgIcon(kind, name) ?? all);
 const ADMIN_HTML = `<!doctype html>
@@ -394,7 +397,7 @@ const server = createServer(async (req, res) => {
     if (INDEXNOW_KEY && req.method === "GET" && path === `/${INDEXNOW_KEY}.txt`) return send(res, 200, INDEXNOW_KEY, "text/plain; charset=utf-8");
     // the site's own files (styles, script, fonts, the film, pictures, icons): the assets folder and its named
     // sub-folders only; byte ranges for video (Safari, phones)
-    const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo)\/)?[\w-][\w.-]*)$/.exec(path);
+    const am = /^\/assets\/((?:(?:fonts|img|brands|icons|product|demo|share)\/)?[\w-][\w.-]*)$/.exec(path);
     if (req.method === "GET" && am) {
       const f = join(SITE, "assets", dirname(am[1]) === "." ? "" : dirname(am[1]), basename(am[1]));
       const TYPES = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8" };
