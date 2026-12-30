@@ -3,9 +3,9 @@
 // StyleLift's server, which holds the AI service's key. Nothing is sent until you press Ask. See ai.ts.
 import { icon, type IconName } from "../shared/icons";
 import { posthog } from "../shared/posthog";
-import { identifyAccount } from "./account";
+import { aiServer, identifyAccount } from "./account";
 import { codeField, resendLine } from "./code-field";
-import { AI_SERVER, LOCAL_SERVER, MAX_ASK, priceOf, type AiPlan, type AiReply, type AiSize } from "./ai";
+import { MAX_ASK, priceOf, type AiPlan, type AiReply, type AiSize } from "./ai";
 
 export interface AiTarget { id: string; name: string; icon: IconName; words: boolean }
 export interface AiDone { layers: number; texts: number; fixed: number; missing: number; undo(): string; redo(): string }
@@ -30,17 +30,10 @@ interface View { plan: string; total: number; left: number; resets: string; size
 interface Entry { ask: string; note: string; target: AiTarget; scope: string; done: AiDone | null; undone: boolean }
 type Failure = Error & { status?: number; code?: string; account?: View };
 
-const ACCOUNT = "aiAccount", CONSENT = "aiConsent", LOCAL = "aiServer";
+const ACCOUNT = "aiAccount", CONSENT = "aiConsent";
 const PAYSTACK_TEST_UI = import.meta.env.VITE_STYLELIFT_PAYSTACK_TEST === "1";
 const store = () => (globalThis as unknown as { chrome?: typeof chrome }).chrome?.storage?.local;
 
-/** Where the AI server is: the build's (an https address, or a local one), else a local test server set in Settings. */
-export async function aiServer(): Promise<string> {
-  if (AI_SERVER && (/^https:\/\//.test(AI_SERVER) || LOCAL_SERVER.test(AI_SERVER))) return AI_SERVER;
-  const s = store();
-  const local = s ? String(((await s.get(LOCAL)) as Record<string, unknown>)[LOCAL] || "").replace(/\/+$/, "") : "";
-  return LOCAL_SERVER.test(local) ? local : "";
-}
 
 export function createAiPanel(host: AiHost) {
   let server = "";
@@ -146,6 +139,14 @@ export function createAiPanel(host: AiHost) {
 
   window.addEventListener("focus", () => {
     if (PAYSTACK_TEST_UI && server && consent && token && !loading) void connect();
+  });
+
+  // signed in somewhere else in the extension (the upgrade dialog, another tab): that account is the one to show
+  (globalThis as unknown as { chrome?: typeof chrome }).chrome?.storage?.onChanged?.addListener((changes, area) => {
+    const next = (changes[ACCOUNT]?.newValue as { token?: string } | undefined)?.token;
+    if (area !== "local" || !next || next === token || loading || busy) return;
+    view = null;
+    if (server && consent && visible()) void connect();
   });
 
   async function testCheckout(plan: "pro" | "team", interval: "monthly" | "annual"): Promise<void> {

@@ -38,6 +38,8 @@ import { buildFigmaBundle, copyToFigma, pasteSummary, writeFigmaClipboard } from
 import { SUPPORT_EMAIL, browserLabel, reportMailto, reportText } from "../shared/report";
 import { loadPublishSettings, loadTargets, publishNetlify, publishVercel, pushGitHub, saveTarget, slugName, type PublishTargets } from "../shared/publish";
 import { loadWp, wpConfigured, wpImport, type WpImportResult } from "../shared/wordpress";
+import { aiServer, emailCode, planCheck, signInWithCode } from "../studio/account";
+import { allowPro, watchPlan, type ProFeature } from "../shared/pro-gate";
 import { downloadBlob as saveText, downloadZip as saveZip } from "./export-helpers";
 import { markdownToHtml } from "./markdown";
 import { motionRuntimeSource } from "../studio/motion";
@@ -185,6 +187,8 @@ function exportFailed(err: unknown): void {
   srcLog(`✗ ${e?.name || typeof err}: ${msg || "(no message)"}${e?.stack ? " · " + e.stack.split("\n").slice(1, 3).map((l) => l.trim()).join(" ← ") : ""}`.slice(0, 400));
   setStatus(msg, "error");
 }
+/** Pro and Team features ask here first (shared/pro-gate.ts); on Free it says so and shows the plans. */
+const pro = (feature: ProFeature) => allowPro(feature, (msg, error) => setStatus(msg, error ? "error" : "warn"));
 function setStatus(msg: string, kind: "" | "busy" | "error" | "ok" | "warn" = ""): void {
   if (kind === "error") msg = plainError(msg);
   statusEl.textContent = msg;
@@ -292,7 +296,15 @@ async function openReport(): Promise<void> {
 // For automation — StyleLift's MCP server and the tests: the text of a page tab (DESIGN.md, Tailwind, CSS variables,
 // design tokens) once the page has been read with "Extract from page". The extension's own page only: sites can't
 // reach it.
-(window as unknown as { __stylelift?: { text: (tab?: PageTab) => string } }).__stylelift = {
+(window as unknown as { __stylelift?: unknown }).__stylelift = {
+  /** Sign in with a code from an email; answers what this browser then keeps, for the MCP server to use next time. */
+  sendCode: async (email: string) => emailCode(await aiServer(), email),
+  signIn: async (email: string, code: string) => {
+    const server = await aiServer();
+    await signInWithCode(server, email, code);
+    const { state: plan } = await planCheck(server, true);
+    return { paid: plan === "paid", account: (await chrome.storage.local.get("aiAccount")).aiAccount };
+  },
   text: (tab?: PageTab) => {
     if (tab && PAGE_TABS.some((t) => t.id === tab)) state.pageTab = tab;
     return activeText();
@@ -1364,7 +1376,7 @@ async function previewReady(): Promise<void> {
 
 async function publishReady(provider: "netlify" | "vercel" | "github"): Promise<void> {
   const r = state.source.ready;
-  if (!r || r.busy) return;
+  if (!r || r.busy || !(await pro("publish")) || r.busy) return;
   const s = await loadPublishSettings();
   const token = provider === "netlify" ? s.netlifyToken : provider === "vercel" ? s.vercelToken : s.githubToken;
   const label = provider === "netlify" ? "Netlify" : provider === "vercel" ? "Vercel" : "GitHub";
@@ -1439,8 +1451,11 @@ function renderReady(r: ReadyExport): HTMLElement {
   );
   const row2 = document.createElement("div");
   row2.className = "editor-footer";
-  const pub = (p: "netlify" | "vercel" | "github", label: string, title: string, ok = true) =>
-    btn(r.busy === p ? "Publishing…" : label, "accent", title, () => void publishReady(p), !ok, p === "github" ? "branch" : "upload");
+  const pub = (p: "netlify" | "vercel" | "github", label: string, title: string, ok = true) => {
+    const b = btn(r.busy === p ? "Publishing…" : label, "accent", title, () => void publishReady(p), !ok, p === "github" ? "branch" : "upload");
+    b.dataset.pro = "";
+    return b;
+  };
   row2.append(
     pub("netlify", r.published.netlify ? "Update Netlify" : "Publish to Netlify", isStatic ? "Upload to your Netlify account and get an https link" : "Netlify publishes files as they are: React and Next.js projects need a build, so use Vercel or GitHub", isStatic),
     pub("vercel", r.published.vercel ? "Update Vercel" : "Publish to Vercel", VERCEL_FRAMEWORK[r.kind] ? `Vercel builds the ${KIND_NAMES[r.kind]} and gives an https link` : "Upload to your Vercel account and get an https link"),
@@ -1661,6 +1676,7 @@ const LIVE_3D_BUDGET = 150_000_000;
 // Page → zipped project (HTML, React/Vite or Next.js).
 const KIND_LABEL = { html: "HTML", react: "React (Vite)", next: "Next.js" } as const;
 async function exportProject(kind: "html" | "react" | "next"): Promise<void> {
+  if (kind !== "html" && !(await pro("code"))) return;
   try {
     const r = await captureCurrent();
     const scenes = await liveScenes(r, kind === "html" ? "" : "public/");
@@ -1692,6 +1708,7 @@ async function exportProject(kind: "html" | "react" | "next"): Promise<void> {
 // Page → Figma: the copy (edits included) measured as Figma layers, with its pictures and the StyleLift plugin for
 // Figma, in one .zip the plugin opens.
 async function exportFigma(): Promise<void> {
+  if (!(await pro("figma"))) return;
   try {
     const tabId = editTabId || (await activeTab()).id;
     // the width the page is seen at: the copy is laid out at it for Figma
@@ -1719,6 +1736,7 @@ async function exportFigma(): Promise<void> {
 // Page → Figma without a plugin: the copy (edits included) as Figma layers on the clipboard, in the format Figma
 // reads when you paste. In Figma: ⌘V.
 async function copyFigma(): Promise<void> {
+  if (!(await pro("figma"))) return;
   try {
     const tabId = editTabId || (await activeTab()).id;
     const [{ result: view }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => ({ width: innerWidth, height: innerHeight }) });
@@ -1751,6 +1769,7 @@ async function copyFigma(): Promise<void> {
 
 // Whole site → zipped multi-page project, or one self-contained .html per page.
 async function exportSite(kind: "project" | "offline" | "next"): Promise<void> {
+  if (!(await pro("site"))) return;
   try {
     const pages = await captureSite();
     if (!pages.length) throw new Error("No pages captured.");
@@ -1818,6 +1837,7 @@ async function openInStudio(): Promise<void> {
 
 // Whole site → one Studio project: every crawled page, each edited on its own canvas, exported together.
 async function openSiteInStudio(): Promise<void> {
+  if (!(await pro("site"))) return;
   try {
     const pages = await captureSite();
     if (!pages.length) throw new Error("No pages captured.");
@@ -1992,6 +2012,7 @@ async function exportMirror(): Promise<void> {
 // Whole site → one live mirror: the capture window visits each page with the recorder attached
 // (so every file each page loads is seen), and each page keeps its own original HTML.
 async function exportSiteMirror(): Promise<void> {
+  if (!(await pro("site"))) return;
   const src = state.source;
   src.cancel = false;
   src.busy = true;
@@ -2089,6 +2110,7 @@ async function exportSiteMirror(): Promise<void> {
 
 // ── Send to WordPress (StyleLift Importer plugin + Elementor) ─────────────────
 async function openWpSend(): Promise<void> {
+  if (!(await pro("wordpress"))) return;
   const wp = await loadWp();
   if (!wpConfigured(wp)) {
     setStatus("Connect your WordPress site first: Settings → WordPress.", "error");
@@ -2234,6 +2256,7 @@ function renderWpPicker(): HTMLElement {
 }
 
 async function exportElementor(): Promise<void> {
+  if (!(await pro("wordpress"))) return;
   try {
     const r = await captureCurrent();
     const tpl = buildElementorTemplate(r.html, r.title || hostOf(r.url));
@@ -2246,6 +2269,7 @@ async function exportElementor(): Promise<void> {
 }
 
 async function exportReact(): Promise<void> {
+  if (!(await pro("code"))) return;
   setStatus("Generating React component…", "busy");
   try {
     const html = await captureHtml();
@@ -2558,11 +2582,13 @@ function renderEditor(): HTMLElement {
   const expReactZip = document.createElement("button");
   expReactZip.className = "btn accent";
   expReactZip.textContent = "React";
+  expReactZip.dataset.pro = "";
   expReactZip.title = "Vite + React: src/App.jsx + src/components/<Section>.jsx + public/assets/";
   expReactZip.addEventListener("click", () => exportProject("react"));
   const expNextZip = document.createElement("button");
   expNextZip.className = "btn accent";
   expNextZip.textContent = "Next.js";
+  expNextZip.dataset.pro = "";
   expNextZip.title = "Next.js App Router: app/layout + app/page + one component per section + public/assets/";
   expNextZip.addEventListener("click", () => exportProject("next"));
   footer.append(expHtmlZip, expReactZip, expNextZip);
@@ -2579,6 +2605,7 @@ function renderEditor(): HTMLElement {
   const expReact = document.createElement("button");
   expReact.className = "btn";
   expReact.textContent = ".jsx";
+  expReact.dataset.pro = "";
   expReact.title = state.sel ? "Selected element → single .jsx" : "Page body → single .jsx";
   expReact.addEventListener("click", exportReact);
   const exp = document.createElement("button");
@@ -2592,11 +2619,13 @@ function renderEditor(): HTMLElement {
   const expFigma = document.createElement("button");
   expFigma.className = "btn";
   expFigma.textContent = "Figma";
+  expFigma.dataset.pro = "";
   expFigma.title = "The page, with your edits, as Figma layers. Open the .zip with the StyleLift plugin for Figma (included)";
   expFigma.addEventListener("click", exportFigma);
   const copyFig = document.createElement("button");
   copyFig.className = "btn";
   copyFig.textContent = "Copy to Figma";
+  copyFig.dataset.pro = "";
   copyFig.title = "The page, with your edits, as Figma layers on your clipboard. Paste them into any Figma file with ⌘V (no plugin)";
   copyFig.addEventListener("click", copyFigma);
   footer2.append(single, expReact, exp, expJson);
@@ -3059,6 +3088,8 @@ function renderOutput(): void {
 }
 
 // ── source capture panel ───────────────────────────────────────────────────────
+// (Whole site is Pro whichever button it is; Free keeps HTML, Studio and the Live mirror of single pages)
+const PRO_LABELS = new Set(["Next.js (.zip)", "React (.zip)", "Elementor (.json)", ".jsx", "Copy to Figma", "Figma (.zip)", "Send to WordPress"]);
 function renderSource(): HTMLElement {
   const src = state.source;
   const wrap = document.createElement("div");
@@ -3138,6 +3169,7 @@ function renderSource(): HTMLElement {
     // the button that's working shows it: a spinner in place of its icon
     b.innerHTML = mine ? `<span class="spin" aria-hidden="true"></span>` : SRC_ICON[label] ? icon(SRC_ICON[label], 14) : "";
     b.append(label);
+    if (label !== "Cancel" && (src.scope === "site" || PRO_LABELS.has(label))) b.dataset.pro = "";
     b.title = title;
     b.disabled = src.busy || (!!src.running && !mine) || (label !== "Cancel" && mine);
     if (mine) b.setAttribute("aria-busy", "true");
@@ -3505,5 +3537,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 // initial render
+watchPlan();
 renderTabs();
 refreshKeyState();

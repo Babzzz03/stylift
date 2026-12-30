@@ -36,6 +36,9 @@ What you can do
   tools
 • Preview the result before you download, and publish to Netlify, Vercel or GitHub
 
+Free exports single pages as HTML, with Studio and the design system included. React, Next.js, Elementor, Figma, whole
+sites and publishing come with Pro and Team.
+
 Built for frontend developers, freelancers and agencies prototyping and moving their own sites to new code, designers
 handing off to developers, and anyone learning how real layouts and animations are built.
 

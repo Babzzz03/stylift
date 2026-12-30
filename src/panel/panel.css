@@ -1000,3 +1000,6 @@ pre.code {
 .status.busy::after { content: ""; flex-basis: 100%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat, color-mix(in srgb, var(--accent) 15%, transparent); animation: sl-bar 1.3s ease-in-out infinite; }
 @keyframes sl-bar { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
 .status.warn { color: #e8b45a; }
+
+/* the upgrade dialog (shared/pro-gate.css) in the panel's colours */
+.pro-gate { --panel: var(--bg-elev); --panel-2: var(--bg-input); --line: var(--border); --ink: var(--text); --muted: var(--text-dim); }

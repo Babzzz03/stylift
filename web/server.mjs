@@ -418,6 +418,10 @@ const server = createServer(async (req, res) => {
       let body = {};
       try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "Bad request." }); }
       const kind = body.kind === "figma" ? "figma" : "html";
+      if (kind === "figma") { // Figma layers come with the paid plans, here as in the extension
+        const id = accounts.find(req);
+        if (!id || !["pro", "team"].includes(await accounts.planOf(id))) return send(res, 402, { error: "Figma layers come with Pro and Team.", code: "plan" });
+      }
       const check = await publicUrl(String(body.url || "").trim());
       if (check.error) return send(res, 400, { error: check.error });
       if (!allowed(ip)) { log.warn("demo capture refused: hourly limit reached", { per_hour: PER_HOUR }); return send(res, 429, { error: `That's ${PER_HOUR} tries this hour — install the extension for unlimited captures.` }); }

@@ -759,6 +759,7 @@ node scripts/verify-ai.mjs                         # AI edits in Studio: what's 
 npm run test:web                                   # the website, the AI edits server (stand-in AI service) and review links
 npm run test:ai-studio                             # Studio's AI tab through the real extension, server and a stand-in AI
 npm run test:review-studio                         # share from Studio, a client comments, back in Studio, through the real extension
+npm run test:pro-lock                             # Free is shown the plans, signs in, and the export carries on; panel, Studio, MCP
 node scripts/verify-variants.mjs                   # jsdom: responsive layout merge (10 checks)
 npm run test:live              [url …]            # real headless Chrome: page extraction
 npm run test:live-capture      [--no-real] [url …] # real headless Chrome: capture engine (synthetic page

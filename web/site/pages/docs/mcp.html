@@ -1,4 +1,4 @@
-<!-- {"title": "StyleLift for AI assistants: the MCP server | StyleLift Docs", "description": "Connect StyleLift to Claude Code, Claude Desktop or Gemini CLI through MCP so your assistant can export pages and sites and read their design systems.", "page": "docs", "crumb": "AI assistants (MCP)", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-28"} -->
+<!-- {"title": "StyleLift for AI assistants: the MCP server | StyleLift Docs", "description": "Connect StyleLift to Claude Code, Claude Desktop or Gemini CLI through MCP so your assistant can export pages and sites and read their design systems.", "page": "docs", "crumb": "AI assistants (MCP)", "parent": {"route": "docs", "name": "Docs"}, "modified_time": "2026-12-30"} -->
 
 <div class="docs">
 {{include:docs-nav}}
@@ -40,6 +40,11 @@
     <h3>Gemini CLI</h3>
     <p>Add the same <code>mcpServers</code> block to <code>~/.gemini/settings.json</code>.</p>
     <p>Then ask your assistant to run <code>stylelift_setup_check</code>. It says whether StyleLift is ready and which browser it's using.</p>
+
+    <h3>Sign in for the paid formats</h3>
+    <p>Single pages as HTML and design systems work straight away. React, Next.js, Elementor, Figma and whole sites come with Pro and Team, so sign this computer in once, in a terminal:</p>
+<pre>node /path/to/stylelift-mcp/sign-in.mjs</pre>
+    <p>It asks for the email your plan is on, then the code we send. Your assistant never sees either.</p>
 
     <h2 id="prompts">What to ask</h2>
     <ul>

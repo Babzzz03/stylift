@@ -2,8 +2,7 @@
 // (web/review.mjs, the review page on StyleLift's site); the comments come back here, each one pinned to its layer.
 // The link's key stays in this project: only you can update the page, mark comments done or stop sharing.
 import { icon, type IconName } from "../shared/icons";
-import { aiServer } from "./ai-panel";
-import { accountView, paidPlan, type AccountView } from "./account";
+import { accountView, aiServer, paidPlan, type AccountView } from "./account";
 
 export interface ReviewRef { server: string; id: string; key: string; link: string; version: number; at: number; expires: number }
 export interface ReviewComment { id: string; n: number; at: number; version: number; page: number; name: string; text: string; layer: string; label: string; width: number; done: boolean }

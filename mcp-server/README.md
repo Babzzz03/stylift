@@ -15,6 +15,10 @@ Only capture sites you own or have permission to copy.
 | `stylelift_design_system` | The page's design system as `design-md` (DESIGN.md), `tailwind` (a Tailwind v4 theme), `css-variables` or `design-tokens`. |
 | `stylelift_setup_check` | Says whether everything StyleLift needs was found. |
 
+Single pages as `html`, `single-file` and `live-mirror`, and design systems, are on every plan. The other formats and
+whole sites come with Pro and Team: sign this computer in once, in a terminal, with `node sign-in.mjs` (it asks for your
+email, then the code StyleLift sends; `node sign-in.mjs --out` signs out). The sign-in is kept in `~/.stylelift/account.json`.
+
 Exports are saved under `~/StyleLift/exports/<site>/<date>-<format>/` (change it with `STYLELIFT_OUT`).
 
 ## Setup
@@ -80,6 +84,7 @@ behind your logins — use the extension for those. Test: `node verify-hosted.mj
 | `STYLELIFT_OUT` | `~/StyleLift/exports` |
 | `STYLELIFT_DIST` | the `dist/` folder next to `mcp-server/` |
 | `STYLELIFT_CHROME` | the newest Chrome for Testing in `~/.cache/puppeteer` |
+| `STYLELIFT_HOME` | `~/.stylelift` (where the sign-in is kept) |
 | `STYLELIFT_BACKEND` | `extension` when it can run here, else `browserless` when a token is set |
 | `BROWSERLESS_TOKEN`, `BROWSERLESS_REGION` | read from `.env.local` too; region `production-sfo` |
 

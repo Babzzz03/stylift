@@ -2,7 +2,7 @@
 // panel's buttons, for AI assistants (see server.mjs). One browser, started on first use and closed when idle; one
 // job at a time (a capture uses the whole machine). Everything is logged to stderr: stdout is the MCP channel.
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,14 @@ export function findDist() {
   const d = process.env.STYLELIFT_DIST || resolve(here, "..", "dist");
   return existsSync(join(d, "manifest.json")) ? d : null;
 }
+
+/** The StyleLift account this computer signed in to (sign-in.mjs): its token, readable by this user only. */
+export const accountFile = () => join(process.env.STYLELIFT_HOME || join(homedir(), ".stylelift"), "account.json");
+function savedAccount() {
+  try { return JSON.parse(readFileSync(accountFile(), "utf8")); } catch { return null; }
+}
+/** What StyleLift says when a format isn't on the account's plan (src/shared/pro-gate.ts). */
+const LOCKED = /comes? with Pro and Team/i;
 
 function cdp(wsUrl) {
   const ws = new WebSocket(wsUrl);
@@ -124,6 +132,8 @@ export class StyleLift {
       if (!this.extId) await sleep(200);
     }
     if (!this.extId) { await this.stop(); throw new Error("StyleLift did not load in Chrome for Testing."); }
+    const account = savedAccount(); // (each run is a new browser profile: it signs in as the account kept here)
+    if (account) await this.sw.send("Runtime.evaluate", { expression: `chrome.storage.local.set({ aiAccount: ${JSON.stringify(account)} })`, awaitPromise: true }).catch(() => {});
     log(`StyleLift ${this.extId} ready`);
   }
 
@@ -151,7 +161,7 @@ export class StyleLift {
     try {
       // the page laid out at 1440 × 900, the size the copies are made for
       try { const st = cdp(site.webSocketDebuggerUrl); await st.ready; await st.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); setTimeout(() => st.close(), 3600000); } catch {}
-      await sleep(9000); // load, fonts, the site's own entrance
+      if (url !== "about:blank") await sleep(9000); // load, fonts, the site's own entrance
       if (this.prepare) {
         const pg = cdp(site.webSocketDebuggerUrl);
         await pg.ready;
@@ -211,9 +221,10 @@ export class StyleLift {
       let st = { text: "", error: false };
       while (Date.now() - t0 < timeoutMs) {
         st = await status();
-        if (fmt.done.test(st.text) || st.error) break;
+        if (fmt.done.test(st.text) || st.error || LOCKED.test(st.text)) break;
         await sleep(1000);
       }
+      if (LOCKED.test(st.text)) return { ok: false, files: [], status: `${st.text.trim()} The user can sign in to an account on Pro or Team by running this in a terminal: node ${join(here, "sign-in.mjs")} (then try again), or export as html. Plans: https://stylelift.org/pricing`, seconds: Math.round((Date.now() - t0) / 1000), log: "" };
       // the download (Chrome writes a hidden temp file while saving)
       let files = [];
       const t1 = Date.now();
@@ -253,6 +264,21 @@ export class StyleLift {
       const r = await this.exportWith(url, "Whole site", fmt, { dir, pages, timeoutMs: 90 * 60000 });
       return { ...r, dir, ...unpack(r.files, dir) };
     });
+  }
+
+  /** Sign in with a code sent by email (sign-in.mjs; not a tool, so emails and codes never pass through an assistant or its logs): without `code` it's sent, with it this computer keeps the account. */
+  signIn(email, code) {
+    return this.run(() =>
+      this.withPage("about:blank", async ({ ev }) => {
+        const args = [email, code].filter(Boolean).map((x) => JSON.stringify(x)).join(", ");
+        const r = JSON.parse(await ev(`window.__stylelift.${code ? "signIn" : "sendCode"}(${args}).then((r) => JSON.stringify({ ok: r || true }), (e) => JSON.stringify({ error: e.message }))`));
+        if (r.error) throw new Error(r.error);
+        if (!code) return { sent: true };
+        mkdirSync(dirname(accountFile()), { recursive: true, mode: 0o700 });
+        writeFileSync(accountFile(), JSON.stringify(r.ok.account), { mode: 0o600 });
+        return { paid: r.ok.paid };
+      }),
+    );
   }
 
   /** "Extract from page", then the text of a page tab: DESIGN.md, Tailwind v4, CSS variables or design tokens. */

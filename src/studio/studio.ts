@@ -32,6 +32,7 @@ import {
 } from "./model";
 import { createSiteProject, deleteProject, getPage, getProject, getScenes, listProjects, newProjectId, savePage, saveProject, type SceneFiles, type StudioProject } from "../shared/projects";
 import { importFigmaDesign } from "./figma-import";
+import { allowPro, watchPlan, type ProFeature } from "../shared/pro-gate";
 import { hideOffScreenFixed, pageScrollInView } from "./scroll-hold";
 import { addIslandTag, hasIslands, islandAttrs } from "../panel/islands";
 import { startFrameInterception, startPreview, type FrameSession } from "../panel/preview";
@@ -3140,8 +3141,11 @@ async function sceneFiles(html: string, prefix = ""): Promise<SceneFiles | null>
 }
 /** Font files for Studio's Preview, fetched with the extension's access and kept for the session. */
 const previewFonts = makeDataFetcher(4_000_000);
+/** Exports that come with Pro and Team (the same split as the panel's; the page's own HTML is on every plan). */
+const PRO_EXPORTS: Record<string, ProFeature> = { next: "code", react: "code", elementor: "wordpress", figma: "figma", "figma-copy": "figma", "site-html": "site", "site-next": "site" };
 async function exportAs(kind: string): Promise<void> {
   if (!S.project || !S.doc) return;
+  if (PRO_EXPORTS[kind] && !(await allowPro(PRO_EXPORTS[kind], (msg, error) => error && toast(msg, true)))) return;
   if (kind === "site-html" || kind === "site-next") return exportSite(kind);
   const html = exportHtml(S.doc, S.edits);
   const url = S.project.url;
@@ -4712,7 +4716,10 @@ async function showHome(): Promise<void> {
         toast(e instanceof Error ? e.message : String(e), true);
       }
     });
-    const btn = miniBtn("Open a Figma design", () => input.click(), false, "layers");
+    const btn = miniBtn("Open a Figma design", async () => {
+      if (await allowPro("figma-open", (msg, error) => error && toast(msg, true))) input.click();
+    }, false, "layers");
+    btn.dataset.pro = "";
     btn.title = "A .stylelift.zip saved in Figma by the StyleLift plugin (Figma → StyleLift): each frame becomes a page you can edit and export";
     homeEl.querySelector(".home-actions")!.append(btn, input);
   }
@@ -4876,6 +4883,8 @@ async function boot(): Promise<void> {
   });
   const menu = $<HTMLDivElement>("#export-menu");
   const exportBtn = $<HTMLButtonElement>("#export-btn");
+  menu.querySelectorAll<HTMLElement>("[data-export]").forEach((b) => { if (PRO_EXPORTS[b.dataset.export || ""]) b.dataset.pro = ""; });
+  watchPlan();
   const setMenu = (open: boolean) => {
     menu.hidden = !open;
     exportBtn.setAttribute("aria-expanded", String(open));
