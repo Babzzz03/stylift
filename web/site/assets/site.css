@@ -1112,6 +1112,7 @@ pre.src { margin: 0; padding: 18px 20px; overflow: auto; font: 450 13px/1.75 var
 .prose table { width: 100%; border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; }
 .prose th, .prose td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; }
 .prose th { color: var(--ink); font-weight: 600; }
+@media (max-width: 600px) { .prose th, .prose td { min-width: 128px; } } /* (a wide table scrolls sideways rather than squeezing its words) */
 .prose hr { border: 0; height: 1px; background: var(--line-2); margin: 2.4em 0; }
 .article-head { display: grid; gap: 18px; justify-items: center; text-align: center; }
 .byline { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }

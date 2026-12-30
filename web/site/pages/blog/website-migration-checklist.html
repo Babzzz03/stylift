@@ -1,0 +1,109 @@
+<!-- {"title": "Leaving a website builder: a migration checklist | StyleLift", "description": "Move your site off Webflow, Framer, Wix or another builder without losing search traffic, forms or email. What to do before, on the day and in the weeks after.", "page": "blog", "published_time": "2026-12-30", "modified_time": "2026-12-30", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Guide</span><span>December 30, 2026</span><span>5 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Leaving a website builder: a migration checklist</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c2"><div class="term"><b>/about-us</b> › 301 › /about ✓<br><b>forms</b> › message arrived ✓<br><b>noindex</b> › removed ✓</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>Leaving a website builder is rarely about the design. The design can come with you. What goes wrong is quieter: an address that changed without a redirect, a contact form that's been sending messages nowhere for a month, a setting that told Google to ignore the new site.</p>
+  <p>This checklist covers those. It works whether you're leaving Webflow, Framer, Wix or something else, and wherever you're going next. The search advice comes from <a href="https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes" rel="noopener">Google's own guide to site moves</a>, read in December 2026.</p>
+
+  <h2>1. Before you touch anything</h2>
+  <ul>
+    <li><strong>List every page.</strong> Start from your sitemap, usually at <code>/sitemap.xml</code>. Add any address that gets visits in your analytics or shows up in Google Search Console. Old campaign pages hide there.</li>
+    <li><strong>Mark the ones that matter.</strong> The pages that bring visitors, and the ones other sites link to, get checked by hand after the move.</li>
+    <li><strong>Save each page's title and description.</strong> They're easy to lose and slow to rewrite from memory.</li>
+    <li><strong>List what runs on the builder's servers:</strong> forms, search, logins, a shop, bookings, the CMS. None of it will move with the pages.</li>
+    <li><strong>Find out who controls the domain.</strong> If you bought it through the builder, learn how to point it elsewhere or transfer it before you cancel anything.</li>
+    <li><strong>Check your email.</strong> If your email address uses the same domain, copy its DNS records first. Losing email on moving day is worse than any design problem.</li>
+  </ul>
+
+  <h2>2. Get your site out</h2>
+  <p>What you can take depends on the builder. Webflow exports code on paid Workspace plans, without CMS content. In Wix, sites made in the Wix Editor can't be exported, and Wix Studio Two has a React export in beta. We checked both in December 2026, and plans change, so look at their help pages.</p>
+  <p>You can also work from the published site instead, which is what StyleLift does. It captures the pages you own as they look and move in the browser, and gives you HTML, React, Next.js or an Elementor template. The guides for <a href="/capture-webflow">Webflow</a> and <a href="/capture-framer">Framer</a> explain what comes across, and <a href="/docs/whole-site">whole site capture</a>, on Pro, takes up to 200 pages at once.</p>
+  <p>Export lists that live in the builder separately, as CSV where it's offered: blog posts, products, form entries, contacts.</p>
+
+  <h2>3. Keep the addresses the same if you can</h2>
+  <p>The safest redirect is the one you don't need. If <code>/pricing</code> stays <code>/pricing</code>, there's nothing for a visitor or a search engine to work out. When you're setting up the new site, copy the old structure, even if it isn't how you'd do it today.</p>
+  <p>For every address that has to change, write down the old one and the new one side by side. That list is your redirect map:</p>
+  <table>
+    <thead><tr><th>Old address</th><th>New address</th></tr></thead>
+    <tbody>
+      <tr><td><code>/about-us</code></td><td><code>/about</code></td></tr>
+      <tr><td><code>/post/spring-sale</code></td><td><code>/blog/spring-sale</code></td></tr>
+      <tr><td><code>/old-campaign</code></td><td>The closest page on the same subject. If there isn't one, let it return a 404.</td></tr>
+    </tbody>
+  </table>
+  <p>Google's advice on redirects, in short:</p>
+  <ul>
+    <li>Use permanent ones, 301 or 308, made on the server.</li>
+    <li>Go straight to the final address rather than through a chain.</li>
+    <li>Don't send lots of old pages to the home page. It confuses people, and Google may treat it as a missing page.</li>
+    <li>Keep them for as long as possible, generally at least a year.</li>
+  </ul>
+
+  <h2>4. Build and test in private</h2>
+  <ul>
+    <li><strong>Put it on a test address</strong> and keep that out of search with a password or a <code>noindex</code> rule. Write down that you did. You'll need to undo it.</li>
+    <li><strong>Reconnect every form</strong> and send a real message through each one. Check that it arrives.</li>
+    <li><strong>Fix links that still go to the old site.</strong> Search the files for your old address.</li>
+    <li><strong>Check where pictures and fonts load from.</strong> If they still come from the builder, they'll vanish when you close the account.</li>
+    <li><strong>Put back titles, descriptions</strong> and your analytics code.</li>
+    <li><strong>Look at it on a phone,</strong> and with animations playing.</li>
+  </ul>
+
+  <h2>5. Moving day</h2>
+  <ol>
+    <li>Pick a quiet time, not the morning of a launch.</li>
+    <li>Remove the password, and the <code>noindex</code> rule if you used one. Google lists leaving these in place among the common mistakes.</li>
+    <li>Point the domain at the new host and check that <code>https</code> works.</li>
+    <li>Try every address on your redirect map. Each should land on the right page in one step.</li>
+    <li>Submit the new sitemap in Search Console.</li>
+    <li>If the domain itself is changing, use Search Console's Change of Address tool as well.</li>
+  </ol>
+
+  <h2>6. The weeks after</h2>
+  <ul>
+    <li><strong>Expect some movement in search.</strong> Google says rankings can go up and down for a while, and that a small or medium site can take a few weeks for most pages to move over.</li>
+    <li><strong>Watch for missing pages.</strong> Search Console lists addresses that return "Not found". Each one is a redirect you missed.</li>
+    <li><strong>Check the forms again</strong> after a week.</li>
+    <li><strong>Keep the old account for a month or so</strong> if you can. When something turns out to be missing, it's far easier to fetch than to recreate.</li>
+    <li><strong>Keep the old domain,</strong> if you changed it, for at least a year, so nobody else picks it up.</li>
+  </ul>
+
+  <h2>Should you move at all?</h2>
+  <p>If the builder does what you need and the price is fine, staying is a perfectly good choice. Builders look after hosting, security, forms and editing, and after a move those jobs are yours. Moving makes sense when you need code you control, something the builder can't do, or a site that lives with the rest of your product.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/move-a-website-to-wordpress-elementor" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">WordPress</span><span>December 30, 2026</span><span>4 min</span></div><h3 style="margin:8px 0">Move a website to WordPress and Elementor without rebuilding it</h3><p style="margin:8px 0;color:var(--muted)">Three ways to bring an existing page in, and what each one leaves you to edit.</p></div>
+      </a>
+      <a class="post" href="/blog/save-a-website-as-html" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Guide</span><span>December 30, 2026</span><span>5 min</span></div><h3 style="margin:8px 0">How to save a website as HTML: five ways compared</h3><p style="margin:8px 0;color:var(--muted)">What each one keeps, where it falls short, and why some sites save as a blank page.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Take your design with you</h2>
+      <p class="lead">Capture a page you own and leave with code you can host anywhere.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/whole-site">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

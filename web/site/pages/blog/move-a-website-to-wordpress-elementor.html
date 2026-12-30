@@ -1,0 +1,96 @@
+<!-- {"title": "Move a website to WordPress and Elementor without rebuilding it | StyleLift", "description": "Three ways to bring an existing HTML page into WordPress and Elementor, what each leaves you to edit, and the steps to import a page as a template.", "page": "blog", "published_time": "2026-12-30", "modified_time": "2026-12-30", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">WordPress</span><span>December 30, 2026</span><span>4 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">Move a website to WordPress and Elementor without rebuilding it</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c3"><div class="term"><b>Hero</b> › container ✓<br><b>Pricing</b> › container ✓<br><b>Footer</b> › use the theme's</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>You have a website you like: a static HTML site, a page from a builder, something an AI tool made. Now it needs to live in WordPress, because that's what your client knows, or because you want the plugins and the editor. The usual advice is to rebuild it by hand in Elementor.</p>
+  <p>Often you don't have to. This post covers the three realistic ways to do it, what each one leaves you to edit, and the steps for the quickest.</p>
+
+  <h2>Three ways to get there</h2>
+  <table>
+    <thead><tr><th></th><th>Rebuild by hand</th><th>Convert to Elementor widgets</th><th>Import sections as they are</th></tr></thead>
+    <tbody>
+      <tr><td>How</td><td>Make each section again from Elementor's widgets</td><td>A plugin turns the HTML into headings, buttons and images</td><td>Each section goes into a container as HTML</td></tr>
+      <tr><td>Looks like the original</td><td>As close as your patience allows</td><td>Varies, so check each section</td><td>Very close, since it's the page's own HTML and CSS</td></tr>
+      <tr><td>Animations</td><td>Made again</td><td>Usually made again</td><td>Kept, when you use StyleLift</td></tr>
+      <tr><td>Editing words later</td><td>Click and type</td><td>Click and type</td><td>In the section's HTML</td></tr>
+      <tr><td>Time</td><td>Days</td><td>Hours, with the fixing</td><td>Minutes</td></tr>
+    </tbody>
+  </table>
+  <p>The times are rough, for a typical landing page. The row to think hardest about is <strong>editing words later</strong>. If someone who doesn't touch code will change the page every week, rebuild the parts they'll change. If the page rarely changes, importing it saves most of the work.</p>
+  <p>StyleLift takes the third route, so that's the one described here. Mixing works too, and it's often the best answer: import the page, then rebuild only the one or two sections that change often.</p>
+
+  <h2>Before you start</h2>
+  <ul>
+    <li>Use a page you own or have permission to use.</li>
+    <li>Have Elementor installed and active. The HTML widget is part of the free version.</li>
+    <li>Make sure containers are turned on in Elementor's settings, since that's what the sections arrive in.</li>
+    <li>Try it on a staging site or a draft page first, not on your live home page.</li>
+  </ul>
+
+  <h2>Import the page as a template</h2>
+  <ol>
+    <li><strong>Capture the page.</strong> Open it in Chrome, open the StyleLift side panel and click <strong>Get source code: page or whole site</strong>. Keep the tab visible while it works.</li>
+    <li><strong>Tidy it first, if you like.</strong> Choose <strong>Edit in Studio</strong> to fix words, swap pictures or remove sections. It's easier here than in an HTML widget later.</li>
+    <li><strong>Export Elementor (.json).</strong> It's in Studio's Export menu and in the side panel.</li>
+    <li><strong>Import it in WordPress.</strong> Go to Templates, Saved Templates, Import Templates, and choose the file.</li>
+    <li><strong>Insert it.</strong> Edit a page with Elementor and add the template.</li>
+  </ol>
+  <p>Each section arrives as its own container, so you can reorder them, delete one, or add new Elementor sections in between. The page's styles sit in the first container, so keep that one. The Elementor export is on Pro.</p>
+
+  <h2>Or send it straight to WordPress</h2>
+  <p>If you'll do this more than once, the StyleLift Importer plugin skips the file. You connect your site once with a WordPress Application Password, tick the sections you want, and they arrive as an Elementor template or a draft page.</p>
+  <p>It has two useful options. One keeps the page's styles from changing the rest of your site. The other copies up to 60 of the page's pictures into your Media Library. The <a href="/docs/wordpress">WordPress docs</a> have the setup.</p>
+  <p>One difference to know about: for safety, the plugin removes scripts on the way in, so entrance animations play when the page loads instead of as you scroll to them. A template you import by hand keeps the small script that times them.</p>
+
+  <h2>Things to fix once it's in</h2>
+  <ul>
+    <li><strong>The header and footer.</strong> Your theme has its own, and the imported page may bring another. Either leave those sections out, or set the page's layout to Elementor Canvas, which hides the theme's.</li>
+    <li><strong>Forms.</strong> They come across as they look, but nothing receives them. Replace each one with your WordPress form plugin.</li>
+    <li><strong>Links.</strong> Buttons may still point to the old address. In StyleLift Studio, <a href="/docs/links">the Links dialog</a> can point them all at your own pages before you export.</li>
+    <li><strong>Pictures.</strong> Make sure they load from your own site, not the old one, before the old one goes away.</li>
+    <li><strong>Page title and description.</strong> Set them again in your SEO plugin.</li>
+    <li><strong>The phone layout.</strong> Open the page on a real phone, not only in Elementor's preview.</li>
+  </ul>
+
+  <h2>If the address changes</h2>
+  <p>Moving to WordPress often changes a page's address, from <code>/about.html</code> to <code>/about/</code> for example. Redirect each old address to its new one, or search engines and old links will hit a dead end. Our <a href="/blog/website-migration-checklist">migration checklist</a> goes through that step by step.</p>
+
+  <h2>When not to do this</h2>
+  <p>Skip the import when the page is mostly a working app, such as a shop, a booking system or anything behind a login. Those run on their own servers, and only their looks would come across. The same goes for a blog with hundreds of posts: move the posts as WordPress content, and use an import for the home page and landing pages.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/website-migration-checklist" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Guide</span><span>December 30, 2026</span><span>5 min</span></div><h3 style="margin:8px 0">Leaving a website builder: a migration checklist</h3><p style="margin:8px 0;color:var(--muted)">Redirects, forms, email and search: what to do before, on the day and after.</p></div>
+      </a>
+      <a class="post" href="/blog/save-a-website-as-html" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Guide</span><span>December 30, 2026</span><span>5 min</span></div><h3 style="margin:8px 0">How to save a website as HTML: five ways compared</h3><p style="margin:8px 0;color:var(--muted)">What each one keeps, where it falls short, and why some sites save as a blank page.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Bring your page into WordPress</h2>
+      <p class="lead">Capture a page you own and export it as an Elementor template.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/wordpress">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

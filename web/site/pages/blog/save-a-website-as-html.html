@@ -1,0 +1,107 @@
+<!-- {"title": "How to save a website as HTML: five ways compared | StyleLift", "description": "Save page as, SingleFile, wget, HTTrack and StyleLift compared: what each one keeps, where it falls short, and why some sites save as a blank page.", "page": "blog", "published_time": "2026-12-30", "modified_time": "2026-12-30", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Guide</span><span>December 30, 2026</span><span>5 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">How to save a website as HTML: five ways compared</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover"><div class="term"><b>index.html</b><br><b>styles.css</b><br><b>assets/</b> › pictures, fonts, media</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>There are good reasons to want a website as plain files: a backup before a redesign, a page to work on offline, a site you own that has to leave the tool it was built in. There are also several ways to do it, and they give very different results.</p>
+  <p>This is an honest comparison, including the cases where a free tool is all you need. Use any of them on sites you own or have permission to use.</p>
+
+  <h2>The short answer</h2>
+  <table>
+    <thead><tr><th>You want</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>A quick look at one page later</td><td>Your browser's <strong>Save page as</strong></td></tr>
+      <tr><td>One page as a single file to keep</td><td>SingleFile</td></tr>
+      <tr><td>A whole simple site, for offline reading</td><td>wget or HTTrack</td></tr>
+      <tr><td>A page you'll edit, host or build on, animations included</td><td>StyleLift</td></tr>
+      <tr><td>The real source of a site you own</td><td>Your repository, host or builder, first</td></tr>
+    </tbody>
+  </table>
+  <p>That last row matters most. If you own the site and can get at its source, start there. Everything else on this page works from the outside, from what a browser receives.</p>
+
+  <h2>1. Save page as</h2>
+  <p>Press Ctrl S, or ⌘S on a Mac. Chrome offers three formats: the HTML only, the whole page with a folder of its files, or one <code>.mhtml</code> file.</p>
+  <p><strong>Good for:</strong> a quick personal copy with nothing to install.</p>
+  <p><strong>Falls short:</strong> the saved page usually still contains the site's scripts. When you open it from your disk they run again, away from their server, and can blank out parts of the page. Pictures that load as you scroll are missing if you never scrolled to them.</p>
+
+  <h2>2. SingleFile</h2>
+  <p><a href="https://www.getsinglefile.com" rel="noopener">SingleFile</a> is a free, open source extension that packs a page into one HTML file, with pictures, styles and fonts inside. It works in most browsers and saves the page as it looks after its scripts have run.</p>
+  <p><strong>Good for:</strong> keeping a page exactly as you see it. For that job, it's what we'd suggest.</p>
+  <p><strong>Falls short:</strong> it removes scripts by default, so menus and carousels stop responding, as its own FAQ explains. One dense file is also made for reading, not for working on.</p>
+
+  <h2>3. wget</h2>
+  <p>A command line tool that follows links and downloads what it finds. This is the usual way to mirror a site you run:</p>
+  <pre>wget --mirror --page-requisites --convert-links --adjust-extension https://example.com</pre>
+  <p><code>--mirror</code> follows links through the site, <code>--page-requisites</code> brings each page's pictures and styles, and <code>--convert-links</code> points the links at your local files.</p>
+  <p><strong>Good for:</strong> whole sites made of plain pages, like older sites, documentation and blogs.</p>
+  <p><strong>Falls short:</strong> it doesn't run scripts, which is a bigger problem than it used to be. More on that below.</p>
+
+  <h2>4. HTTrack</h2>
+  <p><a href="https://www.httrack.com" rel="noopener">HTTrack</a> does much the same as wget with windows and buttons instead of a command line. It's free and has been around for a long time.</p>
+  <p><strong>Good for:</strong> browsing a simple site offline, without the terminal.</p>
+  <p><strong>Falls short:</strong> in the same place. Its own FAQ warns that sites heavy on JavaScript may come out incomplete.</p>
+
+  <h2>Why some sites save as a blank page</h2>
+  <p>Many sites now send an almost empty page, then build what you see with scripts in your browser. A tool that only downloads files gets the empty version.</p>
+  <p>We measured this on four sites made with AI builders. The Bolt site sent 0 words in its HTML and showed 326 on screen. The Lovable site sent 2 and showed 281. A downloader would have saved nothing worth keeping from either. The <a href="/blog/ai-builder-sites-render-in-the-browser">full numbers are here</a>.</p>
+  <p>To check a site yourself, right click the page, choose <strong>View page source</strong>, and search for a sentence you can see on screen. If it isn't there, you need a tool that works from a real browser.</p>
+
+  <h2>5. StyleLift</h2>
+  <p>StyleLift is ours, so read this part with that in mind. It works from the running page in Chrome, like SingleFile, but it's made for a different job: files you'll keep working on.</p>
+  <ul>
+    <li><strong>Readable files.</strong> The HTML export is a folder with <code>index.html</code>, <code>styles.css</code> and an assets folder of real pictures, fonts and media, and it works offline.</li>
+    <li><strong>Motion.</strong> Entrances, scroll effects, hovers and tickers are recorded while the page runs and replayed, mostly as plain CSS. The other tools here either drop them or keep the original scripts and hope. <a href="/blog/why-animations-break">Here's why that's hard</a>.</li>
+    <li><strong>Every screen size.</strong> Desktop, tablet and phone layouts are measured separately.</li>
+    <li><strong>Editing first.</strong> Change words, styles and layout in Studio before you export.</li>
+  </ul>
+  <p><strong>Falls short:</strong> it isn't an archiving tool, and it's slower than saving a file. Carousels that run on a timer are kept at one slide unless you keep the site's scripts, and some 3D comes across as a picture. Single pages as HTML are free. Whole sites, React and Next.js are on Pro.</p>
+
+  <h2>What no tool can save</h2>
+  <p>All of these save what reaches the browser. Anything that happens on a server stays there: logins, search, carts and checkout, form handling, the database behind a blog. The forms and buttons may look right in the copy, but they need something new behind them before they work.</p>
+
+  <h2>Check the copy before you rely on it</h2>
+  <ol>
+    <li>Turn off your internet connection and open it. Missing pictures or fonts show up right away.</li>
+    <li>Scroll to the bottom. Look for blank sections and grey boxes where pictures should be.</li>
+    <li>Narrow the window to phone width.</li>
+    <li>Click a few links. See whether they open your copy or go back to the live site.</li>
+  </ol>
+
+  <h2>Is it allowed?</h2>
+  <p>Saving your own site, or a client's with their go ahead, is fine. Being able to download a page doesn't make it yours, though: its words, pictures and design still belong to whoever made them, and republishing them isn't okay. <a href="/responsible-use">More here</a>.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/ai-builder-sites-render-in-the-browser" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Engineering</span><span>December 28, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Why sites made with AI builders look empty to some tools</h3><p style="margin:8px 0;color:var(--muted)">Three of four builder sites we tested sent almost no words until their scripts ran.</p></div>
+      </a>
+      <a class="post" href="/blog/why-animations-break" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Engineering</span><span>November 30, 2026</span><span>8 min</span></div><h3 style="margin:8px 0">Why copied pages lose their animations, and how StyleLift keeps them</h3><p style="margin:8px 0;color:var(--muted)">The motion isn't in the HTML. Here's where it lives, and how we record it.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Get your page as files you can work on</h2>
+      <p class="lead">Readable HTML and CSS, with the animations. Free for single pages.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/exports">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>

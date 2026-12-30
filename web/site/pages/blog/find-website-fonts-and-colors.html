@@ -1,0 +1,96 @@
+<!-- {"title": "How to find the fonts and colours a website uses | StyleLift", "description": "Find the exact font and colours of any website with Chrome's own tools, see them all in one report, and learn why reading the CSS gives you the wrong answer.", "page": "blog", "published_time": "2026-12-30", "modified_time": "2026-12-30", "author": "StyleLift"} -->
+
+<section class="page-head" style="padding-bottom:0">
+  <div class="narrow article-head">
+    <div class="meta" data-reveal><span class="cat">Design</span><span>December 30, 2026</span><span>4 min read</span></div>
+    <h1 class="h2" data-reveal style="--d:.06s">How to find the fonts and colours a website uses</h1>
+    <div class="byline" data-reveal style="--d:.12s"><img src="/assets/mark.png" alt=""><span><b>The StyleLift team</b></span></div>
+  </div>
+</section>
+<div class="article-cover" data-reveal><div class="cover c2"><div class="term"><b>in the CSS</b> › 425 colours<br><b>on the page</b> › 77<br><b>doing the work</b> › 5</div></div></div>
+
+<article class="narrow prose" style="width:min(720px, 100% - 40px)">
+  <p>You're looking at a page and want to know which font that headline uses, or the exact blue of that button. Maybe it's your own site and nobody remembers what was picked three years ago. Maybe you're matching a new page to an old one.</p>
+  <p>You can get exact answers in a minute or two, for free, with tools already in your browser. Here's how, along with the mistakes that lead people to the wrong value.</p>
+
+  <h2>Find the font of any text</h2>
+  <ol>
+    <li>In Chrome, right click the text and choose <strong>Inspect</strong>.</li>
+    <li>Open the <strong>Computed</strong> tab beside the styles.</li>
+    <li>Scroll to the bottom, to <strong>Rendered Fonts</strong>. That's the font Chrome is really drawing the text with.</li>
+  </ol>
+  <p>Use Rendered Fonts rather than the <code>font-family</code> line in the styles. <code>font-family</code> is a wish list: the browser takes the first font on it that it can use. On our own home page that list names eight fonts, and the page draws with one of them, Geist. Copy the list and you still don't know which one you're looking at.</p>
+  <p>The Computed tab also gives you the rest of what you need to match the text: <code>font-size</code>, <code>font-weight</code>, <code>line-height</code> and <code>letter-spacing</code>. Letter spacing is the one people miss. Large headlines are often tightened a little, and without that the right font still looks wrong.</p>
+  <p>In Firefox, right click, Inspect, then open the <strong>Fonts</strong> tab.</p>
+
+  <h2>Find an exact colour</h2>
+  <ol>
+    <li>Right click the element and choose <strong>Inspect</strong>.</li>
+    <li>In the <strong>Styles</strong> tab, find <code>color</code> for text or <code>background-color</code> for a box, and click the small square beside it.</li>
+    <li>The colour picker opens with the value, and you can switch between hex, RGB and HSL.</li>
+  </ol>
+  <p>If the value reads <code>var(--accent)</code>, the site keeps its colours in variables. Hover over it to see the real colour, or look for <code>color</code> in the Computed tab, where it's already worked out.</p>
+  <p>Picking colours from a screenshot is less reliable. Transparency, gradients and your screen's colour profile all shift the pixels, so you end up near the colour instead of on it.</p>
+
+  <h2>See every colour and font at once</h2>
+  <p>Chrome has a report for this that few people know about. Open DevTools, then the three dot menu, <strong>More tools</strong>, <strong>CSS Overview</strong>, and click <strong>Capture overview</strong>. You get the page's colours grouped by use, its fonts with their sizes, weights and line heights, and text with contrast that's too low to read comfortably. Click any colour to see which elements use it.</p>
+  <p>It's a good place to start, as long as you know what it leaves to you: deciding which of those colours matter.</p>
+
+  <h2>Why reading the CSS misleads you</h2>
+  <p>It's tempting to open a site's stylesheet and collect the colours from there. We tried that on our own home page to see how far off it would be:</p>
+  <table>
+    <thead><tr><th>stylelift.org home page</th><th>Colours</th></tr></thead>
+    <tbody>
+      <tr><td>Different colour values in its stylesheets</td><td>425</td></tr>
+      <tr><td>Colours the page paints, on text and backgrounds</td><td>77</td></tr>
+      <tr><td>Colours used on text</td><td>34</td></tr>
+      <tr><td>Colours that cover about 70% of the text elements</td><td>5</td></tr>
+    </tbody>
+  </table>
+  <p>We counted each level of transparency as its own value, on a desktop screen in dark mode, on December 30, 2026. The gap has ordinary causes. Stylesheets hold the light and the dark theme, the other pages, states like hover, and parts that aren't on this page at all.</p>
+  <p>So the useful question isn't which colours a site has. It's which few do most of the work, and where. A palette of five colours with a job each will match a page better than a list of four hundred.</p>
+
+  <h2>What to write down</h2>
+  <p>If you're matching a design, these are the values worth collecting:</p>
+  <ul>
+    <li><strong>Colours, with their job:</strong> page background, card background, main text, quieter text, borders, and the accent used on buttons and links.</li>
+    <li><strong>Type:</strong> each font, and the size, weight, line height and letter spacing of the headline, the section titles and the body text.</li>
+    <li><strong>Corners and shadows:</strong> the radius of buttons and of cards, which usually differ.</li>
+    <li><strong>Spacing:</strong> the gap between sections and the padding inside cards.</li>
+  </ul>
+
+  <h2>Doing it in one click</h2>
+  <p>Collecting all of that by hand takes a while. It's also what StyleLift does: open the page, click <strong>Extract from page</strong> in the side panel, and it measures the page as Chrome draws it. You get the palette with each colour's role, the type scale, spacing, corners and shadows, as a readable <a href="/blog/design-md-for-ai-builders">DESIGN.md</a>, a Tailwind v4 theme, CSS variables or design tokens. That's on the Free plan, and the <a href="/docs/design-system">docs go through each tab</a>.</p>
+  <p>For one font or one colour, DevTools is quicker. For a whole design system, let something measure it for you.</p>
+
+  <h2>Before you use what you found</h2>
+  <p>Knowing a font's name doesn't give you the right to use it. Fonts have licenses. Many are free, like everything on Google Fonts, and others are sold per site, so check before you ship. Colours are different: nobody owns a hex code, but a brand's look as a whole is theirs. Learn from it, and don't pass it off as yours. <a href="/responsible-use">More on responsible use</a>.</p>
+</article>
+
+<section class="section tight" style="margin-top:48px">
+  <div class="wrap">
+    <div class="sec-head center" data-reveal>
+      <span class="chip">{{icon:newspaper}}Related</span>
+      <h2 class="h2">More from the workshop</h2>
+    </div>
+    <div class="posts" style="margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a class="post" href="/blog/design-md-for-ai-builders" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">AI</span><span>December 28, 2026</span><span>6 min</span></div><h3 style="margin:8px 0">Give your AI builder your real design system with DESIGN.md</h3><p style="margin:8px 0;color:var(--muted)">Measured values instead of guesses, so the new pages match the ones you have.</p></div>
+      </a>
+      <a class="post" href="/blog/website-to-figma" data-reveal style="text-decoration:none;color:inherit">
+        <div class="post-body"><div class="meta"><span class="cat">Figma</span><span>December 28, 2026</span><span>7 min</span></div><h3 style="margin:8px 0">Website to Figma: what comes across, and what doesn't</h3><p style="margin:8px 0;color:var(--muted)">What pastes as editable layers, what arrives as pictures, and when to use the plugin.</p></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="final" data-reveal="scale">
+      <div class="final-mark"><img src="/assets/mark.png" alt="" width="46" height="46" loading="lazy" decoding="async"></div>
+      <h2 class="h2">Read a whole design system in one click</h2>
+      <p class="lead">Colours, type, spacing, corners and shadows, measured from the page.</p>
+      <div class="ctas"><a class="btn primary lg" href="/get-started" data-store-link>{{icon:googlechrome}}Add to Chrome</a><a class="btn ghost lg" href="/docs/design-system">Read the docs {{icon:chevron-right}}</a></div>
+    </div>
+  </div>
+</section>
