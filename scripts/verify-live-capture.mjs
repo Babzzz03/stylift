@@ -228,6 +228,18 @@ writeFileSync(join(outdir, "progvar.html"), `<!doctype html><html><head><style>b
 writeFileSync(join(outdir, "slowlerp.html"), `<!doctype html><html><head><style>body{margin:0;font:16px sans-serif} .tall{height:1500px} .half{height:120px;width:600px;background:#cde}</style></head><body>
 <div class="tall"></div><div id="hw" class="half" style="transform: matrix(1, 0, 0, 1, -300, 0);">left half</div><div class="tall"></div><div class="tall"></div>
 <script>{ const el = document.getElementById("hw"); let cur = -300; const tick = () => { const top = el.offsetTop - innerHeight; const p = Math.max(0, Math.min(1, (scrollY - top - 100) / 900)); const target = -300 * (1 - p); cur += (target - cur) * 0.035; if (Math.abs(target - cur) < 0.3) cur = target; el.style.transform = "matrix(1, 0, 0, 1, " + cur.toFixed(1) + ", 0)"; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }</script></body></html>`);
+// a quote whose lines a script fades in over 4.5 s each, one after another, once it comes into view (nixtio.com's
+// client quotes): so slow the capture scrolls on while they are still coming in, catching them part-way at several
+// stops — but on the clock, not the scroll: replayed as timed entrances with their stagger, never scrubbed
+writeFileSync(join(outdir, "slowfade.html"), `<!doctype html><html><head><style>body{margin:0;font:32px/1.3 sans-serif} .tall{height:1800px} #sfq{width:520px;margin:40px;color:#0a0a0a} .after{height:1300px}</style></head><body>
+<div class="tall"></div><p id="sfq">I like working with them. They always deliver on time and come up with great solutions every time.</p><div class="after"></div>
+<script>{ const p = document.getElementById("sfq"); const words = p.textContent.split(" "); p.textContent = "";
+const lines = [words.slice(0, 5), words.slice(5, 10), words.slice(10)].map((w, i) => { const d = document.createElement("div"); d.id = "sfl" + i; d.style.cssText = "position:relative;display:block;opacity:0;transform:translate(0px, 30px)"; d.textContent = w.join(" ") + " "; p.appendChild(d); return d; });
+let done = false;
+new IntersectionObserver((es) => { if (done || !es.some((e) => e.isIntersecting)) return; done = true; const t0 = performance.now();
+  const f = (t) => { let more = false; lines.forEach((l, i) => { const k = Math.max(0, Math.min(1, (t - t0 - i * 150) / 4500)); const e = 1 - Math.pow(1 - k, 3); l.style.opacity = String(+e.toFixed(4)); l.style.transform = "translate(0px, " + (30 * (1 - e)).toFixed(3) + "px)"; if (k < 1) more = true; }); if (more) requestAnimationFrame(f); };
+  requestAnimationFrame(f); }, { threshold: 0.2 }).observe(p); }</script>
+</body></html>`);
 // a pinned (sticky) text a script splits into words only when its section comes in, each word then lit up in turn
 // by an eased scrub as you scroll through the section (santalarch.com's statements): the words, made during the
 // scroll, are scrubbed on the page's scroll position in the copy — not left as they ended up
@@ -873,6 +885,13 @@ for (const variant of ["", "#bundled"]) {
 { const sc = await capture(synthUrl.replace("page.html", "slowlerp.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
   const hw = new JSDOM(sc.html || "<html></html>").window.document.querySelector("#hw");
   ok(!!hw && hw.hasAttribute("data-sl-reveal") && /--sl-rr: cover \d+px cover \d+px/.test(hw.getAttribute("style") || ""), `a slowly eased scroll animation, still gliding into place when the page is at rest, is scrubbed on the scroll — not frozen as a timer's doing ("${hw?.getAttribute("style")}")`);
+}
+{ const fc = await capture(synthUrl.replace("page.html", "slowfade.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
+  const d = new JSDOM(fc.html || "<html></html>").window.document;
+  const ls = ["#sfl0", "#sfl1", "#sfl2"].map((q) => d.querySelector(q));
+  const v = (l, k) => (l?.getAttribute("style") || "").match(new RegExp(`--sl-in-${k}:\\s*([^;]+)`))?.[1] || "";
+  const dl = ls.map((l) => parseFloat(v(l, "dl")) || 0), du = ls.map((l) => parseFloat(v(l, "d")) || 0);
+  ok(ls.every((l) => l?.hasAttribute("data-sl-in") && l.getAttribute("data-sl-in-on") === "enter" && !l.hasAttribute("data-sl-reveal") && !/--sl-rr/.test(l.getAttribute("style") || "")) && du.every((x) => x >= 2000) && dl[0] === 0 && dl[1] >= 80 && dl[1] <= 220 && dl[2] > dl[1] && /^cubic-bezier\((\.16|\.22|\.25),/.test(v(ls[0], "e")), `lines a script fades in over seconds on its own clock, caught part-way at several stops, are timed entrances with their stagger and ease-out, not scrubbed by the scroll (${ls.map((l) => (l?.hasAttribute("data-sl-reveal") ? "scrubbed " : "") + `${v(l, "d")}+${v(l, "dl")}`).join(", ")}, ${v(ls[0], "e")})`);
 }
 { const pc = await capture(synthUrl.replace("page.html", "pinwords.html"), {}, 500).catch((e) => ({ html: "", error: String(e) }));
   const d = new JSDOM(pc.html || "<html></html>").window.document;

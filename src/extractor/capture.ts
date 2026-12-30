@@ -1045,7 +1045,8 @@ ${out.join("\n")}
       return v.visibility === "hidden" ? 0 : Math.max(0, r.width) * Math.max(0, r.height) * v.opacity;
     };
     const seen = new Map<Element, Seen>();
-    const samples = new Map<Element, { y: number; tf: string; op: number }[]>();
+    // (t: when it was seen, for telling motion that follows the clock from motion that follows the scroll)
+    const samples = new Map<Element, { y: number; tf: string; op: number; t?: number }[]>();
     // Pinned scroll stories (a tall section with a sticky screen whose steps switch as
     // you scroll): their children change on and off with the scroll position. Sample
     // their SETTLED look at every stop — a class toggle observed at the moment it
@@ -1095,7 +1096,9 @@ ${out.join("\n")}
     const prevStop = () => stopYs.get(stopN - 1) ?? Math.round(scrollY) - stepPx;
     const firstStop = new Map<Element, number>(); // the stop at which each element first changed
     // letters / words of slide titles inside a slideshow on a timer → their look in place, when the pass saw it
-    type Tween = { stop: number; first: number; last: number; n: number; key: string; pts: { t: number; v: ReturnType<typeof visualOf> }[]; wait?: boolean };
+    // (pts: its curve, at most 80 looks — a long one is looked at less often, so the whole curve is kept, and end is its
+    // latest look)
+    type Tween = { stop: number; first: number; last: number; n: number; key: string; pts: { t: number; v: ReturnType<typeof visualOf> }[]; wait?: boolean; every?: number; end?: { t: number; v: ReturnType<typeof visualOf> } };
     const tweenNow = new Map<Element, Tween>();
     const tweenBest = new Map<Element, Tween>();
     const stopFirst = new Map<number, number>();
@@ -1142,6 +1145,32 @@ ${out.join("\n")}
       const e = mv(last), d0 = Math.hypot(mv(first)[0] - e[0], mv(first)[1] - e[1]);
       const prog = (p: { tf: string; op: number }) => Math.abs(last.op - first.op) > 0.05 ? (p.op - first.op) / (last.op - first.op) : d0 > 2 ? 1 - Math.hypot(mv(p)[0] - e[0], mv(p)[1] - e[1]) / d0 : NaN;
       return arr.filter((p) => { const q = prog(p); return q > 0.08 && q < 0.92; }).length >= 2;
+    };
+    // A long glide that follows the clock, not the scroll: an eased scroll animation chases where the scroll says it
+    // should be, so each time the page scrolls on mid-glide it speeds up again (its target jumped); a timed one (a
+    // fade of a few seconds the site starts as it comes in) keeps its own pace whatever the scroll does, only ever
+    // slowing down. True when it was caught mid-motion as the page scrolled on, and never sped up there.
+    const followsClock = (el: Element): boolean => {
+      const arr = samples.get(el);
+      if (!arr || arr.length < 8) return false;
+      const mv = (p: { tf: string }) => { const m = matrixNums(p.tf); return m.length === 16 ? [m[12], m[13]] : m.length === 6 ? [m[4], m[5]] : [0, 0]; };
+      const first = arr[0], last = arr[arr.length - 1];
+      const e = mv(last), d0 = Math.hypot(mv(first)[0] - e[0], mv(first)[1] - e[1]);
+      const prog = (p: { tf: string; op: number }) => Math.abs(last.op - first.op) > 0.05 ? (p.op - first.op) / (last.op - first.op) : d0 > 2 ? 1 - Math.hypot(mv(p)[0] - e[0], mv(p)[1] - e[1]) / d0 : NaN;
+      const pts = arr.filter((p) => typeof p.t === "number").map((p) => ({ t: p.t!, y: p.y, q: prog(p) })).filter((p) => !isNaN(p.q));
+      const pace = (w: { t: number; q: number }[]) => (w[w.length - 1].q - w[0].q) / Math.max(1, w[w.length - 1].t - w[0].t);
+      let checked = 0;
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].y === pts[i - 1].y) continue;
+        const at = pts[i].t; // the first look after the scroll moved on
+        const before = pts.filter((p) => p.t >= at - 160 && p.t < at), after = pts.filter((p) => p.t >= at && p.t <= at + 160);
+        if (before.length < 3 || after.length < 3 || before[0].q < 0.03 || after[after.length - 1].q > 0.97) continue;
+        const p0 = pace(before), p1 = pace(after);
+        if (p0 <= 0) continue;
+        if (p1 > p0 * 2) return false; // it sped up as the page scrolled on: the scroll drives it
+        checked++;
+      }
+      return checked >= 1;
     };
     // (an eased one that is STILL changing well after the page came to rest is a timer after all: a ticker)
     const settling = new Map<Element, number>();
@@ -1230,7 +1259,11 @@ ${out.join("\n")}
           tw.n++;
           tw.last = now;
           tw.key = k;
-          if (tw.pts.length < 80) tw.pts.push({ t: now, v });
+          tw.end = { t: now, v };
+          if (tw.n % (tw.every || 1) === 0) {
+            tw.pts.push({ t: now, v });
+            if (tw.pts.length >= 80) { tw.pts = tw.pts.filter((_, i) => i % 2 === 0); tw.every = (tw.every || 1) * 2; }
+          }
         }
         // sample (scroll position → transform/opacity) for scroll-linked effects
         let arr = samples.get(el);
@@ -1243,8 +1276,8 @@ ${out.join("\n")}
         }
         const last = arr[arr.length - 1];
         const y = Math.round(scrollY);
-        if (!last || last.tf !== v.transform || Math.abs(last.op - v.opacity) > 0.01) arr.push({ y, tf: v.transform, op: v.opacity });
-        else if (last.y !== y && arr.length < 400) arr.push({ y, tf: v.transform, op: v.opacity });
+        if (!last || last.tf !== v.transform || Math.abs(last.op - v.opacity) > 0.01) arr.push({ y, tf: v.transform, op: v.opacity, t: now });
+        else if (last.y !== y && arr.length < 400) arr.push({ y, tf: v.transform, op: v.opacity, t: now });
       }
       if (chrome) return;
       const sc = score(v);
@@ -1946,7 +1979,7 @@ ${out.join("\n")}
       if (tw) {
         const base = stopFirst.get(tw.stop) ?? tw.first;
         if (tw.first - base > 3000) return null; // started long after the stop: a timer's doing, not the scroll's
-        return { f, d: Math.round(Math.max(120, Math.min(4000, tw.last - tw.first + 16))), dl: Math.round(Math.max(0, Math.min(5000, tw.first - base - 16))), e: easeOfFrames(tw.pts, s0.pre), tr: "scroll", m: "frames" };
+        return { f, d: Math.round(Math.max(120, Math.min(4000, tw.last - tw.first + 16))), dl: Math.round(Math.max(0, Math.min(5000, tw.first - base - 16))), e: easeOfFrames(tw.end && tw.end.t > tw.pts[tw.pts.length - 1].t ? [...tw.pts, tw.end] : tw.pts, s0.pre), tr: "scroll", m: "frames" };
       }
       const cs = getComputedStyle(el);
       const list = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
@@ -2405,7 +2438,11 @@ ${out.join("\n")}
                 // "entrance" of seconds that settled part-way at stops follows the scroll)
                 const tb = tweenBest.get(el);
                 const longGlide = !!tb && tb.last - tb.first >= 2000 && easedScrub(el);
-                if (arr && arr.length >= 4 && (bursts >= 2 || !tb || longGlide)) {
+                // (but one that kept its own pace as the page scrolled on mid-glide follows the clock: a timed
+                // entrance the site plays over a few seconds, caught part-way only because it's slow)
+                const clock = !!tb && followsClock(el);
+                if (DBG) dbg(el, `  scrub test: ${arr?.length || 0} samples, ${bursts} bursts (moved at ${movedStops.get(el) || 0} stops), best tween ${tb ? `stop ${tb.stop} ${Math.round(tb.last - tb.first)}ms n ${tb.n}` : "none"}, long glide ${longGlide}, follows the clock ${clock}`);
+                if (arr && arr.length >= 4 && (bursts >= 2 || !tb || longGlide) && !clock) {
                   const key = (p: { tf: string; op: number }) => `${p.op.toFixed(2)}|${p.tf}`;
                   const k0 = key(arr[0]), kEnd = key(arr[arr.length - 1]);
                   const i0 = arr.findIndex((p) => key(p) !== k0);
