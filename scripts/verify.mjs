@@ -246,6 +246,44 @@ console.log("\nAssertions — buttons:");
   ok(!found.some((c) => c.kind === "badge" && /Get started|Start free/.test(c.label || "")), "a button's face is not listed as a badge too");
 }
 
+// ── cookie notices, painted layers and the look the first screen leads with ──
+console.log("\nAssertions — what belongs to the site:");
+{
+  const many = Array.from({ length: 12 }, (_, i) => `<button class="opt" data-box="0,${1200 + i * 50},120,40" style="background-color: rgb(240, 240, ${200 + i}); color: rgb(17, 17, 17); font-size: 14px">Option ${"abcdefghijkl"[i]}</button><button data-box="200,${1200 + i * 50},120,40" style="background-color: rgb(240, 240, ${200 + i}); color: rgb(17, 17, 17); font-size: 14px">Option ${"abcdefghijkl"[i]}</button>`).join("");
+  const page = new JSDOM(`<!doctype html><body style="background-color: rgb(255, 255, 255)">
+    <a href="#main" data-box="0,-60,120,40" style="color: rgb(0, 0, 238)">Skip to the page</a>
+    <header data-box="0,0,1000,70" style="background-color: rgb(250, 250, 250)"><a href="/" data-box="0,0,90,40" style="color: rgb(0, 0, 238)"><span style="color: rgb(0, 0, 238)">Lime home</span></a><a href="/p" data-box="120,0,60,40" style="color: rgb(40, 40, 40); font-size: 15px">Pricing</a><a href="/d" data-box="200,0,60,40" style="color: rgb(40, 40, 40); font-size: 15px">Docs</a></header>
+    <a class="hero" href="/go" data-box="0,300,140,44" style="background-color: rgb(0, 43, 255); color: rgb(255, 255, 255); padding: 8px 16px; font-size: 15px">Start building</a>
+    <a class="layer" href="/talk" data-box="200,300,200,56"><span class="bg" data-box="202,302,196,52" style="position: absolute; background-color: rgb(16, 32, 48)"></span><span class="txt" data-box="222,315,150,30" style="color: rgb(255, 255, 255); font-size: 18px">Talk with our team</span></a>
+    <a class="away" href="/later" data-box="450,300,120,40"><span data-box="330,300,120,40" style="position: absolute; background-color: rgb(1, 2, 3)"></span><span data-box="470,310,80,20" style="color: rgb(17, 17, 17); font-size: 15px">Read later</span></a>
+    <a class="shade" href="/x" data-box="0,360,220,56" style="background-image: linear-gradient(220deg, rgb(69, 122, 255) 0%, rgb(30, 89, 255) 60%); color: rgb(255, 255, 255); padding: 8px 16px; font-size: 16px">Explore the platform</a>
+    <a class="two" href="/vite" data-box="600,300,120,40" style="color: rgb(255, 255, 255); padding: 8px 16px; font-size: 15px">Open it</a>
+    ${many}
+    <nav data-box="0,90,1,1" style="position: absolute; overflow-x: hidden; overflow-y: hidden"><a href="/h" data-box="0,90,107,14" style="color: rgb(0, 128, 128)">Heard, not seen</a></nav>
+    <div class="bar" data-box="0,800,1000,80" style="position: fixed; background-color: rgb(3, 64, 73)"><p style="color: rgb(200, 210, 220)">We use cookies to make the site better.</p><a href="/c" data-box="0,820,90,20" style="color: rgb(0, 0, 238)">Cookie policy</a><button data-box="700,820,125,40" style="background-color: rgb(16, 209, 183); color: rgb(17, 17, 18); font-size: 13px">Ok</button></div>
+    <div class="promo" data-box="0,700,400,60" style="position: fixed; background-color: rgb(90, 20, 20)"><p>Our cookies are baked every morning in the shop.</p><button data-box="300,710,90,40" style="background-color: rgb(120, 30, 30); color: rgb(255, 255, 255); font-size: 14px">Order cookies</button></div>
+  </body>`, { url: "https://example.com/first", pretendToBeVisual: true });
+  for (const el of page.window.document.querySelectorAll("body *")) {
+    const [x, y, w, h] = (el.dataset.box || "0,0,0,0").split(",").map(Number);
+    el.getBoundingClientRect = () => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
+  }
+  const none = { getPropertyValue: () => "" };
+  const layer = (c) => ({ ...none, content: '""', position: "absolute", opacity: "1", backgroundColor: c, width: "120px", height: "40px" });
+  Object.assign(globalThis, { window: page.window, document: page.window.document, location: page.window.location, getComputedStyle: (el, side) => (side ? (el.className === "two" ? layer(side === "::before" ? "rgb(204, 204, 204)" : "rgb(22, 23, 29)") : { ...none, content: "none" }) : page.window.getComputedStyle(el)) });
+  const t = extractDesignTokens(), found = t.components || [];
+  const btn = (label) => found.find((c) => c.kind === "button" && c.label === label);
+  ok(btn("Start building")?.styles.background === "#002bff", "the first screen's filled button is kept, however many commoner looks follow");
+  ok(found.filter((c) => c.kind === "button").length === 10, `and the list is still ten long (${found.filter((c) => c.kind === "button").length})`);
+  ok(btn("Talk with our team")?.styles.background === "#102030" && btn("Talk with our team").styles.color === "#ffffff", `an empty layer behind the words is the button's colour (${btn("Talk with our team")?.styles.background})`);
+  ok(/^linear-gradient\(.*#457aff/.test(btn("Explore the platform")?.styles["background-image"] || ""), `a link whose only background is a gradient is a button (${btn("Explore the platform")?.styles["background-image"]})`);
+  ok(!btn("Read later"), "a layer waiting beside a link for its hover isn't");
+  ok(btn("Open it")?.styles.background === "#16171d", `::after covers ::before (${btn("Open it")?.styles.background})`);
+  ok(!btn("Ok") && !t.colors.some((c) => c.value === "#034049" || c.value === "#10d1b7"), "a cookie notice's buttons and colours are left out");
+  ok(!t.colors.some((c) => c.value === "#008080"), "text kept for screen readers in a 1px box is not part of the look");
+  ok(t.colors.some((c) => c.value === "#781e1e"), "a shop's own bar about its cookies is kept");
+  ok(!t.colors.some((c) => c.value === "#0000ee" && !c.usedOn?.color) && found.find((c) => c.kind === "nav")?.styles["link-color"] === "#282828", `the menu's link colour is its commonest, not the logo link's (${found.find((c) => c.kind === "nav")?.styles["link-color"]})`);
+}
+
 // ── summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {

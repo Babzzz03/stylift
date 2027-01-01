@@ -162,6 +162,8 @@ const hero = M.buildDesignModel({
     { kind: "button", count: 1, selector: "a.hero", label: "Get it", width: 212, height: 50, onCanvas: "#ffffff", top: 520, styles: { "background-image": "linear-gradient(#1b1938 0px, #1b1938 100%)", color: "#ffffff", "font-size": "16px", height: "50px" } },
   ],
 }, "extended");
+const grads = M.buildDesignModel({ ...light, components: [["Get started", { "background-image": "linear-gradient(#457aff 0%, #1e59ff 60%)" }, 56], ["Eng", {}, 28]].map(([label, fill, height]) => ({ kind: "button", count: 2, selector: "a.g", label, width: 120, height, onCanvas: "#ffffff", top: 80, styles: { ...fill, color: "#ffffff", "font-size": "16px", height: height + "px" } })) }, "extended");
+ok(grads.components[0].name === "Primary button" && grads.components.find((c) => c.label === "Eng")?.name === "Small button", `an unfilled button beside a gradient one is not its small version (${grads.components.find((c) => c.label === "Eng")?.name})`);
 ok(hero.components[0].label === "Get it", "a gradient-filled call to action in the first screen is the primary");
 const banner = M.buildDesignModel({
   ...light,
@@ -169,6 +171,10 @@ const banner = M.buildDesignModel({
     .concat({ kind: "button", count: 1, selector: "a.go", label: "Start building", width: 120, height: 36, onCanvas: "#ffffff", top: 2400, styles: { background: "#171717", color: "#ffffff", "font-size": "14px", height: "36px" } }),
 }, "extended");
 ok(banner.components[0].name === "Primary button" && banner.components[0].label === "Start building", `a cookie banner's buttons are never the primary (${banner.components[0].label})`);
+const asks = (list) => M.buildDesignModel({ ...light, components: list.map(([label, background, color, size, height, count, top]) => ({ kind: "button", count, selector: "a." + label.replace(/\W/g, ""), label, width: 140, height, onCanvas: "#ffffff", top, styles: { background, color, "font-size": size, height: height + "px" } })) }, "extended").components[0];
+ok(asks([["Start building", "#000000", "#ffffff", "11px", 40, 5, 463], ["Read More", "#e0e0e0", "#111111", "11px", 34, 80, 3000]])?.name === "Primary button", "a tall button in small capitals can be the primary (Together)");
+ok(asks([["Customer stories", "#6d6d70", "#ffffff", "14px", 38, 1, 828], ["Start building", "#3a3a3c", "#ffffff", "16px", 38, 1, 361]])?.label === "Start building", "words that ask for the first step win over words that don't (Convex)");
+ok(asks([["Ok", "#10d1b7", "#111112", "13px", 40, 1, 840], ["Manage", "#05565c", "#ffffff", "13px", 40, 1, 840]])?.name !== "Primary button", "a bare Ok or Manage is never the primary (Plaid)");
 const bubble = M.buildDesignModel({
   ...light, colors: [...light.colors, color("#0000ee", { color: 200 })],
   components: [["Support", "#212126", "#000000"], ["Ask Lime", "#2867f4", "#ffffff"], ["Join", "#212126", "#1a1a1a"]].map(([label, background, c], i) => ({ kind: "button", count: 3, selector: "button.b" + i, label, width: 60, height: 48, onCanvas: "#ffffff", top: 780, styles: { background, color: c, "font-size": "16px", height: "48px" } })),

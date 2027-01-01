@@ -418,7 +418,7 @@ export function buildDesignModel(t: DesignTokens, density: Density = "extended")
     const fill = ((u.fill || 0) + (u.stroke || 0)) / totalFill;
     const comp = compUse.get(value)?.weight || 0;
     // the browser's own link colours on links that hold no words of their own (a button's outer <a>): nobody sees them
-    if (/^#(0000ee|551a8b)$/.test(value) && !c.cssVar && !comp && Object.keys(u).every((k) => k === "color")) continue;
+    if (/^#(0000ee|551a8b)$/.test(value) && !c.cssVar && !comp && Object.keys(u).every((k) => /^(color|fill|stroke|border-color)$/.test(k))) continue; // (an icon takes its link's colour)
     let group: ColorGroup;
     if (value === canvas) group = "surface";
     else if (alpha < 0.95) group = "overlay";
@@ -986,7 +986,7 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
   const skip = (b: ComponentSample) => /^skip\b/i.test((b.label || "").trim());
   const control = (b: ComponentSample) => /^(play|pause|mute|unmute|close|menu|open menu|next|prev|previous|back|toggle\b.*|search|support|help|(live |open )?chat|chat with us|ask \w+|[^\p{L}\p{N}]+)$/iu.test((b.label || "").trim());
   // a cookie banner's choices aren't the site's call to action either (Netlify's "Accept All" came out as its primary)
-  const consent = (b: ComponentSample) => /^((yes,? )?(i )?(accept|allow|reject|decline|deny|refuse|agree)( to)?( all| necessary| essential| only)*( cookies?)?( (&|and) (close|continue))?|cookies? (settings|preferences)|manage (cookies|preferences|consent)|got it)[.!]?$/i.test((b.label || "").trim());
+  const consent = (b: ComponentSample) => /^((yes,? )?(i )?(accept|allow|reject|decline|deny|refuse|agree)( to)?( all| necessary| essential| only)*( cookies?)?( (&|and) (close|continue))?|cookies? (settings|preferences)|manage( (cookies|preferences|consent))?|got it|ok(ay)?)[.!]?$/i.test((b.label || "").trim());
   const buttons = list
     .filter((c) => c.kind === "button" && !skip(c))
     .map((b) => {
@@ -996,7 +996,9 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
       const bg = b.styles.background || grad;
       const filled = (!!bg && rgbaOf(bg).a >= 0.03 && distance(over(bg, on), on) > 3) || !!b.styles["background-image"];
       const outlined = !!b.styles.border && !b.styles.border.includes(":");
-      const big = b.height >= 32 && num(b.styles["font-size"]) >= 12;
+      // (small capitals in a tall button are still a call to action: Together's 11px "START BUILDING")
+      const size = num(b.styles["font-size"]);
+      const big = b.height >= 32 && (size >= 12 || (size >= 11 && b.height >= 38));
       const pop = filled && bg ? contrast(over(bg, on), on) : 1;
       return { b, filled, outlined, big, pop, fill: bg };
     });
@@ -1007,6 +1009,8 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
   // the first screen counts for the look as a whole (Wise's lime button shows first as "Change", then ten times below)
   const firstScreen = (x: (typeof buttons)[number]) => buttons.some((y) => y.b.styles.background === x.b.styles.background && y.b.styles.color === x.b.styles.color && y.b.top !== undefined && y.b.top < 900);
   const solid = (x: (typeof buttons)[number]) => !!x.fill && rgbaOf(x.fill).a >= 0.5;
+  // words that ask for the first step ("Quickstart" over "Read the release notes", "Start building" over "Customer stories")
+  const calls = (b: ComponentSample) => /^(get|start|quick ?start|try|sign up|join|create|book|request|talk (to|with)|contact|buy|shop|order|download|open an?|claim)\b/i.test((b.label || "").trim());
   const primScore = (x: (typeof buttons)[number]) => {
     const bg = x.fill;
     return (
@@ -1015,7 +1019,8 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
       0.15 * (bg && chroma(bg.slice(0, 7)) >= 0.05 ? 1 : 0) +
       0.15 * (onPage(x) ? 1 : 0) +
       0.05 * (x.b.height >= 40 ? 1 : 0) +
-      0.2 * (firstScreen(x) ? 1 : 0)
+      0.2 * (firstScreen(x) ? 1 : 0) +
+      0.12 * (calls(x.b) ? 1 : 0)
     );
   };
   // (words nobody could read on their own background mean the label belongs to something else, like a chat bubble's icon)
@@ -1027,7 +1032,7 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
   const ps = prim?.b.styles;
   for (const x of buttons) {
     if (x === prim) continue;
-    if (ps && x.b.styles.background === ps.background && x.b.styles.color === ps.color && x.b.height < (prim as (typeof buttons)[number]).b.height) order.push({ x, name: "Primary button, small" });
+    if (ps && x.b.styles.background === ps.background && x.b.styles["background-image"] === ps["background-image"] && x.b.styles.color === ps.color && x.b.height < (prim as (typeof buttons)[number]).b.height) order.push({ x, name: "Primary button, small" });
     else if (x.big && x.filled) order.push({ x, name: sec++ ? `Secondary button ${sec}` : "Secondary button" });
     else if (x.big && x.outlined) order.push({ x, name: outl++ ? `Outline button ${outl}` : "Outline button" });
     else if (x.big) order.push({ x, name: ghost++ ? `Ghost button ${ghost}` : "Ghost button" });

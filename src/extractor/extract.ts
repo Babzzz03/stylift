@@ -221,26 +221,55 @@ export function extractDesignTokens(): DesignTokens {
   // some buttons are drawn on a layer inside them: the element itself is only an edge, a shadow or nothing at all, and
   // the colour, padding and corners people see belong to the child that holds its words and covers it (Sentry, PostHog)
   const faces = new Set<Element>();
+  const DEFAULT_LINK = /^#(0000ee|551a8b)$/; // what a browser paints a link nobody styled
+  const ownWords = (el: Element): boolean => Array.from(el.childNodes).some((n) => n.nodeType === 3 && !!(n.textContent || "").trim());
   // (Framer's buttons: a link whose own text style is the browser's default blue, its words in a <p> two levels down)
   function wordsOf(el: Element, words: string): CSSStyleDeclaration | undefined {
+    const at = wordsAt(el, words);
+    return at === el ? undefined : getComputedStyle(at);
+  }
+  /** The element that holds all of these words, however deep. */
+  function wordsAt(el: Element, words: string): Element {
     let at = el;
     for (let depth = 0; depth < 6; depth++) {
       const next = Array.from(at.children).find((k) => !!words && (k.textContent || "").trim() === words);
       if (!next) break;
       at = next;
     }
-    return at === el ? undefined : getComputedStyle(at);
+    return at;
   }
-  // a button whose colour is painted by ::before or ::after, stretched over it (Duolingo)
+  // a button whose colour is painted on a layer stretched over it: ::before or ::after (Duolingo), or an empty element
+  // behind its words (Plaid, Algolia). The one drawn last is the one people see (Vite's ::after covers its ::before).
   function paintOf(el: Element, r: DOMRect): string | undefined {
-    for (const side of ["::before", "::after"]) {
-      const p = getComputedStyle(el, side);
-      if (!p.content || p.content === "none" || p.content === "normal" || p.position !== "absolute" || parseFloat(p.opacity) < 0.9) continue;
+    const covers = (w: number, h: number): boolean => w >= r.width * 0.9 && h >= r.height * 0.8;
+    const paint = (p: CSSStyleDeclaration): string | undefined => {
+      if (p.position !== "absolute" || parseFloat(p.opacity) < 0.9 || p.visibility === "hidden" || (p.backgroundImage || "").includes("url(")) return undefined;
       const bg = anyHex(p.backgroundColor);
-      if (bg && bg.length === 7 && parseFloat(p.width) >= r.width * 0.9 && parseFloat(p.height) >= r.height * 0.8) return bg;
+      if (bg && bg.length === 7) return bg;
+      const first = /#[0-9a-f]{6,8}\b/i.exec((p.backgroundImage || "").includes("gradient(") ? hexify(p.backgroundImage) : "")?.[0];
+      return first && first.length === 7 ? first.toLowerCase() : undefined;
+    };
+    const pseudo = (side: string): string | undefined => {
+      const p = getComputedStyle(el, side);
+      return p.content && p.content !== "none" && p.content !== "normal" && covers(parseFloat(p.width), parseFloat(p.height)) ? paint(p) : undefined;
+    };
+    const over = pseudo("::after");
+    if (over) return over;
+    let seen: string | undefined;
+    for (const k of Array.from(el.querySelectorAll("*")).slice(0, 12)) {
+      if (k.namespaceURI === SVG_NS || (k.textContent || "").trim()) continue;
+      const b = k.getBoundingClientRect();
+      // (over the button, not waiting beside it for a hover)
+      if (covers(b.width, b.height) && Math.abs(b.left - r.left) <= r.width * 0.1 && Math.abs(b.top - r.top) <= r.height * 0.2) seen = paint(getComputedStyle(k)) || seen;
     }
-    return undefined;
+    return seen || pseudo("::before");
   }
+  /** Its own background is a gradient people can't see through (Algolia's blue link buttons have no plain colour). */
+  const shaded = (cs: CSSStyleDeclaration): boolean => {
+    const stops = (cs.backgroundImage || "").includes("gradient(") && !/text/.test(cs.webkitBackgroundClip || cs.backgroundClip || "") ? hexify(cs.backgroundImage).match(/#[0-9a-f]{6,8}\b/gi) : null;
+    return !!stops && stops.every((x) => x.length === 7);
+  };
+  const inset = (el: Element, r: DOMRect, words: string): boolean => wordsAt(el, words).getBoundingClientRect().left - r.left >= 6;
   function pushButton(el: Element, cs: CSSStyleDeclaration, r: DOMRect, words: string): void {
     const own = anyHex(cs.backgroundColor);
     const fill = own && own.length === 7 ? undefined : paintOf(el, r);
@@ -315,6 +344,37 @@ export function extractDesignTokens(): DesignTokens {
       if (sr) walk(sr);
     }
   })(document);
+  // A cookie notice isn't the site's design: its buttons, links and colours usually belong to the consent tool (Plaid's
+  // "Ok", Miro's default blue links). Left out whole: a known tool's box, or an overlay that asks about cookies.
+  const NOTICE =
+    "#onetrust-consent-sdk,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#usercentrics-cmp-ui,#didomi-host,.qc-cmp2-container,[id^='sp_message_container'],#cmpbox,#cmpbox2,#cookie-law-info-bar,#cc-main,.cc-window,.cky-consent-container,.osano-cm-window,#truste-consent-track,.truste_overlay,.truste_box_overlay,#iubenda-cs-banner,#transcend-consent-manager,#ketch-consent-banner,#termly-code-snippet-support";
+  const isNotice = (el: Element): boolean => {
+    if (/^(HTML|BODY)$/.test(el.tagName)) return false;
+    const cs = getComputedStyle(el), pos = cs.position;
+    // (text kept for screen readers in a clipped 1px box isn't the look either: Miro's whole menu, in the browser's default blue)
+    if ((pos === "absolute" || pos === "fixed") && /hidden|clip/.test(cs.overflowX || cs.overflow || "")) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.width <= 1.5 && b.height > 0 && b.height <= 1.5) return true;
+    }
+    if (/^(HEADER|NAV|MAIN|FOOTER)$/.test(el.tagName) || el.querySelector("h1, main")) return false;
+    if (el.matches(NOTICE)) return true;
+    if (pos !== "fixed" && pos !== "sticky" && el.getAttribute("role") !== "dialog" && !/^DIALOG$/.test(el.tagName)) return false;
+    const text = (el.textContent || "").trim();
+    if (text.length < 20 || text.length > 4000 || !/\bcookies?\b/i.test(text)) return false;
+    return Array.from(el.querySelectorAll("button, [role=button], a, input[type=submit], input[type=button]")).some((b) =>
+      /^(yes,? )?(i )?(accept|allow|agree|reject|decline|deny|refuse|ok(ay)?\b|got it|manage|customi[sz]e|preferences|cookie|necessary|essential|dismiss|continue|understood|i understand)/i.test(((b as HTMLInputElement).value || b.textContent || "").trim()),
+    );
+  };
+  {
+    const notices = new Set(all.filter(isNotice));
+    if (notices.size) {
+      const within = (el: Element): boolean => {
+        for (let p: Element | null = el; p; p = parentOf(p)) if (notices.has(p)) return true;
+        return false;
+      };
+      all.splice(0, all.length, ...all.filter((el) => !within(el)));
+    }
+  }
   // url() references found in CSS (background-image, mask-image, content) — these
   // catch icon/emoji sprites and data: images that resource timing never reports.
   const cssImageUrls = new Set<string>();
@@ -338,7 +398,10 @@ export function extractDesignTokens(): DesignTokens {
     // colors: text + background
     const textHex = anyHex(cs.color);
     const bgHex = anyHex(cs.backgroundColor);
-    recordColor(textHex, "color", el);
+    // (the browser's default link blue counts only where words are really read in it: not on a logo's or a button's
+    // outer link, whose words have their own colour, nor on a skip link waiting above the page)
+    const reads = (): boolean => vis && r.width > 1 && r.height > 1 && r.right + sx > 0 && r.bottom + sy > 0 && ownWords(el);
+    if (!DEFAULT_LINK.test(textHex || "") || reads()) recordColor(textHex, "color", el);
     recordColor(bgHex, "background-color", el);
     if (bgHex) bgOf.set(el, bgHex);
     if (bgHex && vis && el !== htmlEl && el !== bodyEl) {
@@ -570,7 +633,7 @@ export function extractDesignTokens(): DesignTokens {
       const fits = h >= 24 && h <= 72 && w <= 480 && words.length >= 1 && words.length <= 40;
       const face = fits && role !== "tab" ? faceOf(el, r, words) : null;
       if (face && (parseFloat(face.paddingLeft) || 0) >= 6) pushButton(el, face, r, words);
-      else if (fits && padL >= 6 && role !== "tab" && (bgA || borderSides >= 3 || paintOf(el, r))) pushButton(el, cs, r, words);
+      else if (fits && role !== "tab" && (padL >= 6 ? bgA || borderSides >= 3 || shaded(cs) || paintOf(el, r) : inset(el, r, words) && paintOf(el, r))) pushButton(el, cs, r, words);
       else if (boxed && w >= 160 && w <= vw * 0.92 && h >= 80 && h <= 1400) {
         if (cands.card.length < 3000) cands.card.push({ el, cs, r }); // a linked card
       } else if (words.length >= 2 && el.closest("p, li") && !bgA && cands.link.length < 400) cands.link.push({ el, cs, r, tx: wordsOf(el, words) });
@@ -960,8 +1023,10 @@ export function extractDesignTokens(): DesignTokens {
     put("background", c.fill || anyHex(cs.backgroundColor) || "");
     if (cs.backgroundImage && cs.backgroundImage.includes("gradient(")) put("background-image", hexify(cs.backgroundImage).slice(0, 300));
     // (the browser's default blue on a linked card is nobody's text: the words inside have their own colours)
-    const ink = anyHex(tx.color) || "";
-    if (kind !== "card" || ink !== "#0000ee") put("color", ink);
+    // (nor on anything else that holds no words itself; words drawn with a gradient are see-through: its first colour)
+    const clipped = /text/.test(tx.webkitBackgroundClip || tx.backgroundClip || "") && (tx.backgroundImage || "").includes("gradient(");
+    const ink = (clipped && /#[0-9a-f]{6}\b/i.exec(hexify(tx.backgroundImage))?.[0]) || anyHex(tx.color) || "";
+    if (!DEFAULT_LINK.test(ink) || kind === "link" || ownWords(c.el) || (c.tx && kind !== "card")) put("color", ink);
     put("border", borderOf(cs));
     put("border-radius", radiusOf(cs));
     if (kind !== "link") put("padding", paddingOf(cs));
@@ -983,7 +1048,7 @@ export function extractDesignTokens(): DesignTokens {
   }
   const look = (c: Cand): string =>
     [c.fill || anyHex(c.cs.backgroundColor), anyHex((c.tx || c.cs).color), borderOf(c.cs), radiusOf(c.cs), paddingOf(c.cs), (c.tx || c.cs).fontSize, (c.tx || c.cs).fontWeight, cleanShadow(c.cs.boxShadow)].join("|");
-  function group(list: Cand[], kind: ComponentSample["kind"], max: number, keep?: (g: { count: number; c: Cand }) => boolean, sig?: (c: Cand) => string): ComponentSample[] {
+  function group(list: Cand[], kind: ComponentSample["kind"], max: number, keep?: (g: { count: number; c: Cand }) => boolean, sig?: (c: Cand) => string, first?: (g: { c: Cand; top: number }) => boolean): ComponentSample[] {
     const groups = new Map<string, { count: number; c: Cand; top: number }>();
     for (const c of list) {
       const k = sig ? sig(c) : kind === "link" ? [anyHex((c.tx || c.cs).color), c.cs.textDecorationLine].join("|") : look(c);
@@ -994,10 +1059,14 @@ export function extractDesignTokens(): DesignTokens {
         g.top = Math.min(g.top, top);
       } else groups.set(k, { count: 1, c, top });
     }
-    return Array.from(groups.values())
+    const sorted = Array.from(groups.values())
       .filter((g) => !keep || keep(g))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, max)
+      .sort((a, b) => b.count - a.count);
+    // the looks that mustn't be crowded out by commoner ones, then the commonest
+    const must = first ? sorted.filter(first).slice(0, 4) : [];
+    const rest = sorted.filter((g) => !must.includes(g)).slice(0, max - must.length);
+    return sorted
+      .filter((g) => must.includes(g) || rest.includes(g))
       .map((g) => {
         const el = g.c.el;
         const words = (el.tagName === "INPUT" ? (el as HTMLInputElement).value : el.textContent || "").trim().replace(/\s+/g, " ");
@@ -1034,7 +1103,11 @@ export function extractDesignTokens(): DesignTokens {
     return (!!bg && bg !== behind(c.el)) || !!borderOf(c.cs) || !!cleanShadow(c.cs.boxShadow);
   };
   const components: ComponentSample[] = [
-    ...group(cands.button.filter((c) => (c.el.textContent || (c.el as HTMLInputElement).value || "").trim()), "button", 10),
+    ...group(cands.button.filter((c) => (c.el.textContent || (c.el as HTMLInputElement).value || "").trim()), "button", 10, undefined, undefined, (g) => {
+      // a filled button on the first screen is usually the call to action, even if it's the only one (Pinecone, Together)
+      const bg = g.c.fill || anyHex(g.c.cs.backgroundColor);
+      return g.top < 900 && g.c.r.height >= 32 && g.c.r.width >= 60 && ((!!bg && bg.length === 7 && bg !== behind(g.c.el)) || shaded(g.c.cs)) && !/^skip\b/i.test((g.c.el.textContent || "").trim());
+    }),
     ...group(cands.input, "input", 3),
     ...group(cands.card.filter(shows), "card", 4, (g) => g.count >= 2, (c) => [anyHex(c.cs.backgroundColor), borderOf(c.cs), radiusOf(c.cs), cleanShadow(c.cs.boxShadow)].join("|")),
     ...group(cands.badge.filter(shows), "badge", 4),
@@ -1051,7 +1124,18 @@ export function extractDesignTokens(): DesignTokens {
         return t.length >= 2 && t.length <= 30 && x.r.width > 0 && x.r.height > 0 && !anyHex(x.cs.backgroundColor) && !borderOf(x.cs);
       });
     if (links.length) {
-      const l = { ...links[0], cs: links[0].tx || links[0].cs };
+      // the commonest look: the first link is often the logo, its words hidden and its colour the browser's default blue
+      const looks = new Map<string, { n: number; x: (typeof links)[number] }>();
+      for (const x of links) {
+        const c = x.tx || x.cs;
+        const k = [anyHex(c.color), c.fontSize, c.fontWeight].join("|");
+        const g = looks.get(k);
+        if (g) g.n++;
+        else looks.set(k, { n: 1, x });
+      }
+      const styled = Array.from(looks.entries()).filter(([k]) => !DEFAULT_LINK.test(k.split("|")[0]));
+      const common = (styled.length ? styled : Array.from(looks.entries())).sort((a, b) => b[1].n - a[1].n)[0][1].x;
+      const l = { ...common, cs: common.tx || common.cs };
       s["link-color"] = anyHex(l.cs.color) || "";
       s["link-font-size"] = l.cs.fontSize;
       s["link-font-weight"] = String(normWeight(l.cs.fontWeight));
