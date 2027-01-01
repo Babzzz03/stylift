@@ -190,6 +190,7 @@ p{color:#a3a8b3}.cta{display:inline-block;background:#d9480f;color:#fff;border-r
 <div class="card"><h3>One card</h3><p>Card words.</p></div><div class="card"><h3>Two cards</h3><p>More card words.</p></div></main></body></html>`;
 const fixture = createServer((q, s) => {
   if (q.url === "/robots.txt") { s.writeHead(200, { "content-type": "text/plain" }); return s.end("User-agent: *\nDisallow: /private\n"); }
+  if (q.url === "/gone") return q.socket.destroy(); // (the connection drops: Chrome shows its own error page)
   s.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   s.end(page);
 });
@@ -208,9 +209,9 @@ const base = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 200; i++) { try { await fetch(base + "/healthz"); break; } catch { await sleep(150); } }
 const api = async (path, body, key = ADMIN) => { const q = await fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: q.status, json: await q.json().catch(() => null) }; };
 ok((await api("/api/admin/kits/bulk/claim", {}, "wrong-key-0123456789abcdefghij")).status === 401, "the real server refuses a wrong admin key");
-r = await api("/api/admin/kits/bulk", { text: `${fx}/, Testing\n${fx}/private` });
-ok(r.status === 200 && r.json.added.added === 2, "two test addresses queued on the real server");
-const runner = spawn(process.execPath, [join(here, "bulk-local.mjs"), "--site", base, "--max", "2"], { env: { ...process.env, STYLELIFT_ADMIN_KEY: ADMIN, STYLELIFT_SITE_URL: "" }, stdio: ["ignore", "pipe", "pipe"] });
+r = await api("/api/admin/kits/bulk", { text: `${fx}/, Testing\n${fx}/private\n${fx}/gone` });
+ok(r.status === 200 && r.json.added.added === 3, "three test addresses queued on the real server");
+const runner = spawn(process.execPath, [join(here, "bulk-local.mjs"), "--site", base, "--max", "3"], { env: { ...process.env, STYLELIFT_ADMIN_KEY: ADMIN, STYLELIFT_SITE_URL: "" }, stdio: ["ignore", "pipe", "pipe"] });
 kill.push(() => runner.kill("SIGKILL"));
 let out = "";
 runner.stdout.on("data", (c) => (out += c));
@@ -221,6 +222,7 @@ if (/Chrome wasn't found/.test(out)) {
 } else {
   ok(code === 0 && /added as \/kits\//.test(out) && /skipped: Its robots\.txt/.test(out), `npm run bulk read the page with Chrome and skipped the one robots.txt keeps out (${out.trim().split("\n").filter((l) => /added|skipped|failed/.test(l)).join(" · ")})`);
   const all = (await api("/api/admin/kits")).json.kits;
+  ok(/\/gone … failed: The page couldn't be opened/.test(out) && all.filter((k) => k.bulk).length === 1, "a page that can't be opened fails, and Chrome's own error page never becomes an entry");
   const fixtureKit = all.find((k) => k.credit?.url === `${fx}/`);
   ok(fixtureKit && fixtureKit.kind === "style" && fixtureKit.published === false && fixtureKit.title === "Fixture Co" && fixtureKit.category === "Testing", `a hidden entry named from the page: ${fixtureKit?.title} (/kits/${fixtureKit?.slug})`);
   ok(fixtureKit && ["design-md", "tokens", "tailwind", "css", "poster"].every((k) => fixtureKit.files.some((f) => f.kind === k)), "with DESIGN.md, tokens, Tailwind, CSS variables and the picture");
@@ -234,7 +236,7 @@ if (/Chrome wasn't found/.test(out)) {
   ok(/# Fixture Co: Design System/.test(dl) && /#d9480f/.test(dl) && /Georgia/.test(dl), "shown: its DESIGN.md has the page's own colour and font");
   ok(/isn&#39;t affiliated|isn't affiliated/.test(shown) && /Ask us to remove this page/.test(shown) && !shown.includes("{{email}}"), "its page has the not-affiliated line and a removal link to the site's address");
   const q = (await api("/api/admin/kits/bulk")).json;
-  ok(q.counts.done === 1 && q.counts.skipped === 1 && q.computer?.seen, "the dashboard's queue shows the computer's work");
+  ok(q.counts.done === 1 && q.counts.skipped === 1 && q.counts.failed === 1 && q.computer?.seen, "the dashboard's queue shows the computer's work");
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll passed");

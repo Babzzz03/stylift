@@ -76,7 +76,9 @@ export async function captureRemote(url, { kind = "html", sessionMs = 120000, sa
     if (kind === "figma") await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     const loaded = new Promise((r) => { b.on((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") r(); }); setTimeout(r, 30000); });
     say("Opening the page…");
-    await s("Page.navigate", { url });
+    const opened = await s("Page.navigate", { url });
+    // (no connection, no such address: otherwise the browser's own error page would be read as if it were the site)
+    if (opened?.errorText && opened.errorText !== "net::ERR_ABORTED") throw new Error(`The page couldn't be opened (${opened.errorText.replace(/^net::/, "")}).`);
     await loaded;
     await sleep(kind === "figma" ? 4000 : 5000); // fonts, the site's own entrance
     say(kind === "figma" ? "Measuring the page as Figma layers…" : kind === "design" ? "Reading its design system…" : "Capturing the page…");
