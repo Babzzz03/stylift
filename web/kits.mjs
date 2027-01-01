@@ -256,8 +256,11 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
     if (r.logo && !k.files.some((f) => f.kind === "logo")) await putText("logo", `${k.slug}-logo${r.logo.ext}`, r.logo.bytes);
     if (!k.credit?.url) k.credit = { ...(k.credit || {}), url, name: k.credit?.name || clean(r.name, 80) || hostOf(url) };
     // what the measuring found, where the admin hasn't written their own
-    if (!k.tagline && r.tagline) k.tagline = clean(r.tagline, 200);
-    if (!k.accent && /^#[0-9a-f]{6}$/i.test(r.accent || "")) k.accent = r.accent.toLowerCase();
+    // (a second reading replaces its own earlier words and colour, never the admin's)
+    const was = k.measured || {}, line = clean(r.tagline, 200), tint = /^#[0-9a-f]{6}$/i.test(r.accent || "") ? r.accent.toLowerCase() : "";
+    if (line && (!k.tagline || k.tagline === was.tagline)) k.tagline = line;
+    if (tint && (!k.accent || k.accent === was.accent)) k.accent = tint;
+    k.measured = { tagline: line || was.tagline || "", accent: tint || was.accent || "" };
     k.made = { ...(k.made || {}), design: r.seconds || 0, at: new Date(now()).toISOString().slice(0, 10) };
     k.updatedAt = new Date(now()).toISOString();
   }

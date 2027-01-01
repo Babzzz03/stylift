@@ -970,6 +970,8 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
   // a skip link is hidden until focused, and a media control isn't a call to action
   const skip = (b: ComponentSample) => /^skip\b/i.test((b.label || "").trim());
   const control = (b: ComponentSample) => /^(play|pause|mute|unmute|close|menu|open menu|next|prev|previous|back|toggle\b.*|search)$/i.test((b.label || "").trim());
+  // a cookie banner's choices aren't the site's call to action either (Netlify's "Accept All" came out as its primary)
+  const consent = (b: ComponentSample) => /^((yes,? )?(i )?(accept|allow|reject|decline|deny|refuse|agree)( to)?( all| necessary| essential| only)*( cookies?)?( (&|and) (close|continue))?|cookies? (settings|preferences)|manage (cookies|preferences|consent)|got it)[.!]?$/i.test((b.label || "").trim());
   const buttons = list
     .filter((c) => c.kind === "button" && !skip(c))
     .map((b) => {
@@ -1001,7 +1003,7 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
       0.2 * (firstScreen(x) ? 1 : 0)
     );
   };
-  const prim = buttons.filter((x) => x.filled && solid(x) && x.big && !control(x.b)).sort((a, b) => primScore(b) - primScore(a) || b.b.height - a.b.height)[0];
+  const prim = buttons.filter((x) => x.filled && solid(x) && x.big && !control(x.b) && !consent(x.b)).sort((a, b) => primScore(b) - primScore(a) || b.b.height - a.b.height)[0];
   const order: { x: (typeof buttons)[number]; name: string }[] = [];
   if (prim) order.push({ x: prim, name: "Primary button" });
   let sec = 0, outl = 0, ghost = 0, small = 0;

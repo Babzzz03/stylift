@@ -216,6 +216,27 @@ export function extractDesignTokens(): DesignTokens {
     r: DOMRect;
   }
   const cands: Record<"button" | "input" | "card" | "badge" | "link", Cand[]> = { button: [], input: [], card: [], badge: [], link: [] };
+  // some buttons are drawn on a layer inside them: the element itself is only an edge, a shadow or nothing at all, and
+  // the colour, padding and corners people see belong to the child that holds its words and covers it (Sentry, PostHog)
+  const faces = new Set<Element>();
+  function faceOf(el: Element, r: DOMRect, words: string): CSSStyleDeclaration | null {
+    let at: Element = el;
+    for (let depth = 0; depth < 3; depth++) {
+      const next: Element | undefined = Array.from(at.children).find((k) => !!words && (k.textContent || "").trim() === words);
+      if (!next) return null;
+      const k = next.getBoundingClientRect();
+      if (k.width < r.width * 0.9 || k.height < r.height * 0.8) return null;
+      const cs = getComputedStyle(next);
+      if (cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.9) return null;
+      const bg = anyHex(cs.backgroundColor);
+      if (bg && bg.length === 7) {
+        faces.add(next);
+        return cs;
+      }
+      at = next;
+    }
+    return null;
+  }
   let navCand: Cand | null = null;
   let footerCand: Cand | null = null;
   // layout, motion, imagery, borders, gradients
@@ -515,17 +536,21 @@ export function extractDesignTokens(): DesignTokens {
     const words = (el.textContent || "").trim();
     const role = el.getAttribute("role");
     if (tag === "BUTTON" || role === "button" || (tag === "INPUT" && /^(submit|button)$/i.test((el as HTMLInputElement).type))) {
-      if (h >= 20 && h <= 80 && w <= 480) cands.button.push({ el, cs, r });
+      // a tab, a switch or a menu's choice is a control, not a call to action (PostHog's selected tab is a purple <button>)
+      if (!/^(tab|switch|radio|checkbox|option|menuitem\w*)$/.test(role || "") && h >= 20 && h <= 80 && w <= 480) cands.button.push({ el, cs: faceOf(el, r, words) || cs, r });
     } else if (tag === "A") {
       const boxed = bgA || borderSides >= 3 || (shadow && shadow !== "none");
-      if ((bgA || borderSides >= 3) && padL >= 6 && h >= 24 && h <= 72 && w <= 480 && words.length >= 1 && words.length <= 40) cands.button.push({ el, cs, r });
+      const fits = h >= 24 && h <= 72 && w <= 480 && words.length >= 1 && words.length <= 40;
+      const face = fits && role !== "tab" ? faceOf(el, r, words) : null;
+      if (face && (parseFloat(face.paddingLeft) || 0) >= 6) cands.button.push({ el, cs: face, r });
+      else if ((bgA || borderSides >= 3) && padL >= 6 && fits && role !== "tab") cands.button.push({ el, cs, r });
       else if (boxed && w >= 160 && w <= vw * 0.92 && h >= 80 && h <= 1400) {
         if (cands.card.length < 3000) cands.card.push({ el, cs, r }); // a linked card
       } else if (words.length >= 2 && el.closest("p, li") && !bgA && cands.link.length < 400) cands.link.push({ el, cs, r });
     } else if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
       const type = ((el as HTMLInputElement).type || "text").toLowerCase();
       if (tag !== "INPUT" || /^(text|email|search|password|url|tel|number)$/.test(type)) cands.input.push({ el, cs, r });
-    } else if (/^(SPAN|DIV|P|LI|SMALL|MARK|STRONG|EM|B|LABEL|TIME)$/.test(tag) && words.length >= 1 && words.length <= 28 && h >= 14 && h <= 34 && w <= 240 && (bgA || borderSides >= 3) && padL >= 4 && el.children.length <= 3) {
+    } else if (!faces.has(el) && /^(SPAN|DIV|P|LI|SMALL|MARK|STRONG|EM|B|LABEL|TIME)$/.test(tag) && words.length >= 1 && words.length <= 28 && h >= 14 && h <= 34 && w <= 240 && (bgA || borderSides >= 3) && padL >= 4 && el.children.length <= 3) {
       cands.badge.push({ el, cs, r });
     } else if (/^(DIV|ARTICLE|LI|SECTION|ASIDE|FIGURE)$/.test(tag) && w >= 160 && (w <= vw * 0.92 || (w < docW - 8 && parseFloat(cs.borderTopLeftRadius) >= 6)) && h >= 80 && h <= 1600 && (bgA || borderSides >= 3 || (shadow && shadow !== "none"))) {
       if (cands.card.length < 3000) cands.card.push({ el, cs, r });

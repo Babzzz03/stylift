@@ -33,10 +33,11 @@ ok(!allowedBy(star, "/private/x") && allowedBy(star, "/private/open/y") && !allo
 ok(allowedBy(rulesFor("User-agent: *\nDisallow:\n"), "/anything"), "an empty Disallow allows everything");
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]).toString("base64");
+let tint = "#5e6ad2";
 const made = (url) => {
   const host = new URL(url).hostname.replace(/^www\./, "");
   const name = host.split(".")[0].replace(/^./, (c) => c.toUpperCase());
-  return { designMd: `# ${name}: Design System\n`, tokens: JSON.stringify({ color: {} }), tailwind: "@theme {}\n", css: ":root {}\n", shot: JPEG, logo: null, seconds: 4, name, tagline: `${name} measured`, accent: "#5e6ad2" };
+  return { designMd: `# ${name}: Design System\n`, tokens: JSON.stringify({ color: {} }), tailwind: "@theme {}\n", css: ":root {}\n", shot: JPEG, logo: null, seconds: 4, name, tagline: `${name} measured`, accent: tint };
 };
 const calls = { extract: [], finish: [], robots: [] };
 let clock = Date.now();
@@ -97,6 +98,19 @@ await call("POST", `/api/admin/kits/bulk/${doneJob.id}`, { action: "retry" });
 v = await settle();
 list = await kitList();
 ok(list.filter((k) => k.slug.startsWith("linear")).length === before && v.items.find((x) => x.id === doneJob.id).status === "done", "reading an added site again refreshes its entry instead of making a second one");
+// a better reading corrects the colour it wrote before, and never the admin's own words
+await call("POST", "/api/admin/kits/linear", { tagline: "Our own words" });
+tint = "#ff4bc1";
+await call("POST", `/api/admin/kits/bulk/${doneJob.id}`, { action: "retry" });
+await settle();
+let again = (await kitList()).find((k) => k.slug === "linear");
+ok(again.accent === "#ff4bc1" && again.tagline === "Our own words", `a second reading corrects its own colour and keeps the admin's line (${again.accent}, ${again.tagline})`);
+await call("POST", "/api/admin/kits/linear", { accent: "#123456" });
+tint = "#5e6ad2";
+await call("POST", `/api/admin/kits/bulk/${doneJob.id}`, { action: "retry" });
+await settle();
+again = (await kitList()).find((k) => k.slug === "linear");
+ok(again.accent === "#123456", "a colour the admin picked stays");
 r = await call("POST", `/api/admin/kits/bulk/${failedJob.id}`, { action: "remove" });
 ok(!r.body.items.some((x) => x.id === failedJob.id), "an address can be taken out of the queue");
 await call("POST", "/api/admin/kits/bulk/run", { run: false });

@@ -157,6 +157,12 @@ const hero = M.buildDesignModel({
   ],
 }, "extended");
 ok(hero.components[0].label === "Get it", "a gradient-filled call to action in the first screen is the primary");
+const banner = M.buildDesignModel({
+  ...light,
+  components: ["Accept All", "Reject All", "Accept all cookies", "Got it"].map((label, i) => ({ kind: "button", count: 1, selector: "button.c" + i, label, width: 160, height: 48, onCanvas: "#ffffff", top: 780, styles: { background: "#01d4e5", color: "#131619", "font-size": "16px", height: "48px" } }))
+    .concat({ kind: "button", count: 1, selector: "a.go", label: "Start building", width: 120, height: 36, onCanvas: "#ffffff", top: 2400, styles: { background: "#171717", color: "#ffffff", "font-size": "14px", height: "36px" } }),
+}, "extended");
+ok(banner.components[0].name === "Primary button" && banner.components[0].label === "Start building", `a cookie banner's buttons are never the primary (${banner.components[0].label})`);
 ok(/`#1b1938` button/.test(R.renderDesignMd({ ...light, components: [{ kind: "button", count: 1, selector: "a.hero", label: "Get it", width: 212, height: 50, onCanvas: "#ffffff", top: 520, styles: { "background-image": "linear-gradient(#1b1938 0px, #1b1938 100%)", color: "#ffffff", "font-size": "16px", height: "50px" } }] }, null, "extended")), "the Quick reference names a gradient button by its colour");
 const tidy = M.buildDesignModel({ ...tokens, typography: { ...tokens.typography, families: [...tokens.typography.families, { family: "sans-serif", count: 50, weights: [400], sizes: ["16px"], likelyRole: "body", chars: 9000 }] }, components: tokens.components.map((c) => (c.kind === "card" ? { ...c, styles: { ...c.styles, "border-radius": "28.1539px" } } : c)) }, "extended");
 ok(!tidy.fonts.some((f) => f.family === "sans-serif"), "a generic name like sans-serif is never listed as a font");

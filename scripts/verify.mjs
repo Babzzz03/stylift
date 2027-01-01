@@ -211,6 +211,33 @@ ok(polished.includes("Electric Periwinkle"), "enrichment color name applied");
 ok(polished.includes("Reserve Electric Periwinkle for primary actions."), "enrichment DO applied");
 ok(polished.includes("Public Sans"), "enrichment font substitute applied");
 
+// ── buttons drawn on a layer inside them, and controls that only look like buttons ──
+// Sentry's pink "Get started" is a <span> in a see-through link, PostHog's orange one sits on a darker edge, and
+// PostHog's selected tab is a purple <button>.
+console.log("\nAssertions — buttons:");
+{
+  const page = new JSDOM(`<!doctype html><body style="background-color: rgb(255, 255, 255)">
+    <a class="see-through" href="/a"><span data-box="0,0,139,40" style="display: flex; background-color: rgb(255, 75, 193); color: rgb(0, 0, 0); padding: 8px 16px; font-size: 14px">Get started</span></a>
+    <a class="edge" href="/b" style="background-color: rgb(205, 132, 7); color: rgb(17, 17, 17)"><span data-box="0,-3,203,45" style="display: block; background-color: rgb(235, 157, 42); color: rgb(0, 0, 0); padding: 8px 20px; font-size: 18px">Start free</span></a>
+    <button class="tab" role="tab" aria-selected="true" style="background-color: rgb(182, 42, 217); color: rgb(255, 255, 255); font-size: 14px">Ask anything</button>
+    <a class="chip" href="/c" style="background-color: rgb(20, 20, 20); color: rgb(255, 255, 255); padding: 8px 16px; font-size: 14px"><span data-box="10,10,40,16" style="background-color: rgb(0, 255, 0)">Docs</span></a>
+  </body>`, { url: "https://example.com/buttons", pretendToBeVisual: true });
+  const rect = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
+  const sizes = { "see-through": [0, 0, 139, 40], edge: [0, 0, 203, 47], tab: [0, 200, 326, 40], chip: [0, 300, 90, 40] };
+  for (const el of page.window.document.querySelectorAll("body *")) {
+    const box = el.dataset.box ? el.dataset.box.split(",").map(Number) : sizes[el.className];
+    el.getBoundingClientRect = () => rect(...(box || [0, 0, 0, 0]));
+  }
+  Object.assign(globalThis, { window: page.window, document: page.window.document, location: page.window.location, getComputedStyle: (el) => page.window.getComputedStyle(el) });
+  const found = extractDesignTokens().components || [];
+  const btn = (label) => found.find((c) => c.kind === "button" && c.label === label);
+  ok(btn("Get started")?.styles.background === "#ff4bc1" && btn("Get started").styles.color === "#000000", `a button drawn by the layer inside a see-through link is found, in that layer's colours (${btn("Get started")?.styles.background})`);
+  ok(btn("Start free")?.styles.background === "#eb9d2a" && btn("Start free").height === 47, `the face wins over the darker edge behind it (${btn("Start free")?.styles.background})`);
+  ok(!btn("Ask anything"), "a selected tab is not a button");
+  ok(btn("Docs")?.styles.background === "#141414", `a small highlight inside a button is not its face (${btn("Docs")?.styles.background})`);
+  ok(!found.some((c) => c.kind === "badge" && /Get started|Start free/.test(c.label || "")), "a button's face is not listed as a badge too");
+}
+
 // ── summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
