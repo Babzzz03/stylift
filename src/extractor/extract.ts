@@ -964,6 +964,10 @@ export function extractDesignTokens(): DesignTokens {
     best = a;
     canvas = hex;
   }
+  // a close call goes to the page's own colour (Deel: a white page whose black sections cover about as much, so the
+  // answer changed from one read to the next, and the whole theme with it)
+  const own = rootHex.slice(0, 7);
+  if ((areaBy.get(own) || 0) >= best * 0.75) canvas = own;
   const lum = (hex: string): number => {
     const ch = [1, 3, 5].map((i) => {
       const c = parseInt(hex.slice(i, i + 2), 16) / 255;

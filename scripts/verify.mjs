@@ -284,6 +284,18 @@ console.log("\nAssertions — what belongs to the site:");
   ok(!t.colors.some((c) => c.value === "#0000ee" && !c.usedOn?.color) && found.find((c) => c.kind === "nav")?.styles["link-color"] === "#282828", `the menu's link colour is its commonest, not the logo link's (${found.find((c) => c.kind === "nav")?.styles["link-color"]})`);
 }
 
+// ── the page's background when two colours cover about as much ──
+for (const [dark, want, why] of [[330, "#ffffff", "a close call goes to the page's own colour (Deel)"], [600, "#111111", "a page mostly covered by another colour still takes that one"]]) {
+  const page = new JSDOM(`<!doctype html><body style="background-color: rgb(255, 255, 255)"><section data-box="0,0,1024,${dark}" style="background-color: rgb(17, 17, 17)">Night</section><section data-box="0,${dark},1024,160" style="background-color: rgb(247, 245, 242)">Sand</section></body>`, { url: "https://example.com/two", pretendToBeVisual: true });
+  for (const el of page.window.document.querySelectorAll("body *")) {
+    const [x, y, w, h] = el.dataset.box.split(",").map(Number);
+    el.getBoundingClientRect = () => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
+  }
+  Object.assign(globalThis, { window: page.window, document: page.window.document, location: page.window.location, getComputedStyle: (el, side) => (side ? { getPropertyValue: () => "", content: "none" } : page.window.getComputedStyle(el)) });
+  const t = extractDesignTokens(), got = t.page?.canvas ?? t.canvas ?? t.layout?.canvas ?? t.surface?.canvas;
+  ok(got === want, `${why} (${got})`);
+}
+
 // ── summary ───────────────────────────────────────────────────────────────────
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
