@@ -214,18 +214,45 @@ export function extractDesignTokens(): DesignTokens {
     el: Element;
     cs: CSSStyleDeclaration;
     r: DOMRect;
+    fill?: string; // a background painted by ::before or ::after, when the element has none of its own
+    tx?: CSSStyleDeclaration; // the styles of the inner element that holds its words, when they aren't its own
   }
   const cands: Record<"button" | "input" | "card" | "badge" | "link", Cand[]> = { button: [], input: [], card: [], badge: [], link: [] };
   // some buttons are drawn on a layer inside them: the element itself is only an edge, a shadow or nothing at all, and
   // the colour, padding and corners people see belong to the child that holds its words and covers it (Sentry, PostHog)
   const faces = new Set<Element>();
+  // (Framer's buttons: a link whose own text style is the browser's default blue, its words in a <p> two levels down)
+  function wordsOf(el: Element, words: string): CSSStyleDeclaration | undefined {
+    let at = el;
+    for (let depth = 0; depth < 6; depth++) {
+      const next = Array.from(at.children).find((k) => !!words && (k.textContent || "").trim() === words);
+      if (!next) break;
+      at = next;
+    }
+    return at === el ? undefined : getComputedStyle(at);
+  }
+  // a button whose colour is painted by ::before or ::after, stretched over it (Duolingo)
+  function paintOf(el: Element, r: DOMRect): string | undefined {
+    for (const side of ["::before", "::after"]) {
+      const p = getComputedStyle(el, side);
+      if (!p.content || p.content === "none" || p.content === "normal" || p.position !== "absolute" || parseFloat(p.opacity) < 0.9) continue;
+      const bg = anyHex(p.backgroundColor);
+      if (bg && bg.length === 7 && parseFloat(p.width) >= r.width * 0.9 && parseFloat(p.height) >= r.height * 0.8) return bg;
+    }
+    return undefined;
+  }
+  function pushButton(el: Element, cs: CSSStyleDeclaration, r: DOMRect, words: string): void {
+    const own = anyHex(cs.backgroundColor);
+    const fill = own && own.length === 7 ? undefined : paintOf(el, r);
+    cands.button.push({ el, cs, r, fill, tx: wordsOf(el, words) });
+  }
   function faceOf(el: Element, r: DOMRect, words: string): CSSStyleDeclaration | null {
     let at: Element = el;
     for (let depth = 0; depth < 3; depth++) {
       const next: Element | undefined = Array.from(at.children).find((k) => !!words && (k.textContent || "").trim() === words);
       if (!next) return null;
       const k = next.getBoundingClientRect();
-      if (k.width < r.width * 0.9 || k.height < r.height * 0.8) return null;
+      if (k.width < r.width * 0.9 || k.height < r.height * 0.75) return null;
       const cs = getComputedStyle(next);
       if (cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.9) return null;
       const bg = anyHex(cs.backgroundColor);
@@ -537,16 +564,16 @@ export function extractDesignTokens(): DesignTokens {
     const role = el.getAttribute("role");
     if (tag === "BUTTON" || role === "button" || (tag === "INPUT" && /^(submit|button)$/i.test((el as HTMLInputElement).type))) {
       // a tab, a switch or a menu's choice is a control, not a call to action (PostHog's selected tab is a purple <button>)
-      if (!/^(tab|switch|radio|checkbox|option|menuitem\w*)$/.test(role || "") && h >= 20 && h <= 80 && w <= 480) cands.button.push({ el, cs: faceOf(el, r, words) || cs, r });
+      if (!/^(tab|switch|radio|checkbox|option|menuitem\w*)$/.test(role || "") && h >= 20 && h <= 80 && w <= 480) pushButton(el, faceOf(el, r, words) || cs, r, words);
     } else if (tag === "A") {
       const boxed = bgA || borderSides >= 3 || (shadow && shadow !== "none");
       const fits = h >= 24 && h <= 72 && w <= 480 && words.length >= 1 && words.length <= 40;
       const face = fits && role !== "tab" ? faceOf(el, r, words) : null;
-      if (face && (parseFloat(face.paddingLeft) || 0) >= 6) cands.button.push({ el, cs: face, r });
-      else if ((bgA || borderSides >= 3) && padL >= 6 && fits && role !== "tab") cands.button.push({ el, cs, r });
+      if (face && (parseFloat(face.paddingLeft) || 0) >= 6) pushButton(el, face, r, words);
+      else if (fits && padL >= 6 && role !== "tab" && (bgA || borderSides >= 3 || paintOf(el, r))) pushButton(el, cs, r, words);
       else if (boxed && w >= 160 && w <= vw * 0.92 && h >= 80 && h <= 1400) {
         if (cands.card.length < 3000) cands.card.push({ el, cs, r }); // a linked card
-      } else if (words.length >= 2 && el.closest("p, li") && !bgA && cands.link.length < 400) cands.link.push({ el, cs, r });
+      } else if (words.length >= 2 && el.closest("p, li") && !bgA && cands.link.length < 400) cands.link.push({ el, cs, r, tx: wordsOf(el, words) });
     } else if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
       const type = ((el as HTMLInputElement).type || "text").toLowerCase();
       if (tag !== "INPUT" || /^(text|email|search|password|url|tel|number)$/.test(type)) cands.input.push({ el, cs, r });
@@ -925,22 +952,25 @@ export function extractDesignTokens(): DesignTokens {
   };
   function stylesOf(c: Cand, kind: ComponentSample["kind"]): Record<string, string> {
     const cs = c.cs;
+    const tx = c.tx || cs;
     const s: Record<string, string> = {};
     const put = (k: string, v: string | null | undefined): void => {
       if (v && v !== "none" && v !== "normal" && v !== "auto" && v !== "0px") s[k] = v;
     };
-    put("background", anyHex(cs.backgroundColor) || "");
+    put("background", c.fill || anyHex(cs.backgroundColor) || "");
     if (cs.backgroundImage && cs.backgroundImage.includes("gradient(")) put("background-image", hexify(cs.backgroundImage).slice(0, 300));
-    put("color", anyHex(cs.color) || "");
+    // (the browser's default blue on a linked card is nobody's text: the words inside have their own colours)
+    const ink = anyHex(tx.color) || "";
+    if (kind !== "card" || ink !== "#0000ee") put("color", ink);
     put("border", borderOf(cs));
     put("border-radius", radiusOf(cs));
     if (kind !== "link") put("padding", paddingOf(cs));
-    put("font-family", primaryFamily(cs.fontFamily));
-    put("font-size", cs.fontSize);
-    put("font-weight", String(normWeight(cs.fontWeight)));
-    put("line-height", cs.lineHeight);
-    if (cs.letterSpacing !== "normal" && parseFloat(cs.letterSpacing) !== 0) put("letter-spacing", cs.letterSpacing);
-    if (cs.textTransform && cs.textTransform !== "none") put("text-transform", cs.textTransform);
+    put("font-family", primaryFamily(tx.fontFamily));
+    put("font-size", tx.fontSize);
+    put("font-weight", String(normWeight(tx.fontWeight)));
+    put("line-height", tx.lineHeight);
+    if (tx.letterSpacing !== "normal" && parseFloat(tx.letterSpacing) !== 0) put("letter-spacing", tx.letterSpacing);
+    if (tx.textTransform && tx.textTransform !== "none") put("text-transform", tx.textTransform);
     put("box-shadow", cleanShadow(cs.boxShadow));
     if (cs.backdropFilter && cs.backdropFilter !== "none") put("backdrop-filter", cs.backdropFilter);
     if (parseFloat(cs.opacity) < 1) put("opacity", cs.opacity);
@@ -952,11 +982,11 @@ export function extractDesignTokens(): DesignTokens {
     return s;
   }
   const look = (c: Cand): string =>
-    [anyHex(c.cs.backgroundColor), anyHex(c.cs.color), borderOf(c.cs), radiusOf(c.cs), paddingOf(c.cs), c.cs.fontSize, c.cs.fontWeight, cleanShadow(c.cs.boxShadow)].join("|");
+    [c.fill || anyHex(c.cs.backgroundColor), anyHex((c.tx || c.cs).color), borderOf(c.cs), radiusOf(c.cs), paddingOf(c.cs), (c.tx || c.cs).fontSize, (c.tx || c.cs).fontWeight, cleanShadow(c.cs.boxShadow)].join("|");
   function group(list: Cand[], kind: ComponentSample["kind"], max: number, keep?: (g: { count: number; c: Cand }) => boolean, sig?: (c: Cand) => string): ComponentSample[] {
     const groups = new Map<string, { count: number; c: Cand; top: number }>();
     for (const c of list) {
-      const k = sig ? sig(c) : kind === "link" ? [anyHex(c.cs.color), c.cs.textDecorationLine].join("|") : look(c);
+      const k = sig ? sig(c) : kind === "link" ? [anyHex((c.tx || c.cs).color), c.cs.textDecorationLine].join("|") : look(c);
       const g = groups.get(k);
       const top = c.r.top + sy;
       if (g) {
@@ -1015,13 +1045,13 @@ export function extractDesignTokens(): DesignTokens {
     const s = stylesOf(nav, "nav");
     s.height = `${Math.round(nav.r.height)}px`;
     const links = Array.from(nav.el.querySelectorAll("a"))
-      .map((a) => ({ a, r: a.getBoundingClientRect(), cs: getComputedStyle(a) }))
+      .map((a) => ({ a, r: a.getBoundingClientRect(), cs: getComputedStyle(a) , tx: wordsOf(a, (a.textContent || "").trim()) }))
       .filter((x) => {
         const t = (x.a.textContent || "").trim();
         return t.length >= 2 && t.length <= 30 && x.r.width > 0 && x.r.height > 0 && !anyHex(x.cs.backgroundColor) && !borderOf(x.cs);
       });
     if (links.length) {
-      const l = links[0];
+      const l = { ...links[0], cs: links[0].tx || links[0].cs };
       s["link-color"] = anyHex(l.cs.color) || "";
       s["link-font-size"] = l.cs.fontSize;
       s["link-font-weight"] = String(normWeight(l.cs.fontWeight));
@@ -1204,6 +1234,7 @@ export function extractDesignTokens(): DesignTokens {
     meta: {
       url: location.href,
       title: document.title,
+      siteName: (document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") || "").trim().slice(0, 60) || undefined,
       extractedAt: new Date().toISOString(),
     },
     colors,

@@ -826,7 +826,8 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
       }
       m = /^\/kits\/([a-z0-9-]+)\/files\/([\w.-]+)$/.exec(path);
       if (m && (req.method === "GET" || req.method === "HEAD")) {
-        const k = visible().find((x) => x.slug === m[1]);
+        // (a hidden entry's files too, for the admin's key: to check them before showing it)
+        const k = visible().find((x) => x.slug === m[1]) || (req.headers?.authorization && accounts.isAdmin(req, ip) ? find(m[1]) : null);
         const f = k && downloads(k).find((x) => x.id === m[2] || x.name === m[2]);
         if (!f) return send(res, 404, "Not found.", "text/plain; charset=utf-8"), true;
         const q = new URL(req.url, "http://x").searchParams;

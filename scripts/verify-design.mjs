@@ -119,6 +119,11 @@ ok(m.rules.dont.some((d) => d.includes("bold")), "a rule from the data: no bold 
 ok(m.rules.dont.some((d) => d.includes("drop shadows")), "a rule from the data: cards use a border, not a shadow");
 ok(m.fonts[0].features === '"ss01"' && m.fonts[0].fallbacks?.includes("Helvetica Neue"), "font features and the page's fallbacks are kept");
 ok(M.hintOf("a.Ey56KW_customerCard") === "customer card" && M.hintOf("div.sx-1fwcy2r") === "" && M.hintOf("div.flex") === "", "class-name hints: words only, no hashes or utilities");
+for (const [title, host, own, want] of [
+  ["The AI search platform - Agentic | Generative | Search", "www.algolia.com", "Algolia", "Algolia"], ["charity: water", "www.charitywater.org", "charity: water", "charity: water"],
+  ["Home \\ Anthropic", "www.anthropic.com", "", "Anthropic"], ["Signal >> Home", "signal.org", "", "Signal"], ["Casper Online Mattress Store", "casper.com", "", "Casper"],
+  ["Love your bank", "n26.com", "", "N26"], ["Fixture Co | Tools for builders", "127.0.0.1", "", "Fixture Co"], ["Move Your Money Freely", "chippercash.com", "Chipper Cash", "Chipper Cash"],
+]) ok(M.siteName(title, host, own) === want, `"${title}" on ${host} is ${want} (${M.siteName(title, host, own)})`);
 ok(M.siteName("Linear – Plan, build, and review software", "linear.app") === "Linear", "site name from a long title");
 
 // a light page like Vercel's or Wise's: the main ink is also the button, an illustration brings five reds,
@@ -163,6 +168,12 @@ const banner = M.buildDesignModel({
     .concat({ kind: "button", count: 1, selector: "a.go", label: "Start building", width: 120, height: 36, onCanvas: "#ffffff", top: 2400, styles: { background: "#171717", color: "#ffffff", "font-size": "14px", height: "36px" } }),
 }, "extended");
 ok(banner.components[0].name === "Primary button" && banner.components[0].label === "Start building", `a cookie banner's buttons are never the primary (${banner.components[0].label})`);
+const bubble = M.buildDesignModel({
+  ...light, colors: [...light.colors, color("#0000ee", { color: 200 })],
+  components: [["Support", "#212126", "#000000"], ["Ask Lime", "#2867f4", "#ffffff"], ["Join", "#212126", "#1a1a1a"]].map(([label, background, c], i) => ({ kind: "button", count: 3, selector: "button.b" + i, label, width: 60, height: 48, onCanvas: "#ffffff", top: 780, styles: { background, color: c, "font-size": "16px", height: "48px" } })),
+}, "extended");
+ok(!bubble.components.some((c) => c.name === "Primary button"), "a chat bubble, or words nobody could read on their fill, is never the primary");
+ok(!bubble.colors.some((c) => c.value === "#0000ee"), "the browser's default link blue, with no words in it, is not in the palette");
 ok(/`#1b1938` button/.test(R.renderDesignMd({ ...light, components: [{ kind: "button", count: 1, selector: "a.hero", label: "Get it", width: 212, height: 50, onCanvas: "#ffffff", top: 520, styles: { "background-image": "linear-gradient(#1b1938 0px, #1b1938 100%)", color: "#ffffff", "font-size": "16px", height: "50px" } }] }, null, "extended")), "the Quick reference names a gradient button by its colour");
 const tidy = M.buildDesignModel({ ...tokens, typography: { ...tokens.typography, families: [...tokens.typography.families, { family: "sans-serif", count: 50, weights: [400], sizes: ["16px"], likelyRole: "body", chars: 9000 }] }, components: tokens.components.map((c) => (c.kind === "card" ? { ...c, styles: { ...c.styles, "border-radius": "28.1539px" } } : c)) }, "extended");
 ok(!tidy.fonts.some((f) => f.family === "sans-serif"), "a generic name like sans-serif is never listed as a font");

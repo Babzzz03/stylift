@@ -221,20 +221,28 @@ console.log("\nAssertions — buttons:");
     <a class="edge" href="/b" style="background-color: rgb(205, 132, 7); color: rgb(17, 17, 17)"><span data-box="0,-3,203,45" style="display: block; background-color: rgb(235, 157, 42); color: rgb(0, 0, 0); padding: 8px 20px; font-size: 18px">Start free</span></a>
     <button class="tab" role="tab" aria-selected="true" style="background-color: rgb(182, 42, 217); color: rgb(255, 255, 255); font-size: 14px">Ask anything</button>
     <a class="chip" href="/c" style="background-color: rgb(20, 20, 20); color: rgb(255, 255, 255); padding: 8px 16px; font-size: 14px"><span data-box="10,10,40,16" style="background-color: rgb(0, 255, 0)">Docs</span></a>
+    <a class="framer" href="/d" style="background-color: rgb(28, 25, 23); color: rgb(0, 0, 238); padding: 8px 16px; font-size: 12px"><div><p style="color: rgb(255, 255, 255); font-size: 16px; font-weight: 600">Start for free</p></div></a>
+    <a class="painted" href="/e" style="color: rgb(255, 255, 255); padding: 8px 16px; font-size: 15px">Learn now</a>
   </body>`, { url: "https://example.com/buttons", pretendToBeVisual: true });
   const rect = (x, y, w, h) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h });
-  const sizes = { "see-through": [0, 0, 139, 40], edge: [0, 0, 203, 47], tab: [0, 200, 326, 40], chip: [0, 300, 90, 40] };
+  // (jsdom has no ::before: Duolingo's green, as Chrome reports it)
+  const none = { getPropertyValue: () => "" };
+  const PAINT = { position: "absolute", opacity: "1", backgroundColor: "rgb(88, 204, 2)", width: "330px", height: "46px" };
+  const sizes = { painted: [0, 500, 330, 50], "see-through": [0, 0, 139, 40], edge: [0, 0, 203, 47], tab: [0, 200, 326, 40], chip: [0, 300, 90, 40], framer: [0, 400, 144, 38] };
   for (const el of page.window.document.querySelectorAll("body *")) {
     const box = el.dataset.box ? el.dataset.box.split(",").map(Number) : sizes[el.className];
     el.getBoundingClientRect = () => rect(...(box || [0, 0, 0, 0]));
   }
-  Object.assign(globalThis, { window: page.window, document: page.window.document, location: page.window.location, getComputedStyle: (el) => page.window.getComputedStyle(el) });
+  Object.assign(globalThis, { window: page.window, document: page.window.document, location: page.window.location, getComputedStyle: (el, side) => side && el.className === "painted" ? { ...PAINT, ...none, content: side === "::before" ? '""' : "none" } : side ? { ...none, content: "none" } : page.window.getComputedStyle(el) });
   const found = extractDesignTokens().components || [];
   const btn = (label) => found.find((c) => c.kind === "button" && c.label === label);
   ok(btn("Get started")?.styles.background === "#ff4bc1" && btn("Get started").styles.color === "#000000", `a button drawn by the layer inside a see-through link is found, in that layer's colours (${btn("Get started")?.styles.background})`);
   ok(btn("Start free")?.styles.background === "#eb9d2a" && btn("Start free").height === 47, `the face wins over the darker edge behind it (${btn("Start free")?.styles.background})`);
   ok(!btn("Ask anything"), "a selected tab is not a button");
   ok(btn("Docs")?.styles.background === "#141414", `a small highlight inside a button is not its face (${btn("Docs")?.styles.background})`);
+  ok(btn("Learn now")?.styles.background === "#58cc02", `a colour painted by ::before counts as the button's (${btn("Learn now")?.styles.background})`);
+  const fr = btn("Start for free")?.styles || {};
+  ok(fr.background === "#1c1917" && fr.color === "#ffffff" && fr["font-size"] === "16px" && fr["font-weight"] === "600", `a button's text style is its words', not the link's around them (${fr.color}, ${fr["font-size"]})`);
   ok(!found.some((c) => c.kind === "badge" && /Get started|Start free/.test(c.label || "")), "a button's face is not listed as a badge too");
 }
 

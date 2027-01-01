@@ -6,6 +6,7 @@
 export interface TokenMeta {
   url: string;
   title: string;
+  siteName?: string; // the name the site gives itself (og:site_name)
   extractedAt: string;
 }
 

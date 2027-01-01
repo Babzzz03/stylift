@@ -230,6 +230,8 @@ if (/Chrome wasn't found/.test(out)) {
   ok(fixtureKit?.slug === "fixture-co", `named from the page, not its address (/kits/${fixtureKit?.slug})`);
   const hidden = await fetch(`${base}/kits/${fixtureKit.slug}/files/${encodeURIComponent(fixtureKit.files.find((f) => f.kind === "design-md").id)}`);
   ok(hidden.status === 404, "while it's hidden, its files aren't served");
+  const look = (key) => fetch(`${base}/kits/${fixtureKit.slug}/files/${encodeURIComponent(fixtureKit.files.find((f) => f.kind === "design-md").id)}`, { headers: { authorization: `Bearer ${key}` } });
+  ok((await look(ADMIN)).status === 200 && (await look("wrong-key-0123456789abcdefghij")).status === 404, "the admin's key opens them, to check before showing; a wrong key doesn't");
   await api("/api/admin/kits/many", { slugs: [fixtureKit.slug], action: "show" });
   const shown = await (await fetch(`${base}/kits/${fixtureKit.slug}`)).text();
   const dl = await (await fetch(`${base}/kits/${fixtureKit.slug}/files/${encodeURIComponent(fixtureKit.files.find((f) => f.kind === "design-md").id)}`)).text();

@@ -126,19 +126,30 @@ export function hintOf(selector: string): string {
   return words.length <= 32 && list.length <= 4 ? words : "";
 }
 
-/** The site's name, from its title and address ("Linear – Plan, build…" on linear.app → "Linear"). */
-export function siteName(title: string, host: string): string {
-  const root = (host.split(".").slice(-2, -1)[0] || host.split(".")[0] || "").toLowerCase();
+/** The site's name, from its title and address ("Linear – Plan, build…" on linear.app → "Linear"), and from the name it
+ *  gives itself when the title is only a slogan ("… | Generative | Search" on algolia.com isn't called Search). */
+export function siteName(title: string, host: string, own = ""): string {
+  // (a bare IP address or localhost says nothing about whose site it is: the title has to)
+  const root = /^(\d+(\.\d+){3}|localhost|\[.*)$/.test(host) ? "" : (host.split(".").slice(-2, -1)[0] || host.split(".")[0] || "").toLowerCase();
+  const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = plain(root);
   const parts = String(title || "")
-    .split(/\s+[|·•–—-]\s+|:\s+/)
+    .split(/\s+(?:[|·•–—\\»-]|>>)\s+|:\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const hit = parts.find((p) => p.toLowerCase().replace(/[^a-z0-9]/g, "") === root.replace(/[^a-z0-9]/g, ""))
-    || parts.find((p) => root && p.toLowerCase().includes(root));
+  const exact = parts.find((p) => key && plain(p) === key);
+  if (exact && exact.length <= 40) return exact;
+  const given = own.trim();
+  if (given && given.length <= 28 && key && (plain(given) === key || (plain(given).length >= 3 && key.includes(plain(given))))) return given;
+  const hit = parts.find((p) => root && p.toLowerCase().includes(root));
+  // "Casper Online Mattress Store" on casper.com is Casper
+  const first = hit?.split(/\s+/)[0] || "";
+  if (key && plain(first) === key) return first.replace(/[^\p{L}\p{N}]+$/u, "");
   if (hit && hit.length <= 40) return hit;
+  if (given && given.length <= 28) return given;
   const short = parts.filter((p) => p.length <= 28).sort((a, b) => a.length - b.length)[0];
-  if (short) return short;
-  return root ? root.charAt(0).toUpperCase() + root.slice(1) : title || "This site";
+  if (short && plain(short).length >= 3 && (key.startsWith(plain(short)) || plain(short).startsWith(key))) return short;
+  return root ? root.charAt(0).toUpperCase() + root.slice(1) : short || title || "This site";
 }
 
 // ── the model ────────────────────────────────────────────────────────────────
@@ -318,7 +329,7 @@ export function buildDesignModel(t: DesignTokens, density: Density = "extended")
   } catch {
     host = "";
   }
-  const name = siteName(t.meta?.title || "", host);
+  const name = siteName(t.meta?.title || "", host, t.meta?.siteName || "");
   const colors = (t.colors || []).filter((c) => isHex(c.value));
   const hasArea = colors.some((c) => (c.area || 0) > 0);
   const canvas = (t.page?.canvas && isHex(t.page.canvas) ? t.page.canvas : "") || pickCanvas(colors);
@@ -404,6 +415,8 @@ export function buildDesignModel(t: DesignTokens, density: Density = "extended")
     const border = (u["border-color"] || 0) / totalBorder;
     const fill = ((u.fill || 0) + (u.stroke || 0)) / totalFill;
     const comp = compUse.get(value)?.weight || 0;
+    // the browser's own link colours on links that hold no words of their own (a button's outer <a>): nobody sees them
+    if (/^#(0000ee|551a8b)$/.test(value) && !c.cssVar && !comp && Object.keys(u).every((k) => k === "color")) continue;
     let group: ColorGroup;
     if (value === canvas) group = "surface";
     else if (alpha < 0.95) group = "overlay";
@@ -969,7 +982,7 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
   // buttons: the strongest filled one is the primary; the rest by how they're drawn
   // a skip link is hidden until focused, and a media control isn't a call to action
   const skip = (b: ComponentSample) => /^skip\b/i.test((b.label || "").trim());
-  const control = (b: ComponentSample) => /^(play|pause|mute|unmute|close|menu|open menu|next|prev|previous|back|toggle\b.*|search)$/i.test((b.label || "").trim());
+  const control = (b: ComponentSample) => /^(play|pause|mute|unmute|close|menu|open menu|next|prev|previous|back|toggle\b.*|search|support|help|(live |open )?chat|chat with us|ask \w+|[^\p{L}\p{N}]+)$/iu.test((b.label || "").trim());
   // a cookie banner's choices aren't the site's call to action either (Netlify's "Accept All" came out as its primary)
   const consent = (b: ComponentSample) => /^((yes,? )?(i )?(accept|allow|reject|decline|deny|refuse|agree)( to)?( all| necessary| essential| only)*( cookies?)?( (&|and) (close|continue))?|cookies? (settings|preferences)|manage (cookies|preferences|consent)|got it)[.!]?$/i.test((b.label || "").trim());
   const buttons = list
@@ -981,7 +994,7 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
       const bg = b.styles.background || grad;
       const filled = (!!bg && rgbaOf(bg).a >= 0.03 && distance(over(bg, on), on) > 3) || !!b.styles["background-image"];
       const outlined = !!b.styles.border && !b.styles.border.includes(":");
-      const big = b.height >= 32 && num(b.styles["font-size"]) >= 13;
+      const big = b.height >= 32 && num(b.styles["font-size"]) >= 12;
       const pop = filled && bg ? contrast(over(bg, on), on) : 1;
       return { b, filled, outlined, big, pop, fill: bg };
     });
@@ -1003,7 +1016,9 @@ function classifyComponents(list: ComponentSample[], canvas: string, compact: bo
       0.2 * (firstScreen(x) ? 1 : 0)
     );
   };
-  const prim = buttons.filter((x) => x.filled && solid(x) && x.big && !control(x.b) && !consent(x.b)).sort((a, b) => primScore(b) - primScore(a) || b.b.height - a.b.height)[0];
+  // (words nobody could read on their own background mean the label belongs to something else, like a chat bubble's icon)
+  const legible = (x: (typeof buttons)[number]) => !x.fill || !x.b.styles.color || contrast(over(x.b.styles.color, over(x.fill, x.b.onCanvas || canvas)), over(x.fill, x.b.onCanvas || canvas)) >= 1.5;
+  const prim = buttons.filter((x) => x.filled && solid(x) && x.big && !control(x.b) && !consent(x.b) && legible(x)).sort((a, b) => primScore(b) - primScore(a) || b.b.height - a.b.height)[0];
   const order: { x: (typeof buttons)[number]; name: string }[] = [];
   if (prim) order.push({ x: prim, name: "Primary button" });
   let sec = 0, outl = 0, ghost = 0, small = 0;
