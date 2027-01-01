@@ -894,7 +894,7 @@ export function createKits({ send, accounts, ledger, store, builtins = [], kitsR
   <div class="wrap">
     <span class="chip" data-reveal>{{icon:sparkles}}Free kits, made with StyleLift</span>
     <h1 class="h1" data-reveal style="--d:.06s">Beautiful sites, <span class="grad">ready to make yours</span></h1>
-    <p class="lead" data-reveal style="--d:.12s">Every kit here was lifted with StyleLift: the code in HTML, React and Next.js, a WordPress template, Figma layers and a DESIGN.md for your AI tools. Free to download, and credited to the people who designed them.</p>
+    <p class="lead" data-reveal style="--d:.12s">Full kits come as code in HTML, React and Next.js, a WordPress template, Figma layers and a DESIGN.md. Design systems give your AI tools the colours, type and spacing measured on a real site. All free, and all credited.</p>
     <div class="kh-proof" data-reveal style="--d:.18s"><span><b>${kits.length}</b> ${kits.length === 1 ? "kit" : "kits"}</span><span><b>7</b> formats in a full kit</span><span><b>0</b> lines written by hand</span></div>
   </div>
 </section>
@@ -911,7 +911,7 @@ ${grid}
   </div>
 </section>
 ${closing("Lift the next one yourself", "Point StyleLift at a page you own and get the same kit: code, WordPress, Figma and DESIGN.md.")}`;
-    return render.page("kits", { title: "Free website kits: code, Figma and WordPress | StyleLift", description: "Free kits made with StyleLift: beautiful landing pages as HTML, React, Next.js, Elementor for WordPress, Figma layers and a DESIGN.md for AI tools, credited to their designers.", page: "kits", image: kits[0] ? media(kits[0], "poster") : undefined, crumb: "Kits" }, body);
+    return render.page("kits", { title: "Free website kits: code, Figma and WordPress | StyleLift", description: "Free landing pages as HTML, React, Next.js, Elementor for WordPress and Figma layers, plus design systems measured on real sites as a DESIGN.md for your AI tools.", page: "kits", image: kits[0] ? media(kits[0], "poster") : undefined, crumb: "Kits" }, body);
   }
 
   const closing = (title, text) => `<section class="section tight">
@@ -1102,7 +1102,7 @@ ${kits.map(card).join("\n")}
 
   /** For the sitemap and llms.txt: the gallery and each kit shown in it. */
   const pages = () => [
-    { route: "kits", meta: { title: "Free website kits made with StyleLift", description: "Landing pages as HTML, React, Next.js, Elementor for WordPress, Figma and DESIGN.md, credited to their designers." } },
+    { route: "kits", meta: { title: "Free website kits made with StyleLift", description: "Landing pages as HTML, React, Next.js, Elementor for WordPress and Figma, plus design systems measured on real sites as DESIGN.md files." } },
     ...visible().map((k) => ({ route: `kits/${k.slug}`, meta: { title: k.title, description: `${k.tagline || ""} ${k.kind === "style" ? "(design system)" : "(free kit)"}`.trim(), modified_time: k.updatedAt || k.made?.at } })),
   ];
 

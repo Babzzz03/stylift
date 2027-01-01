@@ -121,6 +121,8 @@ export function hintOf(selector: string): string {
     .toLowerCase()
     .trim();
   const list = words.split(" ");
+  // a site's own slip (class="card undefined") names nothing
+  if (list.some((w) => /^(undefined|null|nan|object)$/.test(w))) return "";
   const generic = /^(root|wrapper|wrap|container|inner|outer|content|main|item|items|block|box|layout|page|section|div|span|element|component|module|style|styles|class|default|base|active|hidden|visible|show|hide|light|dark|theme)$/;
   if (!list.every((w) => /^[a-z]{2,}$/.test(w)) || !list.some((w) => w.length >= 4) || list.every((w) => generic.test(w))) return "";
   return words.length <= 32 && list.length <= 4 ? words : "";

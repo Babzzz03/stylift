@@ -119,6 +119,7 @@ ok(m.rules.dont.some((d) => d.includes("bold")), "a rule from the data: no bold 
 ok(m.rules.dont.some((d) => d.includes("drop shadows")), "a rule from the data: cards use a border, not a shadow");
 ok(m.fonts[0].features === '"ss01"' && m.fonts[0].fallbacks?.includes("Helvetica Neue"), "font features and the page's fallbacks are kept");
 ok(M.hintOf("a.Ey56KW_customerCard") === "customer card" && M.hintOf("div.sx-1fwcy2r") === "" && M.hintOf("div.flex") === "", "class-name hints: words only, no hashes or utilities");
+ok(M.hintOf("div.undefined") === "" && M.hintOf("nav.navUndefined") === "" && M.hintOf("nav.site-nav") === "site nav", "class-name hints: a site's own undefined or null names nothing");
 for (const [title, host, own, want] of [
   ["The AI search platform - Agentic | Generative | Search", "www.algolia.com", "Algolia", "Algolia"], ["charity: water", "www.charitywater.org", "charity: water", "charity: water"],
   ["Home \\ Anthropic", "www.anthropic.com", "", "Anthropic"], ["Signal >> Home", "signal.org", "", "Signal"], ["Casper Online Mattress Store", "casper.com", "", "Casper"],
